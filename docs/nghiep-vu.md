@@ -13,7 +13,6 @@
 |---|---|
 | (không dấu) | Giữ nguyên từ 0.5 |
 | ✅ | Mới hoặc sửa ở 0.6, đã chốt (Kiệt chốt, hoặc Tài góp ý và Kiệt đồng ý) |
-| 🔧 | Đã chốt hướng, chi tiết được thêm cho đủ nghĩa; đọc lại giúp |
 | 🟡 | **Chưa chốt** (gom ở mục 13) |
 | ⏳ | Giữ trong tài liệu nhưng **làm sau cùng**, khi kịp (đợt 3) |
 
@@ -50,7 +49,7 @@ Mọi số trong ví dụ là số minh họa, không phải số thật.
 | Giờ lái | 10 giờ/ngày, 48 giờ/tuần theo Điều 64 | ✅ 10 giờ lái trong 24 giờ, đợt ≤ 14 giờ, nghỉ 12 giờ giữa đợt là quy định nội bộ; giờ **làm việc** quá mức thì cảnh báo (mục 13.2) |
 | Người trên chuyến | Một tài xế | ✅ 1 tài, hoặc 1 tài + 1 phụ xe |
 | Phân công | Điều phối chọn | ✅ Tài xế cũ nhận/nghỉ → Điều phối xếp từ danh sách đã lọc (tự đăng ký: ⏳) |
-| Trả hàng | Ngoài hệ thống | 🔧 Đi bằng chuyến về trong hệ thống |
+| Trả hàng | Ngoài hệ thống | ✅ Đi bằng chuyến về trong hệ thống |
 | Không có tuyến nối thẳng | Không ghép được | ✅ Không nhận đơn; cần phục vụ thì lập **tuyến xuyên** (một xe đi qua cả hai kho). Trung chuyển: hướng phát triển |
 | Hàng nguyên xe | Không có | ⏳ Chuyến riêng cho công ty |
 | Quản lý | Kế thừa quyền Điều phối (code hiện tại) | ✅ Toàn hệ thống, có ngoại lệ (mục 6) |
@@ -118,12 +117,12 @@ Doanh nghiệp vận tải nhỏ, khoảng 10 xe tải, chạy tuyến liên t�
 | A3 | Nội thành, liên tỉnh? | Liên tỉnh theo tuyến cố định | Chỉ đổi dữ liệu tuyến |
 | A4 | Khách tự tạo đơn? | Không – Điều phối tạo. Khách chỉ tra cứu | Thêm "yêu cầu gửi hàng" |
 | A5 | Thanh toán, COD? | Người gửi trả, ghi công nợ, không COD | Hướng phát triển |
-| A6 | Trả hàng, giao lại có tính phí? | 🔧 Miễn phí khi **kho nhận từ chối** (hàng hư, thiếu). Khách đổi ý lúc hàng trên xe: vẫn giao tới kho, muốn gửi về thì tạo đơn mới có cước | Thêm phí trả |
+| A6 | Trả hàng, giao lại có tính phí? | ✅ Miễn phí khi **kho nhận từ chối** (hàng hư, thiếu). Khách đổi ý lúc hàng trên xe: vẫn giao tới kho, muốn gửi về thì tạo đơn mới có cước | Thêm phí trả |
 | A7 | Mỗi chuyến mấy người? | ✅ Một tài xế; tuyến dài hơn mốc công ty thì thêm một phụ xe (4-L). Tuyến ≤ 10 giờ lái (BR-66) | Hai tài xế → hướng phát triển |
 | A8 | Giữ góc nhìn chủ xe? | Có, ở mức vài trường và báo cáo | — |
 | A9 | Xe có nghỉ đêm, về bãi mỗi ngày? | ✅ Không. Xe chạy liên tục 24/24, đang ở kho nào thì chạy tiếp từ kho đó | — |
 | A10 | Kho là của ai, quản lý gì? | ✅ Kho (bưu cục) **là của công ty**. Không quản lý bên trong: không tồn kho, không giờ mở cửa, không theo dõi người nhận cuối tới lấy. Hệ thống chỉ ghi trên **đơn**: kho nhận hàng của khách lúc nào, ai nhận (BR-112), và hàng thất bại đang nằm ở kho nào (BR-88) | Kho đối tác, module kho → hướng phát triển |
-| A11 | Bãi xe? | 🔧 Một bãi, gắn với kho TP.HCM; chỉ dùng lần đầu hoặc khi về bảo dưỡng | Nhiều bãi |
+| A11 | Bãi xe? | ✅ Một bãi, gắn với kho TP.HCM; chỉ dùng lần đầu hoặc khi về bảo dưỡng | Nhiều bãi |
 | A12 | Giá, lương, chính sách chuyến riêng? | ✅ Công ty quy định trong bảng giá và cấu hình | — |
 
 Giả định khác:
@@ -142,19 +141,19 @@ Giả định khác:
 | Thuật ngữ | Định nghĩa |
 |---|---|
 | **Kho** | ✅ Nút của tuyến: tên, khu vực, địa chỉ, tọa độ, dùng/ngừng. Điểm xe giao và nhận hàng. Mỗi khu vực một kho |
-| **Bãi** | 🔧 Nơi xe đậu khi chưa chạy hoặc bảo dưỡng; có phút, km tới kho TP.HCM. Không có đơn, không thuộc tuyến |
+| **Bãi** | ✅ Nơi xe đậu khi chưa chạy hoặc bảo dưỡng; có phút, km tới kho TP.HCM. Không có đơn, không thuộc tuyến |
 | **Tuyến** | Danh sách **kho** có thứ tự, mỗi kho có `phut_tu_diem_dau`, `km_tu_diem_dau`, cờ `la_diem_nghi`. Có định mức chi phí (dầu, cầu đường, bốc xếp) và lương khoán |
 | **Tuyến về** | ✅ Tuyến các kho theo thứ tự ngược, vd T01 → T01-V. Phút, km tính lại từ kho cuối cũ; định mức nhập riêng |
 | **Tuyến nối thẳng** | ✅ Một tuyến đi qua cả kho gửi và kho nhận, đúng chiều; hàng không đổi xe |
 | **Chuyến** | Giờ khởi hành + xe + người + các đơn. Ba loại: `TUYEN` (chạy tuyến, có thể 0 đơn), `RIENG` (chuyến riêng), `DIEU_XE` (chạy rỗng về kho/bãi, không theo tuyến). `RIENG` thuộc ⏳ |
-| **Giờ khởi hành** | 🔧 Lúc xe có mặt ở kho đầu. Đi từ bãi thì giờ rời bãi = giờ khởi hành − phút bãi → kho, xe bị chiếm từ giờ rời bãi |
+| **Giờ khởi hành** | ✅ Lúc xe có mặt ở kho đầu. Đi từ bãi thì giờ rời bãi = giờ khởi hành − phút bãi → kho, xe bị chiếm từ giờ rời bãi |
 | **Lộ trình dừng** | ✅ Các kho xe sẽ dừng: kho có đơn phải nhận hoặc phải giao. Kho không có việc không nằm trong lộ trình |
-| **Kho cuối chuyến** | 🔧 Mặc định là kho giao xa nhất; lúc chốt Điều phối chọn được kho xa hơn trên tuyến. Chuyến 0 đơn: Điều phối chọn |
+| **Kho cuối chuyến** | ✅ Mặc định là kho giao xa nhất; lúc chốt Điều phối chọn được kho xa hơn trên tuyến. Chuyến 0 đơn: Điều phối chọn |
 | **Tải theo đoạn** | ✅ Kg, m³ trên xe lúc rời từng kho |
 | **Trên xe / đã giữ chỗ / còn nhận được** | ✅ Hàng đã quét nhận chưa giao / đơn đã thêm chưa quét nhận / phần thật sự thêm được trên mọi đoạn đơn đi qua |
 | **Đơn hàng** | Khách + hàng (kg, m³, số kiện, mô tả) + kho gửi + kho nhận + hạn giao + cước (chốt lúc tạo). Một đơn một mã QR. Hạn giao = hạn xe phải **tới kho nhận** |
 | **Nơi giữ hàng** | ✅ Nơi hàng đã lấy mà chưa giao được đang nằm: **kho** đã ký giữ, hoặc **trên xe X (sự cố)** khi xe hỏng giữa đường |
-| **Đơn trả** | 🔧 Đơn giao thất bại được chở ngược về kho gửi (cờ `chieu_tra`) |
+| **Đơn trả** | ✅ Đơn giao thất bại được chở ngược về kho gửi (cờ `chieu_tra`) |
 | **Ghép** | Bản ghi liên kết Đơn–Chuyến, có cờ `hieu_luc`; lịch sử ghép được giữ |
 | **Chuyến riêng, lô** | ⏳ Dịch vụ thuê nguyên xe cho công ty. Đơn lớn chia thành lô, mỗi lô một xe một chuyến |
 | **Quen tuyến** | ✅ Hệ thống tự tính: tài xế đã hoàn thành ≥ 1 chuyến trên tuyến đó hoặc tuyến về của nó trong `CFG-30` **ngày lịch** (giờ Việt Nam) gần nhất |
@@ -188,7 +187,8 @@ Thời gian tính theo phút, giờ Việt Nam; tiền là số nguyên đồng;
 | ETA kế hoạch | Giờ tới từng kho lúc chốt, lưu lại, không tính lại khi chạy. Thêm đơn dọc đường: giữ ETA cũ để đo trễ, lưu thêm ETA mới ✅ | phút | 71 |
 | Độ trễ | Giờ "Đã tới kho" − ETA kế hoạch; âm là sớm | phút | 73 |
 | Lãi dự kiến | Σ cước đơn hiệu lực − định mức − lương tài xế − lương phụ xe (nếu có) | đồng | 52 |
-| Định mức khi kết thúc sớm | 🔧 Dầu, cầu đường theo tỷ lệ km thật chạy / km tuyến. Bốc xếp: 0 đơn thì bằng 0. Lương: theo quy định công ty, có mức tối thiểu mỗi chuyến nếu công ty nhập | đồng | 71 |
+| Định mức của chuyến (lúc chốt) | ✅ Dầu, cầu đường = định mức tuyến × (km kho đầu → kho cuối + km bãi → kho nếu đi từ bãi) / km tuyến, **mỗi khoản làm tròn lên** bội `CFG-06`. Bốc xếp: giữ mức tuyến, 0 đơn thì bằng 0, không chia theo km. Lương: theo quy định công ty, có mức tối thiểu mỗi chuyến nếu công ty nhập. Chia cầu đường theo km là gần đúng (trạm thu phí không rải đều), chi thật theo chứng từ | đồng | 23, 52, 53, 71 |
+| Định mức đối chiếu khi kết thúc do sự cố | ✅ Dầu, cầu đường đã chốt × km thật / km dự kiến **của chuyến**; chỉ để đối chiếu, không đổi tạm ứng đã cấp | đồng | 68 |
 | Lãi chuyến | ✅ Σ doanh thu đơn giao thành công − Σ chi phí đã duyệt − lương tài xế − lương phụ xe (nếu có). Đã quyết toán: số đã khóa + Σ doanh thu ghi sau | đồng | 51, 113 |
 | Chênh lệch tạm ứng | Σ tạm ứng `HIEU_LUC` − Σ chi phí đã duyệt; dương: tài xế nộp lại, âm: công ty trả thêm | đồng | 55 |
 | Dầu tham khảo | (km kết thúc − km bắt đầu) × `dinh_muc_lit_100km` / 100; chỉ để xem | lít | 24, 34 |
@@ -223,7 +223,7 @@ Thời gian tính theo phút, giờ Việt Nam; tiền là số nguyên đồng;
 | CFG-21 | Hết hạn đăng ký (phút trước giờ chạy) | ⏳ 45 | BR-86 |
 | CFG-22 | ~~Tham số trung chuyển~~ | — | Bỏ ở bản 2 – chuyển hướng phát triển |
 | CFG-23 | ~~Tham số trung chuyển~~ | — | Bỏ ở bản 2 – chuyển hướng phát triển |
-| CFG-24 | Hàng trả chờ quá (ngày) thì cảnh báo | 🔧 7 | BR-90 |
+| CFG-24 | Hàng trả chờ quá (ngày) thì cảnh báo | ✅ 7 | BR-90 |
 | CFG-25 | Chuyến riêng: hàng tối thiểu (kg) | ⏳ trống | Công ty quy định; trống thì không áp |
 | CFG-26 | Xe trống dưới (%) thì gợi ý không ghé thêm | 5 | Chỉ gợi ý, BR-82 |
 | CFG-27 | Cách giữa hai chuyến **của xe** (phút) | ✅ 30 | Kiểm xe, đổ dầu |
@@ -281,10 +281,10 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | Mã | Quy tắc | Mức |
 |---|---|---|
 | BR-22 | Lập chuyến bắt buộc có tuyến (chuyến `TUYEN`), giờ khởi hành, xe, tài xế thỏa nhóm B và BR-74, 75, 76 ngay khi tạo; sinh ra ở `LAP` | Chặn |
-| BR-23 | Chốt: kiểm lại nhóm A, B, J, L; chuyến 0 đơn phải xác nhận "chạy rỗng" và chọn kho cuối; chốt định mức, lương, kho cuối (BR-71) | Chặn |
+| BR-23 | Chốt: kiểm lại nhóm A, B, J, L; chuyến 0 đơn phải xác nhận "chạy rỗng" và chọn kho cuối; chốt định mức **của chuyến** (theo đoạn xe chạy, mục 2.1), lương, kho cuối (BR-71) | Chặn |
 | BR-24 | Mở chốt chỉ khi không còn tạm ứng `HIEU_LUC` | Chặn |
 | BR-25 | Hủy chuyến chỉ khi `LAP`, `DA_CHOT`, bắt buộc lý do; đơn về `CHO_GHEP`; tạm ứng phải thu hồi trước. ✅ Thêm: chuyến sau bị lệch vị trí thì gắn cờ (BR-78) | Chặn |
-| BR-26 | ✅ *Sửa.* Bắt đầu chỉ do tài xế của chuyến, trong khung [giờ dự kiến − `CFG-33`, giờ dự kiến + `CFG-34`]; giờ dự kiến đã lùi theo BR-73. Ngoài khung: Điều phối xác nhận, ghi lý do. (0.5: trong ngày khởi hành.) Kiểm lại BR-11…15, vị trí (74, 75), khoảng cách theo giờ **thật** (76), đợt làm việc (84); nhập km (70); xe, người không có chuyến khác đang chạy | Chặn |
+| BR-26 | ✅ *Sửa.* Bắt đầu chỉ do tài xế của chuyến, trong khung [giờ dự kiến − `CFG-33`, giờ dự kiến + `CFG-34`]; giờ dự kiến đã lùi theo BR-73. **Đi từ bãi: giờ dự kiến là giờ rời bãi**, vì tài xế bấm bắt đầu ở bãi. Ngoài khung: Điều phối xác nhận, ghi lý do. (0.5: trong ngày khởi hành.) Kiểm lại BR-11…15, vị trí (74, 75), khoảng cách theo giờ **thật** (76), đợt làm việc (84); nhập km (70); xe, người không có chuyến khác đang chạy | Chặn |
 | BR-27 | ~~Xuất phát~~ | Bỏ ở 0.5 |
 | BR-28 | Tài xế kết thúc chỉ khi mọi đơn hiệu lực đã `DA_GIAO`, `TRA_HANG` hoặc `THAT_BAI`; nhập km cuối. ✅ Phải ở kho cuối chuyến; không còn đơn `DA_LAY` nên xe luôn trống (BR-88) | Chặn |
 | BR-29 | Sau `DA_QUYET_TOAN`, chuyến và chi phí chỉ đọc, kể cả Quản lý | Chặn |
@@ -301,7 +301,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-35 | Không giao một phần | Chặn |
 | BR-36 | ✅ *Sửa.* Đơn `THAT_BAI` đã lấy: **giao lại** hoặc **trả hàng** (nhóm L2), xử lý ngay vì hàng đã ở kho; bản ghi ghép hết hiệu lực khi dỡ. Chưa lấy: ghép lại hoặc hủy khi chuyến xong (như 0.5) | Chặn |
 | BR-37 | ✅ *Sửa.* Đếm **mọi lần giao không được** của đơn, trừ lý do sự cố xe; không lấy được thì không đếm. Một lần = xe chở tới mà kho từ chối, hoặc Điều phối đề nghị kho nhận lại mà kho vẫn từ chối (có lý do, Điều phối ghi). Đủ `CFG-04` lần → không giao lại được, chỉ còn trả hàng. Điều phối được chọn trả sớm hơn | Chặn |
-| BR-112 | ✅ **Kho đã nhận hàng của khách:** đơn có "kho nhận lúc" và "người nhận" (Điều phối ghi lúc tạo đơn, hoặc sau khi khách mang hàng tới). Khách tra cứu thấy "Kho X đã nhận hàng lúc …", 🔧 không hiện tên người nhận. Chưa ghi: cảnh báo khi chốt chuyến; tới lúc tài xế **quét lấy** mà vẫn chưa ghi thì **bắt chọn một lý do**. Đây là trường của đơn, không phải quản lý kho | Cảnh báo; quét lấy: Chặn nếu không chọn lý do |
+| BR-112 | ✅ **Kho đã nhận hàng của khách:** đơn có "kho nhận lúc" và "người nhận" (Điều phối ghi lúc tạo đơn, hoặc sau khi khách mang hàng tới). Khách tra cứu thấy "Kho X đã nhận hàng lúc …", ✅ không hiện tên người nhận. Chưa ghi: cảnh báo khi chốt chuyến; tới lúc tài xế **quét lấy** mà vẫn chưa ghi thì **bắt chọn một lý do**. Đây là trường của đơn, không phải quản lý kho | Cảnh báo; quét lấy: Chặn nếu không chọn lý do |
 
 ### Nhóm E – Quét mã tại kho
 
@@ -309,7 +309,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 |---|---|---|
 | BR-38 | Tài xế chỉ quét đơn có ghép hiệu lực thuộc chuyến của mình đang chạy. ✅ Chỉ quét được đơn **của kho đang đứng** | Chặn |
 | BR-39 | Quét lấy: `DA_GHEP` → `DA_LAY`. ✅ Bắt buộc ≥ 1 ảnh và xác nhận số kiện = số kiện đơn; sai thì báo "không lấy được" (lý do, ảnh) → `THAT_BAI` | Chặn |
-| BR-40 | Quét giao: `DA_LAY` → `DA_GIAO` (hàng giao tại kho nhận), hoặc giao không được → `THAT_BAI` kèm dỡ tại kho (BR-88) | Chặn |
+| BR-40 | Quét giao: `DA_LAY` → `DA_GIAO` (hàng giao tại kho nhận; đơn trả: → `TRA_HANG`), hoặc giao không được → `THAT_BAI` kèm dỡ tại kho (BR-88) | Chặn |
 | BR-41 | Giao thành công bắt buộc ≥ 1 ảnh, chữ ký, tên người nhận (người của kho) | Chặn |
 | BR-42 | Thất bại bắt buộc lý do từ danh mục + ≥ 1 ảnh. ✅ Lý do thuộc phía `KHACH`, `SU_CO_XE` hoặc **`VAN_CHUYEN`** (hàng hư, thiếu do chở, lỗi công ty; mới) để báo cáo phân biệt. BR-37 đếm `KHACH` và `VAN_CHUYEN`, không đếm `SU_CO_XE` | Chặn |
 | BR-43 | Mỗi lượt quét lưu giờ máy chủ, GPS nếu có; không có thì gắn cờ `thieu_gps` | Cảnh báo |
@@ -329,7 +329,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-50 | ✅ *Sửa.* **Chỉ đơn giao thành công mới có doanh thu**, chưa giao thì 0. Ghi cho chuyến chở đơn tới kho nhận mà được giao thành công. Kho nhận lại tại chỗ (BR-89): tính cho **chuyến đã chở tới**. Giao lại bằng chuyến khác: tính cho **chuyến đó**. Đơn thêm dọc đường tính vào chuyến đang chạy. Đơn trả không doanh thu | — |
 | BR-51 | ✅ *Sửa.* Lãi tính **từng chuyến** (mục 2.1), trừ thêm lương phụ xe. Chuyến rỗng là chuyến riêng có lãi âm. Không làm lãi theo vòng | — |
 | BR-52 | Lãi dự kiến hiện khi ghép, chốt, thêm đơn; âm thì cảnh báo, yêu cầu xác nhận | Cảnh báo |
-| BR-53 | Tạm ứng từ `DA_CHOT` tới trước `HOAN_THANH`, tổng `HIEU_LUC` ≤ định mức đã chốt. ✅ Cấp cho tài xế. Thêm đơn dọc đường không đổi tạm ứng đã cấp | Chặn |
+| BR-53 | Tạm ứng từ `DA_CHOT` tới trước `HOAN_THANH`, tổng `HIEU_LUC` ≤ định mức đã chốt **của chuyến**. ✅ Cấp cho tài xế. Thêm đơn dọc đường không đổi tạm ứng đã cấp | Chặn |
 | BR-54 | Chi phí: > 0, ghi chú, ≥ 1 ảnh; khoản dầu ghi số lít | Chặn |
 | BR-55 | Quyết toán chỉ khi `HOAN_THANH`, không còn khoản `CHO_DUYET`, ✅ **không chờ** đơn thất bại (quyết toán là tạm ứng trừ chi phí, không liên quan cước đơn); ghi cách xử lý chênh lệch | Chặn |
 | BR-56 | Công nợ: đơn `DA_GIAO` sinh khoản phải thu bằng cước, tại lúc `DA_GIAO` (kể cả kho nhận lại); thanh toán là trường riêng | — |
@@ -360,7 +360,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-68 | Kết thúc do sự cố (lý do bắt buộc, cờ `ket_thuc_bat_thuong`): đơn chưa xong thành `THAT_BAI` lý do "sự cố xe". ✅ Đơn đã lấy có nơi giữ **"trên xe X (sự cố)"**; Điều phối chọn vị trí xe (kho gần nơi dừng). Xe về kho thì dỡ, kho ký giữ, nơi giữ đổi sang kho đó. **Xe chưa dỡ xong thì không lập chuyến mới** cho xe, trừ chuyến `DIEU_XE` đưa xe về kho. Chuyển hàng sang xe khác giữa đường: hướng phát triển. Kế toán nhập lương tay, có lý do | Chặn |
 | BR-69 | ✅ *Sửa.* Đơn đã lấy mà `THAT_BAI` luôn có nơi giữ hàng (kho, hoặc trên xe sự cố). Giao lại hoặc trả thì **kho giữ** là điểm lấy mới; còn "trên xe (sự cố)" thì phải dỡ ở kho trước. Cước giữ nguyên; đổi hạn theo thỏa thuận | Chặn |
 | BR-70 | Bắt đầu và kết thúc chuyến nhập km + ảnh; km không giảm; cập nhật `km_dong_ho` | Chặn | B, kết thúc |
-| BR-71 | Lúc chốt lưu định mức, lương, ETA kế hoạch, ✅ kho cuối và **danh sách kho giao** (cố định, chỉ mở rộng theo BR-79) | — | C |
+| BR-71 | Lúc chốt lưu định mức của chuyến (theo đoạn xe chạy, mục 2.1), lương, ETA kế hoạch, ✅ kho cuối và **danh sách kho giao** (cố định, chỉ mở rộng theo BR-79) | — | C |
 | BR-72 | Giao sau hạn vẫn cho giao, đánh dấu "giao trễ", không giảm cước | Cảnh báo | Quét giao |
 | BR-73 | ✅ *Sửa.* Độ trễ tính từ "Đã tới kho"; trễ quá `CFG-09` gắn cờ; chuyến kế bị ảnh hưởng thì cảnh báo, giờ chạy kế lùi theo khoảng cách thật. Cảnh báo đơn chờ ghép còn dưới `CFG-10` giờ | Cảnh báo | Mỗi lượt |
 
@@ -372,7 +372,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-75 | ✅ Như BR-74 cho tài xế, phụ xe; xét **riêng** với xe, được đổi xe ở cùng kho | Chặn | X, C, B |
 | BR-76 | ✅ Xong chuyến: **người** cách `CFG-05` (2 giờ), **xe** cách `CFG-27` (30 phút) mới chạy tiếp. Đổi tài xế thì xe chỉ chờ 30 phút; cùng tài xế thì chờ theo người. Lúc xếp dùng giờ dự kiến, lúc bắt đầu dùng giờ thật; trễ thì chuyến kế lùi theo. Áp cho cả chuyến gần | Chặn | X, C, B |
 | BR-77 | ✅ Mọi lần xe đi tới kho/bãi khác đều là chuyến, kể cả chạy rỗng. Chuyến `DIEU_XE`: nhập nơi đến, km, phút, lý do. Xe hoặc người tự về bằng cách khác (kéo xe, đi nhờ): Điều phối chỉnh vị trí tay, ghi lý do, lưu lịch sử | Chặn | — |
-| BR-78 | 🔧 Hủy, sự cố, chỉnh vị trí làm chuyến sau không còn khớp → không chặn thao tác, chuyến sau gắn cờ `DUT_CHUOI`, không chốt và không bắt đầu được tới khi sửa | Cảnh báo, rồi Chặn ở C, B | — |
+| BR-78 | ✅ Hủy, sự cố, chỉnh vị trí làm chuyến sau không còn khớp → không chặn thao tác, chuyến sau gắn cờ `DUT_CHUOI`, không chốt và không bắt đầu được tới khi sửa | Cảnh báo, rồi Chặn ở C, B | — |
 | BR-79 | ✅ **Điều kiện thêm đơn khi đang chạy:** (1) xe **còn chỗ** kg và m³ trên mọi đoạn đơn đi qua; (2) kho lấy là kho đang đứng hoặc ở phía trước; (3) kho nhận **đã có trong lộ trình dừng** và ở sau kho lấy, kể cả kho đang chỉ dừng để lấy; (4) đơn `CHO_GHEP`. Hết chỗ thì không hiện gợi ý, xe đi tiếp và vẫn dừng ở kho đã có việc | Chặn | D |
 | BR-80 | ✅ **Kho đang có hàng phải giao:** chỉ thêm **sau khi mọi đơn giao ở kho đó đã xử lý**, theo tải thật, trước khi rời kho. Trong lúc chạy chỉ xem trước. Không có đơn phù hợp: đi luôn. Có đơn phù hợp: chờ Điều phối tối đa `CFG-12`; Điều phối bấm "Không thêm" hoặc quá giờ thì được rời. Đã thêm thì nhận xong mới rời | — | D |
 | BR-81 | ✅ **Kho phía trước chưa trong lộ trình:** thêm được khi xe **còn ở kho trước đó** (chưa bấm "Rời kho"), theo chỗ trống hiện có, không tính chỗ sẽ trống sau này. Xe đã rời kho thì không thêm điểm dừng mới, đơn chờ chuyến khác (thêm khi xe giữa hai kho: hướng phát triển) | Chặn | D |
@@ -460,7 +460,7 @@ Không thêm trạng thái chuyến. Cờ mới: `DUT_CHUOI`. Bảng chuyển tr
 | `DA_LAY` | Tài xế đã quét nhận |
 | `DA_GIAO` | Đã giao tới kho nhận (kết thúc) |
 | `THAT_BAI` | Không lấy được, hoặc giao không được (hàng ở kho giữ, hoặc trên xe sự cố) |
-| `TRA_HANG` | 🔧 Đã trả về **kho gửi** (kết thúc, không doanh thu). 0.5: trả ngoài hệ thống |
+| `TRA_HANG` | ✅ Đã trả về **kho gửi** (kết thúc, không doanh thu). 0.5: trả ngoài hệ thống |
 | `HUY` | Hủy |
 
 | Từ | Sang | Ai / sự kiện | Điều kiện |
@@ -469,8 +469,8 @@ Không thêm trạng thái chuyến. Cờ mới: `DUT_CHUOI`. Bảng chuyển tr
 | CHO_GHEP | DA_GHEP | Ghép, hoặc thêm khi đang chạy | BR-01…10, 67, 79…82 |
 | DA_GHEP | CHO_GHEP | Gỡ; chuyến hủy; xe không ghé kho đó | BR-99 |
 | DA_GHEP | DA_LAY | Quét nhận | BR-38, 39 |
-| DA_LAY | DA_GIAO | Quét giao | BR-40, 41 |
-| DA_LAY | TRA_HANG | 🔧 Quét giao đơn trả tại kho gửi | BR-90 |
+| DA_LAY | DA_GIAO | Quét giao, đơn **không có cờ `chieu_tra`** | BR-40, 41 |
+| DA_LAY | TRA_HANG | ✅ Quét giao đơn **có cờ `chieu_tra`** tại kho gửi (không bao giờ ra `DA_GIAO`, không sinh doanh thu, phải thu) | BR-50, 56, 90 |
 | DA_GHEP / DA_LAY | THAT_BAI | Tài xế báo, hoặc sự cố | BR-42, 68 |
 | THAT_BAI | CHO_GHEP | Giao lại hoặc trả hàng | BR-36, 69, 89, 90 |
 | THAT_BAI | DA_GIAO | ✅ **Điều phối** ghi "kho nhận lại" (ảnh biên nhận hoặc chữ ký, tên người nhận) | BR-89 |
@@ -703,6 +703,7 @@ C01 hoàn thành 12:00 ở Cần Thơ. T01-V trên mốc tuyến gần nên cầ
 | T01-V: X1, Hòa, **Dũng**, 12:30 | ✖ Dũng chưa đủ 2 giờ |
 | T01-V của An dự kiến 14:20: bắt đầu 13:50 | ✖ chưa đủ 2 giờ, dù trong khung sớm 30′ |
 | Chuyến dự kiến 08:00 (không vướng chuyến trước) | 07:29 cần Điều phối xác nhận; 07:30 ✔; 10:00 ✔; 10:01 cần xác nhận (BR-26) |
+| Chuyến khởi hành 06:00, đi từ bãi (30′), giờ rời bãi 05:30 | Bắt đầu 04:59 cần xác nhận; 05:00 ✔; 07:30 ✔; 07:31 cần xác nhận |
 | T02 (TP.HCM → TG) cho X1 lúc 14:00 | ✖ xe ở Cần Thơ (BR-74) |
 | C01 thật ra xong 12:30, T01-V của An hẹn 14:00 | 14:00 ✖; từ 14:30 ✔ (xong 19:55, đợt 13 giờ 55); cảnh báo đơn có thể trễ |
 | C01 thật ra xong 12:40 | An sớm nhất 14:40, xong 20:05, đợt 14 giờ 05 ✖ (BR-84) → đổi Hòa + Lộc, xe từ 13:10 ✔ |
@@ -741,13 +742,15 @@ Biên: đúng 4 giờ ✔ chỉ tài xế; 4 giờ 1 phút ✖. Chuyến gần 1
 
 Dũng ốm ở Tiền Giang khi C01 đang chạy: xe chạy tiếp tới Cần Thơ ✔; gán Lộc vào C01 đang chạy ✖ (BR-107). Sau khi Điều phối chỉnh, Dũng ở Tiền Giang, nghỉ; gán Dũng cho T01-V từ Cần Thơ ✖ (BR-75).
 
+Định mức khi chạy một phần tuyến (mục 2.1, BR-53, 71): T01 kết thúc ở Tiền Giang (75/170 km), có đơn. Dầu 550.000 × 75/170 = 242.647 → **243.000**; cầu đường 200.000 × 75/170 = 88.235 → **89.000**; bốc xếp 250.000; cộng **582.000**. Tạm ứng 582.000 ✔ biên, 582.001 ✖. Chuyến 0 đơn cùng đoạn: 332.000. T01 chạy hết, đi từ bãi cách kho 10 km: dầu 550.000 × 180/170 = 582.352 → **583.000**, cầu đường 200.000 × 180/170 = 211.764 → **212.000**. Chạy hết không qua bãi: 1.000.000 như K2.
+
 ### K10. Kho từ chối, trả hàng, sự cố (BR-36, 55, 68, 69, 88…90)
 
 - Kho Cần Thơ từ chối Đ1 (1.800 kg) vì hư: thiếu chữ ký người của kho ✖; đủ lý do, ảnh, tình trạng, chữ ký ✔ → `THAT_BAI`, nơi giữ kho Cần Thơ, trừ tải; C01 kết thúc được.
 - Kho nhận lại (BR-89): Điều phối ghi, thiếu cả ảnh biên nhận lẫn chữ ký ✖, thiếu tên người nhận ✖, đủ ✔ → `DA_GIAO`; tài xế ghi ✖ 403. Doanh thu 2.997.000 cho C01, phải thu sinh lúc đó. Quyết toán C01 khi Đ1 chưa xử lý ✔ (BR-55).
 - Ba lần (BR-37): kho từ chối khi xe tới 1/3; đề nghị nhận lại, vẫn từ chối 2/3; lần nữa 3/3. Đề nghị lần bốn ✖, chỉ còn trả hàng ✔. Được giao ở lần 2 hoặc 3 ✔. Lý do `SU_CO_XE` không đếm; `KHACH`, `VAN_CHUYEN` đều đếm (hàng hư do chở: `VAN_CHUYEN`). Chọn trả ngay sau lần 1 ✔.
 - Không lấy được ở kho gửi: không đếm, không trả được, chỉ ghép lại hoặc hủy.
-- Trả: Đ1 thành đơn trả, lấy Cần Thơ, giao TP.HCM, ghép T01-V (1.800 ≤ 5.000 ✔). Kho TP.HCM ký → `TRA_HANG`, cước 0.
+- Trả: Đ1 thành đơn trả, lấy Cần Thơ, giao TP.HCM, ghép T01-V (1.800 ≤ 5.000 ✔). Kho TP.HCM ký → `TRA_HANG`, cước 0; không ra `DA_GIAO`, không có doanh thu, không sinh phải thu.
 - Đơn từ tuyến xuyên Đồng Nai → Cần Thơ, chưa có tuyến ngược: chọn trả ✖, báo, có nút "Tạo tuyến về"; tạo xong ✔.
 - Khách đòi trả khi Đ1 còn trên xe ✖, xe vẫn giao tới kho nhận.
 - Xe hỏng ở Vĩnh Long, Đ1 trên xe: nơi giữ "trên xe X1 (sự cố)". Lập chuyến `TUYEN` cho X1 ✖; chuyến `DIEU_XE` về kho Cần Thơ ✔. Dỡ, kho Cần Thơ ký giữ: nơi giữ = kho Cần Thơ, lập chuyến ✔.
@@ -798,6 +801,8 @@ Tài đã tính lại tay K1–K13 của bản 1. Tài tính lại bản 2 (K6�
 | BR-18 rải giờ lái thật | Theo Tài: dời đoạn lái dự kiến theo giờ bắt đầu thật, chỉ rải phần dư |
 | K4 biến thể, K13 chưa quyết toán, lý do `VAN_CHUYEN` | Theo Tài |
 | BR-113 ghi sau | Tài đồng ý |
+| Định mức theo đoạn chạy; khung BR-26 theo giờ rời bãi; đơn trả không ra `DA_GIAO` | Theo Tài (review bản 6); thêm cách làm tròn và km bãi |
+| Các dấu "đọc lại giúp" | Tài đồng ý bỏ |
 | BR-50, 55, 89 doanh thu, quyết toán | Theo Tài: sửa BR-50, quyết toán không chờ, Điều phối ghi "kho nhận lại", thêm ca test. Kiệt: chỉ đơn giao thành công mới có doanh thu; 3 lần không được thì trả (BR-37 đếm mọi lần trừ sự cố). Khác Tài ở cách lưu: code **đang lưu cứng** lãi vào `quyet_toan` và báo cáo theo tháng khởi hành, nên giữ khóa và thêm dòng ghi sau (BR-113) thay vì tính lại lãi và đổi báo cáo theo ngày giao |
 | BR-68, 69 hàng trên xe hỏng | Theo Tài |
 | BR-90 cần tuyến ngược | Theo Tài, kiểm lúc chọn trả hàng |
@@ -859,8 +864,8 @@ Hệ quả: CFG-07 bản 0.5 ghi nguồn Điều 64 cho 10/48 không còn đúng
 | Đợt 2 | Bộ lọc tài xế, giờ lái, giờ làm việc, nhận/nghỉ, phụ xe | Tới/rời kho, thêm đơn khi xe ở kho (BR-79–82, 97–99) |
 | Chung | Hàng thất bại, trả hàng, quyền Quản lý: ai rảnh trước thì nhận, báo trước khi bắt đầu | |
 
-Hai điều kèm theo (Kiệt thêm, chờ Tài đồng ý):
-1. Kiệt làm **một migration thêm cột cho cả phần của Tài** (đơn: kho gửi, kho nhận, kho nhận lúc, người nhận). Tài xóa cột cũ bằng migration khác khi code xong.
+Hai điều kèm theo (Kiệt thêm, Tài đồng ý):
+1. Kiệt làm **một migration cho cả đợt 1**, thêm cột cho cả phần của Tài (alembic chỉ một head) (đơn: kho gửi, kho nhận, kho nhận lúc, người nhận). Tài xóa cột cũ bằng migration khác, sau khi migration của Kiệt đã lên `dev`.
 2. Phần đơn của Tài cần kho nên **kho gộp lên `dev` trước**; trong lúc chờ, Tài làm phần tính lịch trình và tải (hàm thuần).
 
 Mỗi đợt kèm test, dữ liệu demo, sửa tài liệu. Làm trên nhánh từ `dev`; đụng `models/`, migration thì báo nhau trước.
@@ -868,7 +873,6 @@ Mỗi đợt kèm test, dữ liệu demo, sửa tài liệu. Làm trên nhánh t
 ### 13.5 Còn chờ
 - 🟡 Ba văn bản chưa đọc ở 13.2, và chế độ riêng theo Điều 116: đọc xong mới quyết có **chặn** giờ làm hay vẫn cảnh báo.
 - Hạn nộp hoặc demo lại: chưa có.
-- Các chỗ 🔧: nhờ Tài đọc lại (BR-112 không hiện tên người nhận).
 
 ---
 
