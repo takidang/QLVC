@@ -66,7 +66,7 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
   - Danh mục: `nut/router.py`, `tuyen/{router,schemas,service}.py`, `xe/`, `tai_xe/` (kho gốc). Khác: `goi_y/service.py` (thời gian chuyến cho mô hình trễ = hoàn thành − khởi hành), `bao_cao`, `quyet_toan` (chịu chuyến không tuyến), `seed/demo.py`, `docs/api.md`.
   - Giao diện: chọn nơi dừng khi kết thúc do sự cố, chọn kho cuối khi chốt, nhãn cờ "Đứt chuỗi"; trang Kho (`NutDanhSach.tsx`: địa chỉ, trạng thái, Ngừng/Mở lại; menu "Nút" đổi thành "Kho"); nút "Tạo tuyến về" (`TuyenDanhSach.tsx`); ô chọn xe, tài xế khi lập chuyến hiện nơi đứng và lý do BR-74, 75 (máy chủ trả thêm `vi_tri`, xét nơi đứng ngay trong danh sách khả dụng); hộp thoại Điều xe và Chỉnh vị trí ở màn Chuyến (`DieuXeViTri.tsx`, `api/viTri.ts`).
   - Tài liệu: `so-do.md` (ERD: bãi, chỉnh vị trí, cột kho của chuyến, xe, tài xế, đơn, bảng giá), `use-cases.md` (UC-05 có kho, UC-11 nơi đứng, thêm UC-47).
-- Test đã viết: `tests/unit/test_d1_vi_tri.py` (16 ca), `tests/api/test_d1_kho_vi_tri.py` (25 ca, thêm 403 cho sửa/ngừng kho, điều xe, dỡ hàng, chờ bắt đầu và ô chọn có nơi đứng). Test cũ chỉnh theo 0.6: kho gốc trong kịch bản (`tests/conftest.py::dat_kho_goc`), CFG-05 120′, tuyến về T01-V trong kịch bản UC-13, khung giờ bắt đầu UC-18, nơi dừng khi kết thúc do sự cố (UC-22, 32), giờ chồng lịch (UC-27, 32), mô hình trễ (UC-30).
+- Test đã viết: `tests/unit/test_d1_vi_tri.py` (16 ca), `tests/api/test_d1_kho_vi_tri.py` (27 ca, thêm 403 cho sửa/ngừng kho, điều xe, dỡ hàng, chờ bắt đầu; ô chọn có nơi đứng; tạm ứng theo định mức đoạn TC6-BR53-01; điều xe từ bãi). Test cũ chỉnh theo 0.6: kho gốc trong kịch bản (`tests/conftest.py::dat_kho_goc`), CFG-05 120′, tuyến về T01-V trong kịch bản UC-13, khung giờ bắt đầu UC-18, nơi dừng khi kết thúc do sự cố (UC-22, 32), giờ chồng lịch (UC-27, 32), mô hình trễ (UC-30).
 - Lệnh chạy test: `cd backend; .venv\Scripts\python -m pytest`
 - Lệch đặc tả và cách xử lý:
   - "Chuyến chưa chạy" ở BR-60 hiểu là gồm cả chuyến đang chạy.
@@ -85,7 +85,7 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
 | D1-AC5 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac5_*` (7 ca) | Đạt | 05/12/2026 |
 | D1-AC6 | API | `test_d1_ac6_xe_khong_o_kho_dau_bi_chan`, `test_d1_ac6_kiem_ca_chuyen_ke_tiep`, `test_d1_ac6_xe_o_bai_di_tu_bai` | Đạt | 05/12/2026 |
 | D1-AC7 | Logic | `test_d1_ac7_nguoi_cach_2_gio_xe_cach_30_phut`, `test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut`, `test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that` (số theo kịch bản chạy rỗng: hoàn thành 10:30) | Đạt | 05/12/2026 |
-| D1-AC8 | API | `test_d1_ac8_chuyen_dieu_xe`, `test_d1_ac8_du_lieu_sai` (3 ca) | Đạt (ghép → 409, xem lệch đặc tả) | 05/12/2026 |
+| D1-AC8 | API | `test_d1_ac8_chuyen_dieu_xe`, `test_d1_ac8_du_lieu_sai` (3 ca), `test_d1_ac8_dieu_xe_tu_bai_tai_xe_o_kho_gan_bai` | Đạt (ghép → 409, xem lệch đặc tả) | 05/12/2026 |
 | D1-AC9 | API | `test_d1_ac9_chinh_vi_tri`, `test_d1_ac9_phan_quyen` (2 vai trò) | Đạt | 05/12/2026 |
 | D1-AC10 | API | `test_d1_ac10_huy_chuyen_truoc_thi_chuyen_sau_dut_chuoi` | Đạt | 05/12/2026 |
 | D1-AC11 | API | `test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe` | Đạt | 05/12/2026 |
