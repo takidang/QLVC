@@ -201,3 +201,5 @@ class ChotVao(BaseModel):
 
     xac_nhan_chay_rong: bool = False
     xac_nhan_lai_am: bool = False
+    # 0.6: kho cuối chuyến; trống = kho giao xa nhất, chuyến 0 đơn bắt buộc chọn (BR-23)
+    kho_cuoi_id: int | None = None

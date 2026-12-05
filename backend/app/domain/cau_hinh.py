@@ -31,15 +31,18 @@ class ThamSo:
     kiem: Callable[[str], str]
 
 
-# Giữ khớp với giá trị nạp trong migration 177fdcb334df (migration không import code app)
+# Giữ khớp với giá trị nạp trong migration 177fdcb334df và D1 (migration không import code app)
 THAM_SO: dict[str, ThamSo] = {
     "CFG-01": ThamSo("Hệ số quy đổi thể tích", "kg/m³", "333", _so_nguyen(1)),
     "CFG-02": ThamSo("Cảnh báo giấy tờ sắp hết hạn trước", "ngày", "30", _so_nguyen(0)),
     "CFG-04": ThamSo("Số lần giao thất bại (phía khách) trước khi chỉ còn trả hàng", "lần", "3", _so_nguyen(1)),
-    "CFG-05": ThamSo("Thời gian đệm sau chuyến", "phút", "60", _so_nguyen(0)),
+    "CFG-05": ThamSo("Cách giữa hai chuyến của người (tài xế, phụ xe)", "phút", "120", _so_nguyen(0)),
     "CFG-06": ThamSo("Làm tròn cước lên bội số", "đồng", "1000", _so_nguyen(1)),
     "CFG-07": ThamSo("Giờ lái tối đa ngày/tuần/liên tục", "giờ", "10/48/4", _gio_lai),
     "CFG-08": ThamSo("Phút dừng mỗi điểm", "phút", "20", _so_nguyen(0)),
     "CFG-09": ThamSo("Ngưỡng trễ so với ETA để gắn cờ trễ", "phút", "15", _so_nguyen(0)),
     "CFG-10": ThamSo("Cảnh báo đơn chờ ghép khi còn dưới (tới hạn giao)", "giờ", "24", _so_nguyen(0)),
+    "CFG-27": ThamSo("Cách giữa hai chuyến của xe", "phút", "30", _so_nguyen(0)),
+    "CFG-33": ThamSo("Được bắt đầu chuyến sớm tối đa", "phút", "30", _so_nguyen(0)),
+    "CFG-34": ThamSo("Được bắt đầu chuyến trễ tối đa (quá thì Điều phối xác nhận)", "phút", "120", _so_nguyen(0)),
 }

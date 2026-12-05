@@ -21,6 +21,7 @@ from app.models import (
     Xe,
 )
 from app.thoi_gian import GIO_VN, hom_nay_vn
+from tests.conftest import dat_kho_goc
 
 HAN_XA = date(2031, 12, 31)
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 1000
@@ -119,6 +120,7 @@ def kb(db):
         return c
 
     an = tai_xe("an")
+    dat_kho_goc(db, nut[0].id)
     d1, d2 = don(), don()
     c01 = chuyen(an, ds=(d1, d2))
     db.commit()

@@ -273,6 +273,7 @@ def ket_thuc_su_co(db: Session, chuyen_id: int, ly_do: str, km: int | None, nguo
         c.km_ket_thuc, xe.km_dong_ho = km, km  # BR-70
     c.ket_thuc_bat_thuong, c.ly_do_ket_thuc, c.ket_thuc_thuc_te = True, ly_do, luc
     c.ket_thuc_du_kien = max(luc, c.khoi_hanh_du_kien)  # khoảng chiếm dừng ở giờ kết thúc thực tế (BR-68)
+    c.hoan_thanh_du_kien = c.ket_thuc_du_kien
     service._doi_trang_thai_chuyen(db, c, "HOAN_THANH", nguoi, f"Kết thúc do sự cố: {ly_do}")
     db.commit()
     return chi_tiet(db, c.id)

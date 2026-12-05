@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from app.main import app
 from app.models import Chuyen, DonHang, Ghep, KhachHang, LichSuTrangThai, NguoiDung, Nut, TaiXe, Tuyen, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
+from tests.conftest import dat_kho_goc
 
 # Ngày chạy ở tương lai (Thứ Ba 22/10/2030); tuyến, xe, đơn theo kịch bản mục 11
 NGAY = date(2030, 10, 22)
@@ -35,6 +36,12 @@ def kb(db):
     db.flush()
     for i, (t, phut) in enumerate(zip(ten_nut[:5], (0, 60, 120, 210, 270), strict=True), 1):
         db.add(TuyenNut(tuyen_id=t01.id, thu_tu=i, nut_id=nut[t].id, phut_tu_diem_dau=phut, km_tu_diem_dau=phut))
+    # 0.6: tuyến về (nghiep-vu.md mục 12)
+    t01v = Tuyen(ma="T01-V", ten="Cần Thơ – TP.HCM", dm_dau=1, dm_cau_duong=1, dm_boc_xep=1, dm_luong_tai_xe=600000)
+    db.add(t01v)
+    db.flush()
+    for i, (t, phut) in enumerate(zip(ten_nut[4::-1], (0, 60, 150, 210, 270), strict=True), 1):
+        db.add(TuyenNut(tuyen_id=t01v.id, thu_tu=i, nut_id=nut[t].id, phut_tu_diem_dau=phut, km_tu_diem_dau=phut))
 
     def xe(bien_so, han=HAN_XA):
         x = Xe(
@@ -89,6 +96,7 @@ def kb(db):
 
     ds = {
         "t01": t01,
+        "t01v": t01v,
         "x1": xe("51C-111.11"),
         "x4": xe("51C-444.44"),
         "x5": xe("51C-555.55", han=NGAY),  # đăng kiểm hết đúng ngày chạy
@@ -104,14 +112,15 @@ def kb(db):
         "d12": don(12, "TP.HCM", "Bến Tre", 100, 1, luc(18), 100000),
         "dem": don(30, "TP.HCM", "Cần Thơ", 100, 1, luc(6, ngay=23), 100000),  # hạn sáng hôm sau
     }
+    dat_kho_goc(db, nut["TP.HCM"].id)
     db.commit()
     return {k: v.id for k, v in ds.items()}
 
 
-def lap(client, kb, gio=6, xe="x1", tai_xe="an") -> int:
+def lap(client, kb, gio=6, xe="x1", tai_xe="an", tuyen="t01", phut=0) -> int:
     r = client.post(
         "/api/chuyen",
-        json={"tuyen_id": kb["t01"], "khoi_hanh_du_kien": iso(gio), "xe_id": kb[xe], "tai_xe_id": kb[tai_xe]},
+        json={"tuyen_id": kb[tuyen], "khoi_hanh_du_kien": iso(gio, phut), "xe_id": kb[xe], "tai_xe_id": kb[tai_xe]},
     )
     assert r.status_code == 201, r.text
     return r.json()["id"]
@@ -148,7 +157,7 @@ def test_uc13_ac7_ghep_c01(client, dang_nhap_voi, db, kb):
     assert Decimal(c["tai_trong"]["da_dung_kg"]) == 3800 and c["tai_trong"]["toi_da_kg"] == 5000
     assert Decimal(c["the_tich"]["da_dung_m3"]) == 11 and Decimal(c["the_tich"]["toi_da_m3"]) == 20
     assert Decimal(c["ty_le_lap_day"]) == Decimal("0.76")
-    assert datetime.fromisoformat(c["ket_thuc_du_kien"]) == luc(13, 30)
+    assert datetime.fromisoformat(c["ket_thuc_du_kien"]) == luc(14, 30)  # 0.6: hoàn thành 12:30 + CFG-05 120′
     assert [(d["viec"], d["ma_don"], datetime.fromisoformat(d["eta"])) for d in c["lich_trinh"]] == [
         ("LAY", "DH-0001", luc(6)),
         ("LAY", "DH-0004", luc(6, 20)),
@@ -168,7 +177,7 @@ def test_uc13_ac7_ghep_c01(client, dang_nhap_voi, db, kb):
     assert {(x.doi_tuong_id, x.tu, x.sang, x.nguoi) for x in ls} == {
         (kb[k], "CHO_GHEP", "DA_GHEP", dp.id) for k in ("d1", "d2", "d4")
     }
-    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(13, 30)
+    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(14, 30)
     # GET có thêm phần theo dõi của UC-32 (cờ, dòng thời gian, tiền, sự cố); phần còn lại giống kết quả ghép
     them = {"co", "chong", "ket_thuc_dang_chay", "ket_thuc_bat_thuong", "ly_do_ket_thuc", "km_bat_dau", "km_ket_thuc"}
     them |= {"dong_thoi_gian", "tien", "su_co"}
@@ -193,23 +202,34 @@ def test_uc13_ac8_lo_co_don_sai_khong_ghep_gi(client, dang_nhap_voi, db, kb):
     assert [(v["don_id"], v["ma"]) for v in r.json()["chi_tiet"]] == [(kb["d2"], "BR-06")]
 
 
+def o_can_tho(db, *doi_tuong):
+    """Đặt kho gốc ở Cần Thơ để có chuyến về T01-V nối sau C01 (0.6, BR-74, 75)."""
+    can_tho = db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))
+    for bang, id_ in doi_tuong:
+        db.get(bang, id_).kho_goc_id = can_tho
+    db.commit()
+
+
 def test_uc13_ac8_ket_thuc_lui_chong_chuyen_khac(client, dang_nhap_voi, db, kb):
-    # TC-BR67-04: An có chuyến khác lúc 13:00; C01 có Đ1, Đ4 kết thúc 12:50, thêm Đ2 thành 13:30
+    # TC-BR67-04 (0.6): C01 có Đ1, Đ4 hoàn thành 11:50 → An rảnh 13:50; thêm Đ2 hoàn thành 12:30 → An rảnh 14:30,
+    # chồng chuyến về T01-V của An lúc 14:00 (BR-17, người cách 2 giờ)
     dang_nhap_voi("DIEU_PHOI")
+    o_can_tho(db, (Xe, kb["x4"]))
     c01 = lap(client, kb)
-    lap(client, kb, gio=13, xe="x4")
+    lap(client, kb, gio=14, xe="x4", tuyen="t01v")
     assert ghep(client, c01, kb["d1"], kb["d4"]).status_code == 200
     r = ghep(client, c01, kb["d2"])
     assert r.status_code == 422
     assert [v["ma"] for v in r.json()["chi_tiet"]] == ["BR-17"]
-    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(12, 50)  # không đổi
+    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(13, 50)  # không đổi
 
 
 def test_uc13_ac8_ket_thuc_lui_chong_chuyen_khac_cua_xe(client, dang_nhap_voi, db, kb):
-    # Như trên nhưng chuyến lúc 13:00 dùng cùng xe X1, tài xế khác → BR-16
+    # Như trên nhưng chuyến về lúc 12:30 dùng cùng xe X1, tài xế khác: X1 rảnh 12:20, thêm Đ2 thành 13:00 → BR-16
     dang_nhap_voi("DIEU_PHOI")
+    o_can_tho(db, (TaiXe, kb["dung"]))
     c01 = lap(client, kb)
-    lap(client, kb, gio=13, tai_xe="dung")
+    lap(client, kb, gio=12, phut=30, tai_xe="dung", tuyen="t01v")
     assert ghep(client, c01, kb["d1"], kb["d4"]).status_code == 200
     r = ghep(client, c01, kb["d2"])
     assert r.status_code == 422
@@ -218,9 +238,9 @@ def test_uc13_ac8_ket_thuc_lui_chong_chuyen_khac_cua_xe(client, dang_nhap_voi, d
 
 
 def test_uc13_ac8_ket_thuc_sang_ngay_sau_het_dang_kiem(client, dang_nhap_voi, kb):
-    # X5 đăng kiểm hết 22/10; chuyến 18:00 chạy rỗng xong 23:30 (lập được), ghép thêm thì sang 23/10
+    # X5 đăng kiểm hết 22/10; chuyến 19:00 chạy rỗng hoàn thành 23:30 (lập được), ghép thêm thì hoàn thành 00:10 23/10
     dang_nhap_voi("DIEU_PHOI")
-    c = lap(client, kb, gio=18, xe="x5", tai_xe="dung")
+    c = lap(client, kb, gio=19, xe="x5", tai_xe="dung")
     r = ghep(client, c, kb["dem"])
     assert r.status_code == 422
     assert [v["ma"] for v in r.json()["chi_tiet"]] == ["BR-12"]
@@ -291,12 +311,12 @@ def test_uc13_ac10_go_don(client, dang_nhap_voi, db, kb):
     r = go(client, c01, kb["d4"])
     assert r.status_code == 200
     assert sorted(d["ma_don"] for d in r.json()["don"]) == ["DH-0001", "DH-0002"]
-    assert datetime.fromisoformat(r.json()["ket_thuc_du_kien"]) == luc(12, 50)  # 4 điểm: giao Đ1 11:30
+    assert datetime.fromisoformat(r.json()["ket_thuc_du_kien"]) == luc(13, 50)  # 4 điểm: giao Đ1 11:30, +20′, +120′
     assert trang_thai(db, kb["d4"]) == "CHO_GHEP"
     assert so_ghep(db, don_hang_id=kb["d4"], hieu_luc=False) == 1
     ls = db.scalars(select(LichSuTrangThai).where(LichSuTrangThai.sang == "CHO_GHEP")).all()
     assert [(x.doi_tuong_id, x.tu, x.nguoi) for x in ls] == [(kb["d4"], "DA_GHEP", dp.id)]
-    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(12, 50)
+    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(13, 50)
 
 
 def test_uc13_ac10_go_bi_chan(client, dang_nhap_voi, db, kb):

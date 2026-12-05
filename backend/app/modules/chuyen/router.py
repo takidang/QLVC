@@ -105,12 +105,18 @@ def go(chuyen_id: int, vao: GhepVao, db: Db, nd: Annotated[NguoiDung, Depends(DI
 @router.post("/{chuyen_id}/chot", response_model=ChuyenChiTiet)
 def chot(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)], vao: ChotVao | None = None):
     vao = vao or ChotVao()
-    return service.chot(db, chuyen_id, vao.xac_nhan_chay_rong, vao.xac_nhan_lai_am, nd)
+    return service.chot(db, chuyen_id, vao.xac_nhan_chay_rong, vao.xac_nhan_lai_am, nd, vao.kho_cuoi_id)
 
 
 @router.post("/{chuyen_id}/mo-chot", response_model=ChuyenChiTiet)
 def mo_chot(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return service.mo_chot(db, chuyen_id, nd)
+
+
+@router.post("/{chuyen_id}/cho-bat-dau", response_model=ChuyenChiTiet)
+def cho_bat_dau(chuyen_id: int, vao: HuyVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """BR-26: Điều phối xác nhận cho tài xế bắt đầu ngoài khung giờ, bắt buộc lý do."""
+    return service.cho_bat_dau(db, chuyen_id, vao.ly_do, nd)
 
 
 @router.post("/{chuyen_id}/huy", response_model=ChuyenChiTiet)
