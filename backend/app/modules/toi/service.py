@@ -75,7 +75,7 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         )
     )
     nc = ngu_canh(db, c)
-    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, [don_ghep(d) for d in don.values()], nc.cfg08)
+    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, [don_ghep(d) for d in don.values()], nc.ts)
 
     def ra_diem(i: int, p) -> dict:
         d = don[p.don.id]
@@ -85,6 +85,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "nut": nc.ten_nut[p.nut],
             "viec": p.viec,
             "eta": eta_kh[(d.id, p.viec)] or p.eta,
+            "roi": p.roi,
+            "phut_dung": p.phut_dung,
             "don_id": d.id,
             "ma_don": d.ma_don,
             "ten_khach": ten_khach[d.id],
@@ -94,12 +96,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "so_kien": d.so_kien,
             "trang_thai_don": d.trang_thai,
             "da_lay": d.id in da_lay,
-            # Đơn ghép lại sau khi đã lấy: lấy ở nơi đang giữ hàng (BR-69)
-            "dia_chi": (d.dia_chi_giu or d.dia_chi_lay) if lay else d.dia_chi_giao,
             "nguoi_lien_he": d.nguoi_lien_he_lay if lay else d.nguoi_nhan,
             "sdt": d.sdt_lay if lay else d.sdt_nhan,
-            "lay_tu": d.lay_tu,
-            "lay_den": d.lay_den,
             "han_giao": d.han_giao,
         }
 

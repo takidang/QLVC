@@ -5618,3 +5618,15 @@ dd.ma {
 td.ma {
   white-space: nowrap;
 }
+
+/* Story D2: màn tài xế – dòng đầu mỗi kho (giờ tới, dừng, rời), các việc nhận / giao nằm dưới */
+.lt-dt li.kho-dau {
+  padding-bottom: 6px;
+}
+.lt-dt li.kho-dau > i {
+  margin-top: 2px;
+  border-radius: 4px;
+}
+.lt-dt li.kho-dau::before {
+  top: 18px;
+}

@@ -49,7 +49,7 @@ def kb(db):
         db.flush()
         return tx
 
-    def don(so, lay, giao, kg, m3, han, khung=(None, None), trang_thai="DA_GHEP"):
+    def don(so, lay, giao, kg, m3, han, trang_thai="DA_GHEP"):
         d = DonHang(
             ma_don=f"DH-{so:04d}",
             khach_hang_id=kh.id,
@@ -58,13 +58,9 @@ def kb(db):
             m3=Decimal(m3),
             so_kien=2,
             nut_lay_id=nut[lay].id,
-            dia_chi_lay=f"Lấy {so}",
             nguoi_lien_he_lay="Anh Hùng",
             sdt_lay="0901116789",
-            lay_tu=khung[0],
-            lay_den=khung[1],
             nut_giao_id=nut[giao].id,
-            dia_chi_giao=f"Giao {so}",
             nguoi_nhan="Chị Lan",
             sdt_nhan="0907778888",
             han_giao=han,
@@ -103,7 +99,7 @@ def kb(db):
         return c
 
     d1 = don(1, "TP.HCM", "Cần Thơ", 1800, 6, luc(14))
-    d2 = don(2, "Long An", "Cần Thơ", 1200, 3, luc(12), (luc(6, 30), luc(9)))
+    d2 = don(2, "Long An", "Cần Thơ", 1200, 3, luc(12))
     d4 = don(4, "TP.HCM", "Tiền Giang", 800, 2, luc(18))
     ds = {
         "an": an,
@@ -214,13 +210,16 @@ def test_uc17_ac4_lich_trinh_theo_kich_ban(client, kb):
         ("GIAO", "DH-0002"),  # hạn 12:00 sớm hơn Đ1 14:00 nên giao trước (BR-63)
         ("GIAO", "DH-0001"),
     ]
-    assert [gio(p["eta"]) for p in lt] == ["06:00", "06:20", "07:40", "09:00", "11:50", "12:10"]
+    # 0.6: mỗi kho một điểm dừng, mọi việc cùng kho chung giờ tới, dừng 20′ + 5′ mỗi việc thêm (story D2)
+    assert [gio(p["eta"]) for p in lt] == ["06:00", "06:00", "07:25", "08:45", "11:35", "11:35"]
+    assert [gio(p["roi"]) for p in lt] == ["06:25", "06:25", "07:45", "09:05", "12:00", "12:00"]
+    assert [p["phut_dung"] for p in lt] == [25, 25, 20, 20, 25, 25]
     assert [p["nut"] for p in lt] == ["TP.HCM", "TP.HCM", "Long An", "Tiền Giang", "Cần Thơ", "Cần Thơ"]
 
     lay_d2, giao_d2 = lt[2], lt[4]
-    assert (lay_d2["dia_chi"], lay_d2["nguoi_lien_he"], lay_d2["sdt"]) == ("Lấy 2", "Anh Hùng", "0901116789")
-    assert (giao_d2["dia_chi"], giao_d2["nguoi_lien_he"], giao_d2["sdt"]) == ("Giao 2", "Chị Lan", "0907778888")
-    assert gio(lay_d2["lay_tu"]) == "06:30" and gio(lay_d2["lay_den"]) == "09:00"
+    assert (lay_d2["nguoi_lien_he"], lay_d2["sdt"]) == ("Anh Hùng", "0901116789")
+    assert (giao_d2["nguoi_lien_he"], giao_d2["sdt"]) == ("Chị Lan", "0907778888")
+    assert not {"dia_chi", "lay_tu", "lay_den"} & lay_d2.keys()  # đơn kho → kho: không địa chỉ, khung giờ
     assert gio(giao_d2["han_giao"]) == "12:00"
     assert (lay_d2["ten_khach"], lay_d2["mo_ta"], lay_d2["kg"], lay_d2["m3"], lay_d2["so_kien"]) == (
         "Cty A",
@@ -241,7 +240,7 @@ def test_uc17_ac5_dung_eta_ke_hoach_da_luu(client, kb, db):
     lt = client.get(f"/api/toi/chuyen/{kb['c01'].id}").json()["lich_trinh"]
     eta = {(p["viec"], p["ma_don"]): gio(p["eta"]) for p in lt}
     assert eta[("LAY", "DH-0001")] == "06:05" and eta[("GIAO", "DH-0001")] == "12:45"  # giờ đã lưu
-    assert eta[("GIAO", "DH-0002")] == "11:50"  # cột rỗng: tính theo lịch trình
+    assert eta[("GIAO", "DH-0002")] == "11:35"  # cột rỗng: tính theo lịch trình
 
 
 # AC6 – chỉ có lương, không lộ tiền khác

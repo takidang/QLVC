@@ -39,9 +39,13 @@ THAM_SO: dict[str, ThamSo] = {
     "CFG-05": ThamSo("Cách giữa hai chuyến của người (tài xế, phụ xe)", "phút", "120", _so_nguyen(0)),
     "CFG-06": ThamSo("Làm tròn cước lên bội số", "đồng", "1000", _so_nguyen(1)),
     "CFG-07": ThamSo("Giờ lái tối đa ngày/tuần/liên tục", "giờ", "10/48/4", _gio_lai),
-    "CFG-08": ThamSo("Phút dừng mỗi điểm", "phút", "20", _so_nguyen(0)),
+    "CFG-08": ThamSo("Phút dừng cho việc đầu tiên ở một kho", "phút", "20", _so_nguyen(0)),
     "CFG-09": ThamSo("Ngưỡng trễ so với ETA để gắn cờ trễ", "phút", "15", _so_nguyen(0)),
     "CFG-10": ThamSo("Cảnh báo đơn chờ ghép khi còn dưới (tới hạn giao)", "giờ", "24", _so_nguyen(0)),
+    "CFG-11": ThamSo("Phút dừng thêm cho mỗi việc khác ở cùng kho", "phút", "5", _so_nguyen(0)),
+    "CFG-18": ThamSo(
+        "Dừng từ ngần này phút thì ngắt lái liên tục; cũng là phút nghỉ khi lái quá giờ", "phút", "15", _so_nguyen(1)
+    ),
     "CFG-27": ThamSo("Cách giữa hai chuyến của xe", "phút", "30", _so_nguyen(0)),
     "CFG-33": ThamSo("Được bắt đầu chuyến sớm tối đa", "phút", "30", _so_nguyen(0)),
     "CFG-34": ThamSo("Được bắt đầu chuyến trễ tối đa (quá thì Điều phối xác nhận)", "phút", "120", _so_nguyen(0)),

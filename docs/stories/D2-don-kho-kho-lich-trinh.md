@@ -46,9 +46,28 @@ Khách mang hàng tới **kho gửi**, người nhận tới **kho nhận** lấ
 - Nhánh chồng lên D1: D1 sửa theo review thì kéo lại vào D2.
 
 ## Ghi chú triển khai
-(điền khi làm)
+- **Migration** `2026_12_06_0900-b7d2a41c9e10_d2_don_kho_kho.py`: xóa 11 cột đơn cũ; bảng giá điền `kho_lay_id`, `kho_giao_id` từ tỉnh (kho đang dùng cùng khu vực), xóa dòng không khớp, đổi unique sang cặp kho + ngày, bỏ cột tỉnh; nạp `CFG-11` = 5, `CFG-18` = 15.
+- **Domain** `domain/lich_trinh.py` viết lại: `ThamSoDung`, `lich_trinh` theo kho (giao trước nhận sau, hạn sớm rồi mã đơn), nghỉ BR-20 ngay mốc 240′, `tai_theo_doan`, `xet_tai` báo đoạn vượt đầu tiên kèm tên kho, `tai_lon_nhat`; `ket_thuc_du_kien` = giờ rời kho cuối + `CFG-05`. `domain/cuoc.py`: BR-31 còn kho gửi ≠ kho nhận, hạn sau lúc tạo.
+- **Service:** `don/service.py` tạo đơn kiểm BR-31, 60, tuyến nối thẳng, BR-112; `POST /api/don/{id}/kho-nhan-hang`; bảng giá viết lại theo cặp kho (bỏ `/ten-tinh`), kiểm kho trước khi ghi để kho sai báo 404 chứ không 500; chi tiết chuyến thêm `roi`, `phut_dung`, `chua_ghi_kho_nhan`, thẻ Hàng là tải lớn nhất theo đoạn; màn tài xế bỏ địa chỉ, khung giờ; tra cứu thêm `kho_nhan_hang`, `kho_nhan_hang_luc`; báo cáo hiệu suất xe tính % đầy theo đoạn; ghép lại chỉ còn `nut_giu_id`.
+- **Seed** `seed/demo.py`: giá theo cặp kho, đơn kho → kho, đơn của các chuyến có ghi kho nhận hàng.
+- **Giao diện:** form tạo / sửa đơn chọn kho gửi, kho nhận, ô "Kho đã nhận hàng" (sửa đơn gọi lệnh riêng); danh sách đơn ghi "kho chưa ghi nhận hàng"; phiếu đơn in kho; Bảng giá chọn cặp kho; chi tiết chuyến gộp lịch trình theo kho (giờ tới, dừng, rời, việc nhận/giao) và cảnh báo BR-112; màn tài xế có dòng đầu mỗi kho; tra cứu hiện "Kho X đã nhận hàng lúc …". Hàm chung `frontend/src/lichTrinhTheoKho.ts`.
+- **Test cũ viết lại** (mục 3 ca test): `unit/test_uc13_lich_trinh.py` (lịch trình theo kho, bỏ BR-05, thêm biên BR-06 11:35, gỡ đơn sớm lại), `unit/test_uc08_cuoc.py` (BR-31 kho), `api/test_uc05`, `uc07` (giá cặp kho, `CFG-11`, `18`), `uc08` (đơn kho → kho), `uc10`, `uc13`, `uc15`, `uc17`, `uc22`, `uc27`, `uc28`, `uc32` (giờ theo lịch 0.6), `e2e/test_tron_vong.py`. Ca 0.5 không còn ý nghĩa đổi sang ca 0.6 thay thế: BR-05 khung lấy → biên BR-06; TC-BR67-02 gỡ bị chặn vì khung lấy → gỡ làm lịch trình sớm lại; trường địa chỉ, khung giờ → 400.
+- Chạy: `pytest tests` 1.200+ test đạt; `ruff check`, `ruff format --check` sạch; frontend `tsc -b`, `oxlint`, `vitest` (18) đạt.
 
 ## Truy vết và kết quả
 
 | AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
 |---|---|---|---|---|
+| D2-AC1 | Dữ liệu | `alembic upgrade head` trên CSDL thử có dữ liệu D1 (bảng giá còn 13 dòng, cột đơn cũ hết, `CFG-11` = 5, `CFG-18` = 15) → `downgrade -1` → `upgrade head` → `alembic check` "No new upgrade operations" | ĐẠT | 05/12/2026 |
+| D2-AC2 | Logic + API | `test_uc08_ac3_tao_don_chot_cuoc` (2.997.000), `test_uc08_ac2_tinh_cuoc_khong_luu` (Đ3 2.165.000), `test_uc08_ac6_chua_co_gia_khong_tao`, `test_uc08_ac2_tinh_cuoc_chua_co_gia` (BR-48), `test_uc07_ac3_tra_gia_theo_ngay_hieu_luc` | ĐẠT | 05/12/2026 |
+| D2-AC3 | API | `test_d2_ac3_don_kho_kho`, `test_d2_ac3_tuyen_noi_thang`, `test_d2_ac3_kho_ngung`, `test_uc08_ac4_br31` (trường cũ → 400), `test_d2_ac3_sua_truong_dia_chi_khung_gio_cu`, unit `test_uc08_ac4_*` | ĐẠT | 05/12/2026 |
+| D2-AC4 | API | `test_uc07_ac1_them_muc_gia`, `test_d2_ac4_kho_sai`, `test_uc07_ac2_trung_cap_kho_va_ngay`, `test_uc07_ac4_danh_sach_va_dang_ap_dung`, `test_uc07_ac5_sua_muc_gia`, `test_uc07_ac8_chi_quan_ly` (DP, KT, TX → 403) | ĐẠT | 05/12/2026 |
+| D2-AC5 | Logic | `test_d2_ac5_*` (4), `test_uc13_ac1_*`, `test_uc13_ac2_ket_thuc_du_kien`, API `test_uc13_ac7_ghep_c01`, `test_uc17_ac4_lich_trinh_theo_kich_ban` | ĐẠT | 05/12/2026 |
+| D2-AC6 | Logic | `test_d2_ac6_lai_qua_4_gio_cong_15_phut_nghi` (19:25), `test_d2_ac6_dung_kho_tu_15_phut_ngat_lai_lien_tuc`, `test_d2_ac6_dung_240_phut_khong_nghi_241_thi_nghi` | ĐẠT | 05/12/2026 |
+| D2-AC7 | Logic | `test_d2_ac7_*` (5), `test_uc13_ac3_tai_va_the_tich`, API `test_uc13_ac8_lo_co_don_sai_khong_ghep_gi`, `test_uc10_ac4_tai_trong_don_dang_ghep` | ĐẠT | 05/12/2026 |
+| D2-AC8 | Logic + API | `test_d2_ac8_*` (5), `test_uc13_ac4_*`, `test_uc13_ac5_*`, `test_uc13_ac6_ghep_lam_don_cu_vi_pham`, API `test_uc13_ac8_lo_co_don_sai_khong_ghep_gi` (Đ2 hạn 11:40) | ĐẠT | 05/12/2026 |
+| D2-AC9 | API | `test_d2_ac9_huy_don_doi_lo_trinh`, `test_uc13_ac10_go_don`, unit `test_uc13_ac6_go_don_lich_trinh_som_lai` | ĐẠT | 05/12/2026 |
+| D2-AC10 | API | `test_d2_ac10_ghi_kho_nhan_hang`, `test_d2_ac10_don_da_lay_khong_ghi`, `test_d2_ac10_phan_quyen` (KT, TX → 403), `test_d2_ac10_chot_van_duoc_khi_chua_ghi`, `test_d2_ac10_ghi_kho_nhan_hang_luc_tao`, `test_d2_ac10_tra_cuu_kho_da_nhan_hang` | ĐẠT | 05/12/2026 |
+| D2-AC11 | Logic | Toàn bộ `pytest tests` đạt sau khi viết lại các test cũ ở mục 3 (không xóa test để cho xanh) | ĐẠT | 05/12/2026 |
+| D2-AC12 | Dữ liệu | `test_demo_du_lieu` (11 test) nạp dữ liệu demo trên CSDL test trống; `test_demo_ac1_danh_muc` kiểm giá đều có cặp kho, có đơn đã và chưa ghi kho nhận hàng | ĐẠT | 05/12/2026 |
+| D2-AC13 | UI | Chưa chụp ảnh `docs/test-evidence/D2/` | CHƯA KIỂM | |

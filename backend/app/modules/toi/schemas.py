@@ -20,6 +20,8 @@ class DiemCuaToi(BaseModel):
     nut: str
     viec: Literal["LAY", "GIAO"]
     eta: datetime
+    roi: datetime | None  # giờ rời kho dự kiến (mục 2.1)
+    phut_dung: int
     don_id: int
     ma_don: str
     ten_khach: str
@@ -29,11 +31,8 @@ class DiemCuaToi(BaseModel):
     so_kien: int
     trang_thai_don: str
     da_lay: bool  # đã quét lấy trong chuyến này (nhãn điểm Lấy khi đơn giao thất bại)
-    dia_chi: str
     nguoi_lien_he: str | None
     sdt: str
-    lay_tu: datetime | None
-    lay_den: datetime | None
     han_giao: datetime
 
 

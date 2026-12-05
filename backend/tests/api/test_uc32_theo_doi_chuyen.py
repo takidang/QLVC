@@ -97,14 +97,16 @@ def test_uc32_ac2_co_tre(client, db, kb, dang_chay, tre, co):
 
 
 # AC3 – chồng lịch khi đang chạy (BR-73)
-@pytest.mark.parametrize(("tre", "gio", "phut", "chong"), [(30, 14, 45, True), (30, 15, 0, False), (10, 14, 45, False)])
+@pytest.mark.parametrize(
+    ("tre", "gio", "phut", "chong"), [(30, 14, 15, True), (30, 14, 30, False), (10, 14, 15, False)]
+)
 def test_uc32_ac3_chong_lich(client, db, kb, dang_chay, tre, gio, phut, chong):
     c01 = dang_chay["c01"]
     c00 = chuyen_ke_tiep(db, kb, dang_chay["dp"], gio, phut)
     quet(db, kb, c01, "d2", "LAY", tre_phut=tre)  # TC-BR73-01…03
     ct = chi_tiet(client, c01)
-    # 0.6: kết thúc dự kiến = hoàn thành 12:30 + CFG-05 120′ (BR-64, 76)
-    assert datetime.fromisoformat(ct["ket_thuc_dang_chay"]) == luc(14, 30) + timedelta(minutes=tre)
+    # 0.6 (D2): kết thúc dự kiến = rời Cần Thơ 12:00 + CFG-05 120′ (BR-64, 76)
+    assert datetime.fromisoformat(ct["ket_thuc_dang_chay"]) == luc(14) + timedelta(minutes=tre)
     assert (c00 in ct["chong"], "CHONG_LICH" in ct["co"]) == (chong, chong)
     assert (c00 in bang(client, c01)["chong"]) is chong
 

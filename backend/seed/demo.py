@@ -176,8 +176,8 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                     continue
                 da_co_gia.add((lay, giao))
                 vao = {
-                    "tinh_lay": lay,
-                    "tinh_giao": giao,
+                    "kho_lay_id": nut[lay],
+                    "kho_giao_id": nut[giao],
                     "don_gia_kg": DON_GIA[giao] - (DON_GIA.get(lay, 0) // 2),
                     "cuoc_toi_thieu": 150000,
                     "hieu_luc_tu": (hom_nay - timedelta(days=60)).isoformat(),
@@ -303,10 +303,11 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
                     "m3": str(max(1, kg // 300)),
                     "so_kien": max(1, kg // 100),
                     "nut_lay_id": dm.nut[lay],
-                    "dia_chi_lay": f"Kho {lay}",
                     "sdt_lay": f"0908{so[0]:06d}",
                     "nut_giao_id": dm.nut[giao],
-                    "dia_chi_giao": f"{so[0]} Đường số {so[0] % 9 + 1}, {giao}",
+                    # BR-112: khách mang hàng tới kho gửi, kho ghi giờ nhận
+                    "kho_nhan_hang_luc": (kh - timedelta(hours=20, minutes=5)).isoformat(),
+                    "nguoi_nhan_tai_kho": f"Thủ kho {lay}",
                     "nguoi_nhan": _ten_nhan(so[0]),
                     "sdt_nhan": f"0938{so[0]:06d}",
                     "han_giao": (kh + timedelta(hours=10)).isoformat(),
@@ -576,10 +577,8 @@ def hom_nay(m: dict, dm: DanhMuc, ngay: date, t: int, so: list[int]) -> None:
                     "m3": "2",
                     "so_kien": 4,
                     "nut_lay_id": dm.nut[lay],
-                    "dia_chi_lay": f"Kho {lay}",
                     "sdt_lay": f"0908{so[0]:06d}",
                     "nut_giao_id": dm.nut[giao],
-                    "dia_chi_giao": f"{so[0]} Lê Lợi, {giao}",
                     "nguoi_nhan": _ten_nhan(i),
                     "sdt_nhan": f"0938{so[0]:06d}",
                     "han_giao": luc(ngay + timedelta(days=1), 18 * 60).isoformat(),

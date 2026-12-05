@@ -1,29 +1,49 @@
 import re
-import unicodedata
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
 
-from app.models import BangGia, DonHang, KhachHang, LichSuTrangThai, Nut
+from app.models import BangGia, DonHang, KhachHang, LichSuTrangThai, Nut, Tuyen, TuyenNut
 from app.modules.don.service import KY_TU_MA
 from app.thoi_gian import bay_gio
 
 
 @pytest.fixture
 def kich_ban(db):
-    """Dữ liệu kịch bản mục 11: nút, bảng giá, khách (nghiep-vu.md)."""
-    nut = {ten: Nut(ten=ten, tinh=ten, loai="TINH") for ten in ("TP.HCM", "Long An", "Vĩnh Long", "Cần Thơ", "Cà Mau")}
+    """Dữ liệu kịch bản K1 (0.6): kho, tuyến T01 và Cần Thơ → Cà Mau, bảng giá theo cặp kho, khách."""
+    ten_kho = ("TP.HCM", "Long An", "Vĩnh Long", "Cần Thơ", "Cà Mau", "Đồng Nai")
+    nut = {ten: Nut(ten=ten, tinh=ten, loai="KHO") for ten in ten_kho}
     db.add_all(nut.values())
+    db.flush()
+    tuyen(db, "T01", [nut[t].id for t in ("TP.HCM", "Long An", "Vĩnh Long", "Cần Thơ")])
+    tuyen(db, "T09", [nut["Cần Thơ"].id, nut["Cà Mau"].id])  # có tuyến nhưng chưa có giá (Đ7)
     hom_qua = date.today() - timedelta(days=30)
     for lay, giao, gia in [("TP.HCM", "Cần Thơ", 1500), ("Long An", "Cần Thơ", 1200), ("TP.HCM", "Vĩnh Long", 1300)]:
-        db.add(BangGia(tinh_lay=lay, tinh_giao=giao, don_gia_kg=gia, cuoc_toi_thieu=50000, hieu_luc_tu=hom_qua))
+        db.add(
+            BangGia(
+                kho_lay_id=nut[lay].id,
+                kho_giao_id=nut[giao].id,
+                don_gia_kg=gia,
+                cuoc_toi_thieu=50000,
+                hieu_luc_tu=hom_qua,
+            )
+        )
     kh = KhachHang(ten="Cty A", sdt="0901116789")
     ngung = KhachHang(ten="Cty Ngừng", sdt="0902220000", trang_thai="NGUNG")
     db.add_all([kh, ngung])
     db.commit()
     return {"nut": {k: v.id for k, v in nut.items()}, "kh": kh.id, "kh_ngung": ngung.id}
+
+
+def tuyen(db, ma: str, kho: list[int]) -> Tuyen:
+    t = Tuyen(ma=ma, ten=ma, dm_dau=1, dm_cau_duong=1, dm_boc_xep=1, dm_luong_tai_xe=1)
+    db.add(t)
+    db.flush()
+    for i, k in enumerate(kho, 1):
+        db.add(TuyenNut(tuyen_id=t.id, thu_tu=i, nut_id=k, phut_tu_diem_dau=60 * (i - 1), km_tu_diem_dau=50 * (i - 1)))
+    return t
 
 
 def han(gio=24):
@@ -39,10 +59,8 @@ def don_d1(kb, **doi):
         "m3": "6",
         "so_kien": 12,
         "nut_lay_id": kb["nut"]["TP.HCM"],
-        "dia_chi_lay": "12 Nguyễn Huệ, Q.1",
         "sdt_lay": "0901116789",
         "nut_giao_id": kb["nut"]["Cần Thơ"],
-        "dia_chi_giao": "5 Hòa Bình, Ninh Kiều",
         "nguoi_nhan": "Chị Lan",
         "sdt_nhan": "0907778888",
         "han_giao": han(),
@@ -87,7 +105,7 @@ def test_uc08_ac3_tao_don_chot_cuoc(client, dang_nhap_voi, db, kich_ban):
     assert d["trang_thai"] == "CHO_GHEP"
     assert d["cuoc_tinh"] == 2_997_000
     assert d["kl_tinh_cuoc"] == "1998.00"
-    assert (d["ten_khach"], d["tinh_lay"], d["tinh_giao"]) == ("Cty A", "TP.HCM", "Cần Thơ")
+    assert (d["ten_khach"], d["ten_kho_lay"], d["ten_kho_giao"]) == ("Cty A", "TP.HCM", "Cần Thơ")
     assert re.fullmatch(rf"DH-[{KY_TU_MA}]{{6}}", d["ma_don"])
 
     don = db.get(DonHang, d["id"])
@@ -119,12 +137,11 @@ def test_uc08_ac3_ma_don_khac_nhau(client, dang_nhap_voi, kich_ban):
         ({"m3": "0.01"}, 201),
         ({"so_kien": 0}, 400),
         ({"so_kien": 1}, 201),
-        ({"dia_chi_giao": " 12 nguyễn huệ,  Q.1 "}, 422),
         ({"han_giao": han(-1)}, 422),
-        ({"lay_tu": han(1)}, 422),  # chỉ có một đầu khung giờ
-        ({"lay_tu": han(3), "lay_den": han(2)}, 422),  # từ sau đến
-        ({"lay_tu": han(30), "lay_den": han(31)}, 422),  # hạn giao (24 giờ) trước giờ bắt đầu lấy
-        ({"lay_tu": han(1), "lay_den": han(3)}, 201),
+        ({"dia_chi_lay": "12 Nguyễn Huệ"}, 400),  # 0.6: đơn kho → kho, trường địa chỉ, khung giờ cũ bị từ chối
+        ({"dia_chi_giao": "5 Hòa Bình"}, 400),
+        ({"lay_tu": han(1), "lay_den": han(3)}, 400),
+        ({"lat_lay": "10.03", "lng_lay": "105.78"}, 400),
     ],
 )
 def test_uc08_ac4_br31(client, dang_nhap_voi, db, kich_ban, doi, mong_doi):
@@ -136,15 +153,68 @@ def test_uc08_ac4_br31(client, dang_nhap_voi, db, kich_ban, doi, mong_doi):
     assert db.scalar(select(func.count()).select_from(DonHang)) == (1 if mong_doi == 201 else 0)
 
 
-def test_uc08_ac4_cung_nut_khac_dia_chi_duoc(client, dang_nhap_voi, db, kich_ban):
-    # Tuyến nội thành một nút (A3): lấy và giao cùng nút, khác địa chỉ
+def test_d2_ac3_don_kho_kho(client, dang_nhap_voi, db, kich_ban):
+    # TC6-BR31-01: chỉ khách, hàng, kho gửi, kho nhận, người gửi, người nhận, hạn giao
+    dang_nhap_voi("DIEU_PHOI")
+    vao = {k: v for k, v in don_d1(kich_ban).items() if k != "mo_ta"}
+    r = tao(client, vao)
+    assert r.status_code == 201
+    assert not {"dia_chi_lay", "dia_chi_giao", "lay_tu", "lay_den", "lat_lay"} & r.json().keys()
+    assert (r.json()["kho_nhan_hang_luc"], r.json()["nguoi_nhan_tai_kho"]) == (None, None)
+    # TC6-BR31-02: kho gửi = kho nhận
+    r = tao(client, don_d1(kich_ban, nut_giao_id=kich_ban["nut"]["TP.HCM"]))
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-31")
+    assert "trùng" in r.json()["chi_tiet"][0]["thong_diep"]
+
+
+def test_d2_ac3_tuyen_noi_thang(client, dang_nhap_voi, db, kich_ban):
+    # TC6-BR31-03: Đồng Nai → Cần Thơ khi chưa có tuyến đi qua cả hai kho
+    dang_nhap_voi("DIEU_PHOI")
+    nut = kich_ban["nut"]
     db.add(
-        BangGia(tinh_lay="Cần Thơ", tinh_giao="Cần Thơ", don_gia_kg=500, cuoc_toi_thieu=0, hieu_luc_tu=date(2026, 1, 1))
+        BangGia(
+            kho_lay_id=nut["Đồng Nai"],
+            kho_giao_id=nut["Cần Thơ"],
+            don_gia_kg=1,
+            cuoc_toi_thieu=0,
+            hieu_luc_tu=date(2026, 1, 1),
+        )
     )
     db.commit()
+    dn_ct = don_d1(kich_ban, nut_lay_id=nut["Đồng Nai"])
+    r = tao(client, dn_ct)
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-31")
+    assert "Chưa có tuyến từ kho Đồng Nai tới kho Cần Thơ" in r.json()["thong_diep"]
+    # Ngược chiều tuyến (Cần Thơ → Long An trên T01) cũng không có tuyến nối thẳng
+    r = tao(client, don_d1(kich_ban, nut_lay_id=nut["Cần Thơ"], nut_giao_id=nut["Long An"]))
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-31")
+    # Lập tuyến xuyên Đồng Nai → TP.HCM → Cần Thơ thì tạo được
+    t = tuyen(db, "T05", [nut["Đồng Nai"], nut["TP.HCM"], nut["Cần Thơ"]])
+    db.commit()
+    assert tao(client, dn_ct).status_code == 201
+    # Tuyến ngừng hoạt động không tính
+    t.trang_thai = "NGUNG"
+    db.commit()
+    assert tao(client, dn_ct).json()["ma"] == "BR-31"
+
+
+def test_d2_ac3_kho_ngung(client, dang_nhap_voi, db, kich_ban):
     dang_nhap_voi("DIEU_PHOI")
-    vao = don_d1(kich_ban, nut_lay_id=kich_ban["nut"]["Cần Thơ"], dia_chi_lay="1 Mậu Thân, Ninh Kiều")
-    assert tao(client, vao).status_code == 201
+    db.get(Nut, kich_ban["nut"]["Cần Thơ"]).trang_thai = "NGUNG"
+    db.commit()
+    r = tao(client, don_d1(kich_ban))
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-60")
+
+
+def test_d2_ac10_ghi_kho_nhan_hang_luc_tao(client, dang_nhap_voi, kich_ban):
+    # BR-112: ghi kèm lúc tạo đơn; phải đủ cả giờ và người; giờ không ở tương lai
+    dang_nhap_voi("DIEU_PHOI")
+    vao = don_d1(kich_ban, kho_nhan_hang_luc=han(-1), nguoi_nhan_tai_kho="Thủ kho Minh")
+    r = tao(client, vao)
+    assert r.status_code == 201 and r.json()["nguoi_nhan_tai_kho"] == "Thủ kho Minh"
+    assert tao(client, don_d1(kich_ban, kho_nhan_hang_luc=han(-1))).status_code == 400  # thiếu người nhận
+    r = tao(client, don_d1(kich_ban, kho_nhan_hang_luc=han(1), nguoi_nhan_tai_kho="Minh"))
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-112")
 
 
 # AC5 – khách, nút
@@ -171,7 +241,16 @@ def test_uc08_ac6_chua_co_gia_khong_tao(client, dang_nhap_voi, db, kich_ban):
 def test_uc08_ac7_doi_gia_khong_anh_huong_don_cu(client, dang_nhap_voi, db, kich_ban):
     dang_nhap_voi("DIEU_PHOI")
     don_id = tao(client, don_d1(kich_ban)).json()["id"]
-    db.add(BangGia(tinh_lay="TP.HCM", tinh_giao="Cần Thơ", don_gia_kg=9999, cuoc_toi_thieu=0, hieu_luc_tu=date.today()))
+    nut = kich_ban["nut"]
+    db.add(
+        BangGia(
+            kho_lay_id=nut["TP.HCM"],
+            kho_giao_id=nut["Cần Thơ"],
+            don_gia_kg=9999,
+            cuoc_toi_thieu=0,
+            hieu_luc_tu=date.today(),
+        )
+    )
     db.commit()
     dang_nhap_voi("QUAN_LY")
     client.put("/api/cau-hinh/CFG-01", json={"gia_tri": "500"})
@@ -234,15 +313,3 @@ def test_uc08_ac10_phan_quyen(client, dang_nhap_voi, kich_ban, vai_tro, tao_ma, 
 def test_uc08_ac10_chua_dang_nhap(client):
     assert client.get("/api/don").status_code == 401
     assert client.post("/api/don", json={}).status_code in (400, 401)
-
-
-def test_uc08_review_vi_do_ngoai_khoang_bi_chan(client, dang_nhap_voi, kich_ban):
-    dang_nhap_voi("DIEU_PHOI")
-    assert tao(client, don_d1(kich_ban, lat_lay="120", lng_lay="105")).status_code == 400
-    assert tao(client, don_d1(kich_ban, lat_lay="10.03", lng_lay="105.78")).status_code == 201
-
-
-def test_uc08_review_dia_chi_khac_kieu_unicode_van_la_trung(client, dang_nhap_voi, kich_ban):
-    dang_nhap_voi("DIEU_PHOI")
-    vao = don_d1(kich_ban, dia_chi_giao=unicodedata.normalize("NFD", "12 Nguyễn Huệ, Q.1"))
-    assert tao(client, vao).json()["ma"] == "BR-31"

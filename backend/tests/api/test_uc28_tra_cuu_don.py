@@ -1,4 +1,6 @@
 # ruff: noqa: F811  (kb là fixture nhập từ test UC-13, dùng làm tham số)
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -52,7 +54,8 @@ def test_uc28_ac1_tra_cuu_dung(client, d1, so):
 # AC2 – chỉ trạng thái và mốc, không lộ thông tin khác (BR-59)
 def test_uc28_ac2_khong_lo_thong_tin(client, d1):
     j = tra(client, "DH-0001", "3456").json()
-    assert set(j) == {"ma_don", "trang_thai", "moc"}
+    assert set(j) == {"ma_don", "trang_thai", "moc", "kho_nhan_hang", "kho_nhan_hang_luc"}
+    assert (j["kho_nhan_hang"], j["kho_nhan_hang_luc"]) == (None, None)  # chưa ghi BR-112
     assert all(set(m) == {"trang_thai", "luc"} for m in j["moc"])
     assert "Sự cố" not in str(j) and "0909" not in str(j)
 
@@ -103,3 +106,12 @@ def test_uc28_ac5_tra_dung_khong_tinh_sai(client, d1):
 # AC6 – không cần đăng nhập; mã viết thường, có khoảng trắng
 def test_uc28_ac6_khong_dang_nhap_ma_tu_do(client, d1):
     assert tra(client, "  dh-0001 ", "5666").status_code == 200
+
+
+# Story D2 AC10 (TC6-BR112-03): khách thấy "Kho X đã nhận hàng lúc …", không thấy tên người nhận tại kho
+def test_d2_ac10_tra_cuu_kho_da_nhan_hang(client, db, d1):
+    sua(db, DonHang, d1.id, kho_nhan_hang_luc=luc(5, 30), nguoi_nhan_tai_kho="Thủ kho Minh")
+    j = tra(client, "DH-0001", "3456").json()
+    assert j["kho_nhan_hang"] == "TP.HCM"
+    assert datetime.fromisoformat(j["kho_nhan_hang_luc"]) == luc(5, 30)
+    assert "Minh" not in str(j)
