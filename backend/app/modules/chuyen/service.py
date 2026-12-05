@@ -119,9 +119,8 @@ def _khung_chuyen(db: Session, c: Chuyen) -> KhungChuyen:
 def _khung_dieu_xe(
     db: Session, khoi_hanh: datetime, phut: int, nut_dau: int | None, nut_cuoi: int | None, tu_bai: bool
 ) -> KhungChuyen:
-    """Chuyến điều xe (BR-77): không tuyến; thời gian chạy nhập tay."""
-    b = vi_tri.bai(db) if tu_bai else None
-    phut_bai = b.phut_den_kho if b else 0
+    """Chuyến điều xe (BR-77): không tuyến; thời gian chạy nhập tay, đã gồm đường từ bãi nên không cộng phút bãi."""
+    phut_bai = 0
     ngay, tuan, _ = (int(x) for x in cau_hinh.lay(db, "CFG-07").split("/"))
     dem, xe = int(cau_hinh.lay(db, "CFG-05")), int(cau_hinh.lay(db, "CFG-27"))
     ket_thuc = ket_thuc_chay_rong(khoi_hanh, phut, dem)
@@ -162,7 +161,7 @@ def _lich(
         else:
             pk = phut_kho.setdefault(c.tuyen_id, _phut_kho(db, c.tuyen_id))
             phut = pk.get(c.nut_cuoi_id, max(pk.values(), default=0)) - pk.get(c.nut_dau_id, 0)
-        phut += phut_bai if c.tu_bai else 0
+        phut += phut_bai if vi_tri.cong_duong_bai(c) else 0
         xong = vi_tri.hoan_thanh(c)
         if c.ket_thuc_bat_thuong and c.ket_thuc_thuc_te is not None:
             het = c.ket_thuc_thuc_te
@@ -299,7 +298,7 @@ def _xet_noi(db: Session, k: KhungChuyen, xe: Xe | None, tx: TaiXe | None, ten: 
     if xe is not None:
         vp += vi_tri.xet_noi_chuyen(db, "BR-74", "XE", xe.id, f"Xe {xe.bien_so}", k.bat_dau, dau, cuoi, bo)
     if tx is not None:
-        dau_nguoi = replace(dau, kho_gan_bai=k.nut_dau) if k.tu_bai else dau
+        dau_nguoi = replace(dau, kho_gan_bai=vi_tri.kho_gan_bai(db)) if k.tu_bai else dau
         vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.bat_dau, dau_nguoi, cuoi, bo)
     return vp
 
@@ -934,12 +933,13 @@ def tao_dieu_xe(db: Session, vao, nguoi: NguoiDung) -> int:
     tu_bai = v.loai == vi_tri.BAI
     if (tu_bai and vao.den_nut_id is None) or (not tu_bai and v.nut_id == vao.den_nut_id):
         raise LoiNghiepVu("DIEU_XE_SAI", "Nơi đến trùng nơi xe đang đứng")
-    k = _khung_dieu_xe(db, vao.khoi_hanh_du_kien, vao.phut_du_kien, v.nut_id, vao.den_nut_id, False)
+    k = _khung_dieu_xe(db, vao.khoi_hanh_du_kien, vao.phut_du_kien, v.nut_id, vao.den_nut_id, tu_bai)
     vp = _xet_xe(db, k, [xe])[xe.id] + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg)[tx.id]
     dau = vi_tri.Diem(None, True) if tu_bai else vi_tri.Diem(v.nut_id)
     cuoi = vi_tri.Diem(None, True) if vao.den_nut_id is None else vi_tri.Diem(vao.den_nut_id)
+    dau_nguoi = replace(dau, kho_gan_bai=vi_tri.kho_gan_bai(db)) if tu_bai else dau  # như lập chuyến thường
     vp += vi_tri.xet_noi_chuyen(db, "BR-74", "XE", xe.id, f"Xe {xe.bien_so}", k.khoi_hanh, dau, cuoi)
-    vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.khoi_hanh, dau, cuoi)
+    vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.khoi_hanh, dau_nguoi, cuoi)
     if vp:
         raise LoiNghiepVu(vp[0]["ma"], "Không lập được chuyến điều xe", chi_tiet=vp)
     ngay = k.khoi_hanh.astimezone(GIO_VN).strftime("%y%m%d")
@@ -956,6 +956,7 @@ def tao_dieu_xe(db: Session, vao, nguoi: NguoiDung) -> int:
         hoan_thanh_du_kien=k.hoan_thanh,
         nut_dau_id=v.nut_id,
         nut_cuoi_id=vao.den_nut_id,
+        tu_bai=tu_bai,
         den_bai=vao.den_nut_id is None,
         phut_du_kien=vao.phut_du_kien,
         km_du_kien=vao.km_du_kien,

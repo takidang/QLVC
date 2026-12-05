@@ -410,7 +410,7 @@ erDiagram
     int phut_du_kien "DIEU_XE"
     int km_du_kien "DIEU_XE"
     datetime hoan_thanh_du_kien "BR-76"
-    string cho_bat_dau_ngoai_khung "BR-26"
+    bool cho_bat_dau_ngoai_khung "BR-26"
     int xe_id FK "BR-22"
     int tai_xe_id FK
     datetime khoi_hanh_du_kien

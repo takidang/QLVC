@@ -226,6 +226,33 @@ def test_d1_ac8_du_lieu_sai(client, dang_nhap_voi, db, kb, doi, ma):
     assert client.post("/api/chuyen/dieu-xe", json=vao | doi).status_code == ma
 
 
+def test_d1_ac8_dieu_xe_tu_bai_tai_xe_o_kho_gan_bai(client, dang_nhap_voi, db, kb):
+    dang_nhap_voi("DIEU_PHOI")
+    db.add(Bai(ten="Bãi xe", nut_id=nut(db, "TP.HCM"), phut_den_kho=30, km_den_kho=10))
+    db.commit()
+    xe_ve_bai = {"doi_tuong": "XE", "doi_tuong_id": kb["x1"], "nut_id": None, "ly_do": "Đậu bãi"}
+    assert client.post("/api/vi-tri/chinh", json=xe_ve_bai).status_code == 201
+    vao = {
+        "xe_id": kb["x1"],
+        "tai_xe_id": kb["an"],  # An ở kho TP.HCM, kho gắn bãi: nhận xe ở bãi được như lập chuyến thường
+        "khoi_hanh_du_kien": iso(6),
+        "den_nut_id": nut(db, "Cần Thơ"),
+        "phut_du_kien": 300,
+        "km_du_kien": 180,
+        "ly_do": "Đưa xe xuống Cần Thơ",
+    }
+    r = client.post("/api/chuyen/dieu-xe", json=vao)
+    assert r.status_code == 201, r.text
+    c = db.get(Chuyen, r.json()["id"])
+    assert (c.tu_bai, c.nut_dau_id) == (True, None)
+    assert c.hoan_thanh_du_kien == luc(11)  # phút nhập tay đã tính từ bãi, không cộng thêm đường bãi
+    assert "DUT_CHUOI" not in (client.get(f"/api/chuyen/{c.id}").json()["co"] or [])
+    # Xe bị đưa đi chỗ khác trước giờ chạy: chuyến điều xe từ bãi phải bị gắn cờ đứt chuỗi (BR-78)
+    xe_o_ct = xe_ve_bai | {"nut_id": nut(db, "Cần Thơ"), "ly_do": "Kéo xuống Cần Thơ"}
+    assert client.post("/api/vi-tri/chinh", json=xe_o_ct).status_code == 201
+    assert "DUT_CHUOI" in client.get(f"/api/chuyen/{c.id}").json()["co"]
+
+
 # AC9 – chỉnh vị trí tay
 def test_d1_ac9_chinh_vi_tri(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")

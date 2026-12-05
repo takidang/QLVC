@@ -18,11 +18,22 @@ def bai(db: Session) -> Bai | None:
     return db.scalar(select(Bai).order_by(Bai.id).limit(1))
 
 
+def cong_duong_bai(c: Chuyen) -> bool:
+    """Chuyến theo tuyến đi từ bãi: khởi hành là lúc rời kho, cộng thêm đường bãi → kho. Chuyến điều xe thì giờ và phút
+    nhập tay đã tính từ bãi."""
+    return c.tu_bai and c.tuyen_id is not None
+
+
+def kho_gan_bai(db: Session) -> int | None:
+    b = bai(db)
+    return b.nut_id if b else None
+
+
 def bat_dau(c: Chuyen, phut_bai: int) -> datetime:
     """Lúc xe, người bắt đầu bị chiếm: giờ khởi hành thật, hoặc dự kiến (trừ đường từ bãi)."""
     if c.khoi_hanh_thuc_te is not None:
         return c.khoi_hanh_thuc_te
-    return c.khoi_hanh_du_kien - timedelta(minutes=phut_bai if c.tu_bai else 0)
+    return c.khoi_hanh_du_kien - timedelta(minutes=phut_bai if cong_duong_bai(c) else 0)
 
 
 def hoan_thanh(c: Chuyen) -> datetime:
