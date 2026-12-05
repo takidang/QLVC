@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { dongSuCo, ketThucSuCo, type ChuyenChiTiet } from '../../api/chuyen'
 import { kemMaBr, LoiApi } from '../../api/goi'
+import { danhSachNut, type Nut } from '../../api/tuyen'
 import { Nhan } from '../../nhan'
 import { useXacNhan } from '../../xacNhanKho'
 import { TEN_LOAI_SU_CO, type LoaiSuCo } from '../../api/suCo'
@@ -151,9 +152,19 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
   const [mo, setMo] = useState(false)
   const [lyDo, setLyDo] = useState('')
   const [km, setKm] = useState('')
+  const [noiDung, setNoiDung] = useState('')
+  const [kho, setKho] = useState<Nut[]>([])
   const [loi, setLoi] = useState('')
   const [dangGui, setDangGui] = useState(false)
   const hoi = useXacNhan()
+
+  // 0.6 (BR-68): chọn kho gần nơi xe dừng; vị trí xe, tài xế lấy theo kho này
+  useEffect(() => {
+    if (!mo || kho.length) return
+    danhSachNut({ so_dong: 100 })
+      .then((r) => setKho(r.du_lieu.filter((n) => n.trang_thai !== 'NGUNG')))
+      .catch(() => setLoi('Không tải được danh sách kho'))
+  }, [mo, kho.length])
 
   async function gui(e: FormEvent) {
     e.preventDefault()
@@ -163,7 +174,7 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
     setLoi('')
     setDangGui(true)
     try {
-      onDoi(await ketThucSuCo(c.id, lyDo.trim(), km ? Number(km) : null))
+      onDoi(await ketThucSuCo(c.id, lyDo.trim(), km ? Number(km) : null, Number(noiDung)))
     } catch (err) {
       setLoi(
         err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
@@ -189,6 +200,17 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
         <input value={lyDo} maxLength={300} required onChange={(e) => setLyDo(e.target.value)} />
       </label>
       <label>
+        Nơi xe dừng (kho gần nhất)
+        <select required value={noiDung} onChange={(e) => setNoiDung(e.target.value)}>
+          <option value="">Chọn kho</option>
+          {kho.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.ten}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Km cuối (nếu biết)
         <input type="number" min={0} value={km} onChange={(e) => setKm(e.target.value)} />
       </label>
@@ -201,7 +223,7 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
         <button type="button" className="phu" disabled={dangGui} onClick={() => setMo(false)}>
           Thôi
         </button>
-        <button disabled={dangGui || !lyDo.trim()}>
+        <button disabled={dangGui || !lyDo.trim() || !noiDung}>
           {dangGui ? 'Đang lưu…' : 'Kết thúc chuyến'}
         </button>
       </div>

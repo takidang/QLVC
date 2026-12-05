@@ -6,7 +6,7 @@ import type { Don } from './don'
 export type Chuyen = {
   id: number
   ma_chuyen: string
-  tuyen_id: number
+  tuyen_id: number | null // chuyến điều xe không có tuyến (BR-77)
   ma_tuyen: string
   ten_tuyen: string
   xe_id: number
@@ -33,7 +33,7 @@ export type Chuyen = {
   } | null
 }
 export type ChuyenVao = {
-  tuyen_id: number
+  tuyen_id: number | null // chuyến điều xe không có tuyến (BR-77)
   khoi_hanh_du_kien: string
   xe_id: number
   tai_xe_id: number
@@ -163,7 +163,12 @@ export const phanCong = (id: number, xe_id: number, tai_xe_id: number) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/phan-cong`, 'PUT', { xe_id, tai_xe_id })
 
 // Chốt (UC-15): máy chủ trả 422 BR-23 (chuyến rỗng) / BR-52 (lãi âm) khi thiếu xác nhận
-export type XacNhanChot = { xac_nhan_chay_rong?: boolean; xac_nhan_lai_am?: boolean }
+// 0.6: kho_cuoi_id – kho cuối chuyến; trống = kho giao xa nhất, chuyến 0 đơn bắt buộc chọn (BR-23)
+export type XacNhanChot = {
+  xac_nhan_chay_rong?: boolean
+  xac_nhan_lai_am?: boolean
+  kho_cuoi_id?: number
+}
 export const chotChuyen = (id: number, xn: XacNhanChot) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/chot`, 'POST', xn)
 export const moChotChuyen = (id: number) =>
@@ -174,8 +179,18 @@ export const huyChuyen = (id: number, ly_do: string) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/huy`, 'POST', { ly_do })
 
 // UC-32: kết thúc do sự cố (BR-68), đóng sự cố tài xế báo (UC-33)
-export const ketThucSuCo = (id: number, ly_do: string, km_ket_thuc: number | null) =>
-  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/ket-thuc-su-co`, 'POST', { ly_do, km_ket_thuc })
+// 0.6: nut_dung_id – kho gần nơi xe dừng, bắt buộc (BR-68)
+export const ketThucSuCo = (
+  id: number,
+  ly_do: string,
+  km_ket_thuc: number | null,
+  nut_dung_id: number,
+) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/ket-thuc-su-co`, 'POST', {
+    ly_do,
+    km_ket_thuc,
+    nut_dung_id,
+  })
 export const dongSuCo = (id: number, cach_xu_ly: string) =>
   guiJson<SuCo>(`/api/su-co/${id}/dong`, 'POST', { cach_xu_ly })
 // Cờ trên bảng chuyến trong ngày (UC-32)
@@ -187,4 +202,5 @@ export const TEN_CO: Record<string, string> = {
   THAT_BAI: 'Đơn thất bại',
   CHUA_QUYET_TOAN: 'Chưa quyết toán',
   CHONG_LICH: 'Chồng lịch',
+  DUT_CHUOI: 'Đứt chuỗi',
 }

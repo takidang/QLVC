@@ -9,6 +9,8 @@ export type Nut = {
   loai: 'TINH' | 'KHO'
   lat: string | null
   lng: string | null
+  dia_chi?: string | null
+  trang_thai?: 'HOAT_DONG' | 'NGUNG'
 }
 export type NutVao = Omit<Nut, 'id'>
 
