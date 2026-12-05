@@ -12,9 +12,9 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.domain.lich_trinh import ty_le_lap_day
+from app.domain.lich_trinh import DonGhep, tai_lon_nhat, ty_le_lap_day
 from app.loi import LoiNghiepVu
-from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DonHang, Ghep, QuyetToan, Tuyen, Xe
+from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DonHang, Ghep, QuyetToan, Tuyen, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
 
 SO_THANG_TOI_DA = 12
@@ -58,7 +58,7 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         select(Chuyen, QuyetToan, Xe.bien_so, Tuyen.ten)
         .join(QuyetToan, QuyetToan.chuyen_id == Chuyen.id)
         .join(Xe, Xe.id == Chuyen.xe_id)
-        .join(Tuyen, Tuyen.id == Chuyen.tuyen_id)
+        .outerjoin(Tuyen, Tuyen.id == Chuyen.tuyen_id)  # chuyến điều xe không tuyến, lãi âm vẫn tính (BR-77)
         .where(Chuyen.trang_thai == "DA_QUYET_TOAN", trong_khoang)
         .order_by(Chuyen.khoi_hanh_thuc_te.desc(), Chuyen.id.desc())
     ).all()
@@ -141,16 +141,27 @@ def hieu_suat_xe(db: Session, thang: str) -> dict:
         )
     )
     ids = [c.id for c in ds]
-    # Hàng của chuyến như UC-13: ghép còn hiệu lực hoặc đã có kết quả (gồm đơn thất bại); đơn đã gỡ không tính
-    hang = {
-        cid: (kg, m3)
-        for cid, kg, m3 in db.execute(
-            select(Ghep.chuyen_id, func.sum(DonHang.kg), func.sum(DonHang.m3))
-            .join(DonHang, DonHang.id == Ghep.don_hang_id)
-            .where(Ghep.chuyen_id.in_(ids), or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
-            .group_by(Ghep.chuyen_id)
+    # Hàng của chuyến như UC-13: ghép còn hiệu lực hoặc đã có kết quả (gồm đơn thất bại); đơn đã gỡ không tính.
+    # % đầy theo tải lớn nhất trên các đoạn (mục 2.1), không cộng tổng
+    tuyen_cua = {c.id: c.tuyen_id for c in ds}
+    thu_tu: dict[int, dict[int, int]] = defaultdict(dict)
+    for tid, nid, tt in db.execute(
+        select(TuyenNut.tuyen_id, TuyenNut.nut_id, TuyenNut.thu_tu).where(
+            TuyenNut.tuyen_id.in_({t for t in tuyen_cua.values() if t})
         )
-    }
+    ):
+        thu_tu[tid][nid] = tt
+    don_cua: dict[int, list[DonGhep]] = defaultdict(list)
+    for cid, d in db.execute(
+        select(Ghep.chuyen_id, DonHang)
+        .join(DonHang, DonHang.id == Ghep.don_hang_id)
+        .where(Ghep.chuyen_id.in_(ids), or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
+    ):
+        tt = thu_tu[tuyen_cua[cid]]
+        # Đơn ghép lại (BR-69) nhận ở kho đang giữ: lấy kho nào thuộc tuyến của chuyến này
+        lay = d.nut_lay_id if d.nut_lay_id in tt else d.nut_giu_id
+        don_cua[cid].append(DonGhep(d.id, d.ma_don, d.kg, d.m3, lay, d.nut_giao_id, d.han_giao))
+    hang = {cid: tai_lon_nhat(don, thu_tu[tuyen_cua[cid]]) for cid, don in don_cua.items()}
     lit = dict(
         db.execute(
             select(ChiPhi.chuyen_id, func.sum(ChiPhi.so_lit))

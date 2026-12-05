@@ -51,7 +51,7 @@ def huy(client, don_id, ly_do="khách không gửi nữa"):
 
 def noi_giu(db, ten="Cần Thơ", han=None) -> dict:
     nut = db.scalar(select(Nut.id).where(Nut.ten == ten))
-    return {"nut_giu_id": nut, "dia_chi_giu": f"Kho {ten}"} | ({"han_giao": han.isoformat()} if han else {})
+    return {"nut_giu_id": nut} | ({"han_giao": han.isoformat()} if han else {})
 
 
 def don(db, don_id) -> DonHang:
@@ -65,7 +65,7 @@ def test_uc22_ac1_ghep_lai_don_da_lay(client, db, kb, tb):
     assert r.status_code == 200, r.text
     d = don(db, kb["d1"])
     assert (d.trang_thai, d.cuoc_tinh, d.han_giao) == ("CHO_GHEP", 2997000, luc(17, ngay=23))
-    assert (d.nut_giu_id, d.dia_chi_giu) == (db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ")), "Kho Cần Thơ")
+    assert d.nut_giu_id == db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))
     assert db.scalar(select(NhatKyTien.id).where(NhatKyTien.ban_ghi_id == d.id)) is None
 
 
@@ -74,8 +74,8 @@ def test_uc22_ac2_thieu_noi_giu_hang(client, db, kb, tb):
     r = ghep_lai(client, kb["d1"])  # TC-BR69-02
     assert (r.status_code, r.json()["ma"]) == (422, "BR-69")
     assert trang_thai(db, kb["d1"]) == "THAT_BAI"
-    r = ghep_lai(client, kb["d1"], nut_giu_id=noi_giu(db)["nut_giu_id"])  # thiếu địa chỉ
-    assert r.json()["ma"] == "BR-69"
+    r = ghep_lai(client, kb["d1"], nut_giu_id=999999)  # 0.6: chỉ cần kho, kho phải có thật
+    assert (r.status_code, r.json()["ma"]) == (404, "KHONG_TIM_THAY")
 
 
 def test_uc22_ac2_don_chua_lay_khong_co_noi_giu(client, db, kb, tb):
@@ -170,7 +170,7 @@ def test_uc22_ac9_lich_su(client, db, kb, tb):
         .order_by(LichSuTrangThai.id)
     ).all()
     assert ls == [
-        (kb["d1"], "THAT_BAI", "CHO_GHEP", "Ghép lại, giữ hàng tại Cần Thơ"),
+        (kb["d1"], "THAT_BAI", "CHO_GHEP", "Ghép lại, giữ hàng tại kho Cần Thơ"),
         (kb["d4"], "THAT_BAI", "HUY", "khách hủy"),
     ]
 
@@ -195,7 +195,13 @@ def test_uc22_ac10_ly_do_ket_thuc_su_co(client, db, kb, tb):
     sua(db, DonHang, kb["d2"], trang_thai="DA_GHEP")
     db.add(Ghep(chuyen_id=tb["c01"], don_hang_id=kb["d2"], hieu_luc=True))
     sua(db, Chuyen, tb["c01"], trang_thai="DANG_CHAY")
-    assert client.post(f"/api/chuyen/{tb['c01']}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số"}).status_code == 200
+    noi_dung = db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))  # 0.6, BR-68
+    assert (
+        client.post(
+            f"/api/chuyen/{tb['c01']}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số", "nut_dung_id": noi_dung}
+        ).status_code
+        == 200
+    )
     ds = {d["id"]: d for d in client.get("/api/don/can-xu-ly").json()}
     assert ds[kb["d2"]]["ly_do_cuoi"] == "Sự cố xe: hỏng hộp số"
     assert ds[kb["d1"]]["ly_do_cuoi"] == "Người nhận vắng"  # không có lịch sử thì lấy từ lượt quét
@@ -220,9 +226,9 @@ def test_uc22_ac11_chua_dang_nhap(client, db, kb, tb):
     assert tra_hang(client, kb["d1"]).status_code == 401
 
 
-def test_uc22_ac1_bo_khung_gio_lay_cu_khi_da_lay(client, db, kb, tb):
-    tb["them"]("d2", ("LAY", None), ("GIAO_THAT_BAI", "vang"))  # Đ2 có khung lấy 06:30–09:00
+def test_d2_noi_giu_chi_la_kho(client, db, kb, tb):
+    # 0.6: nơi giữ hàng luôn là kho (hoặc trên xe), không còn địa chỉ giữ hàng tự do
+    tb["them"]("d2", ("LAY", None), ("GIAO_THAT_BAI", "vang"))
     db.commit()
+    assert ghep_lai(client, kb["d2"], **noi_giu(db), dia_chi_giu="Kho Cần Thơ").status_code == 400
     assert ghep_lai(client, kb["d2"], **noi_giu(db)).status_code == 200
-    d = don(db, kb["d2"])
-    assert (d.lay_tu, d.lay_den) == (None, None)  # hàng đã ở kho, không còn hẹn lấy với khách

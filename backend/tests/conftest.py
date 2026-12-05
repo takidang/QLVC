@@ -116,3 +116,15 @@ def dang_nhap_voi(client, tao_nguoi_dung):
         return da_tao[vai_tro]
 
     return dang_nhap
+
+
+def dat_kho_goc(db, nut_id: int) -> None:
+    """0.6 (BR-74, 75): xe, tài xế chưa có chuyến đứng ở kho gốc. Kịch bản test cũ cho mọi xe, tài xế chưa có kho gốc
+    đứng ở kho đầu tuyến (TP.HCM) để giữ đúng tình huống của bản 0.5."""
+    from sqlalchemy import update
+
+    from app.models import TaiXe, Xe
+
+    db.flush()
+    db.execute(update(Xe).where(Xe.kho_goc_id.is_(None)).values(kho_goc_id=nut_id))
+    db.execute(update(TaiXe).where(TaiXe.kho_goc_id.is_(None)).values(kho_goc_id=nut_id))

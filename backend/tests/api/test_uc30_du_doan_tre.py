@@ -12,11 +12,12 @@ from tests.api.test_uc13_ghep_don import NGAY, kb, lap, luc  # noqa: F401 (kb l�
 from tests.api.test_uc15_chot_chuyen import chot, lap_c01
 from tests.api.test_uc16_huy_chuyen import huy
 
-# Chuyến lap(client, kb) của UC-13: tuyến T01 dài 270 km, 06:00 → 11:30 (5,5 giờ), Thứ Ba 22/10/2030 (weekday 1).
+# Chuyến lap(client, kb) của UC-13: tuyến T01 dài 270 km, 06:00 → hoàn thành 10:30 (4,5 giờ; 0.6),
+# Thứ Ba 22/10/2030 (weekday 1).
 # Chuẩn hóa sao cho z = [1, 1, -1, 1]; đóng góp he_so*z = [0,5; -0,2; -0,3; 0,1] → logit = chan + 0,1
 MO_HINH = {
     "dac_trung": ["km", "thoi_gian_gio", "gio_khoi_hanh", "thu_trong_tuan"],
-    "trung_binh": [170.0, 4.5, 8.0, 0.0],
+    "trung_binh": [170.0, 3.5, 8.0, 0.0],
     "do_lech": [100.0, 1.0, 2.0, 1.0],
     "he_so": [0.5, -0.2, 0.3, 0.1],
     "chan": 0.0,
@@ -49,7 +50,7 @@ def test_uc30_ac3_du_doan_thanh_cong(client, dang_nhap_voi, db, kb, mo_hinh):
     dang_nhap_voi("DIEU_PHOI")
     c = lap(client, kb)
     ch = db.get(Chuyen, c)
-    assert (ch.khoi_hanh_du_kien, ch.ket_thuc_du_kien) == (luc(6), luc(11, 30))  # tiền đề của MO_HINH
+    assert (ch.khoi_hanh_du_kien, ch.hoan_thanh_du_kien) == (luc(6), luc(10, 30))  # tiền đề của MO_HINH
     mo_hinh()
 
     r = du_doan(client, c)
@@ -63,7 +64,7 @@ def test_uc30_ac3_du_doan_thanh_cong(client, dang_nhap_voi, db, kb, mo_hinh):
     assert kq["yeu_to"] == [
         {"ma": "km", "ten": "Quãng đường", "huong": "TANG", "gia_tri": 270.0},  # +0,5
         {"ma": "gio_khoi_hanh", "ten": "Giờ khởi hành", "huong": "GIAM", "gia_tri": 6.0},  # -0,3
-        {"ma": "thoi_gian_gio", "ten": "Thời gian dự kiến", "huong": "GIAM", "gia_tri": 5.5},  # -0,2
+        {"ma": "thoi_gian_gio", "ten": "Thời gian dự kiến", "huong": "GIAM", "gia_tri": 4.5},  # -0,2
         {"ma": "thu_trong_tuan", "ten": "Thứ trong tuần", "huong": "TANG", "gia_tri": 1.0},  # +0,1
     ]
     assert kq["nguon"] == MO_HINH["nguon"]

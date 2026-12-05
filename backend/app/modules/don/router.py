@@ -15,6 +15,7 @@ from app.modules.don.schemas import (
     DonVao,
     GhepLaiVao,
     HuyDonVao,
+    KhoNhanHangVao,
     TinhCuocRa,
     TinhCuocVao,
     TraHangVao,
@@ -76,6 +77,12 @@ def huy(don_id: int, vao: HuyDonVao, db: Db, nd: Annotated[NguoiDung, Depends(DI
 @router.post("/{don_id}/ghep-lai", response_model=DonRa)
 def ghep_lai(don_id: int, vao: GhepLaiVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return that_bai.ghep_lai(db, don_id, vao, nd)
+
+
+@router.post("/{don_id}/kho-nhan-hang", response_model=DonRa)
+def kho_nhan_hang(don_id: int, vao: KhoNhanHangVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """BR-112: ghi kho đã nhận hàng của khách (lúc, người nhận tại kho)."""
+    return service.ghi_kho_nhan_hang(db, don_id, vao)
 
 
 @router.post("/{don_id}/tra-hang", response_model=DonRa)

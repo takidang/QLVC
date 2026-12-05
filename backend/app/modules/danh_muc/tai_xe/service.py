@@ -8,6 +8,7 @@ from app.auth.bao_mat import bam_mat_khau
 from app.loi import LoiNghiepVu
 from app.models import NguoiDung, TaiXe
 from app.modules.danh_muc.tai_xe.schemas import TaiXeSua, TaiXeVao
+from app.modules.danh_muc.xe.service import kiem_kho_goc
 from app.phan_trang import PhanTrang
 
 
@@ -21,6 +22,7 @@ def _ra(tx: TaiXe, nd: NguoiDung) -> dict:
         "hang_gplx": tx.hang_gplx,
         "han_gplx": tx.han_gplx,
         "sdt": tx.sdt,
+        "kho_goc_id": tx.kho_goc_id,
         "trang_thai": tx.trang_thai,
     }
 
@@ -38,6 +40,7 @@ def _luu(db: Session, tx: TaiXe) -> None:
 
 
 def tao(db: Session, vao: TaiXeVao) -> dict:
+    kiem_kho_goc(db, vao.kho_goc_id)
     nd = NguoiDung(
         ten_dang_nhap=vao.ten_dang_nhap,
         ho_ten=vao.ho_ten,
@@ -50,7 +53,14 @@ def tao(db: Session, vao: TaiXeVao) -> dict:
     except IntegrityError:
         db.rollback()
         raise LoiNghiepVu("TEN_DANG_NHAP_TRUNG", f"Tên đăng nhập {vao.ten_dang_nhap} đã có người dùng", 409) from None
-    tx = TaiXe(nguoi_dung_id=nd.id, so_gplx=vao.so_gplx, hang_gplx=vao.hang_gplx, han_gplx=vao.han_gplx, sdt=vao.sdt)
+    tx = TaiXe(
+        nguoi_dung_id=nd.id,
+        so_gplx=vao.so_gplx,
+        hang_gplx=vao.hang_gplx,
+        han_gplx=vao.han_gplx,
+        sdt=vao.sdt,
+        kho_goc_id=vao.kho_goc_id,
+    )
     db.add(tx)
     _luu(db, tx)
     return _ra(tx, nd)
@@ -85,6 +95,7 @@ def danh_sach(db: Session, pt: PhanTrang, trang_thai: str | None, tim: str | Non
 def sua(db: Session, tx_id: int, vao: TaiXeSua) -> dict:
     tx, nd = _lay(db, tx_id, khoa=True)
     thay_doi = vao.model_dump(exclude_unset=True)
+    kiem_kho_goc(db, thay_doi.get("kho_goc_id"))
     if "ho_ten" in thay_doi:
         nd.ho_ten = thay_doi.pop("ho_ten")
     if "trang_thai" in thay_doi:

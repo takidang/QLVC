@@ -2,11 +2,11 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.tuyen import NutTuyen, canh_bao_br20, kiem_br66_thoi_gian_tuyen, kiem_cau_truc_tuyen
+from app.domain.tuyen import NutTuyen, canh_bao_br20, dao_tuyen, kiem_br66_thoi_gian_tuyen, kiem_cau_truc_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, Nut, Tuyen, TuyenNut
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
-from app.modules.danh_muc.tuyen.schemas import NutTuyenVao, TuyenSua, TuyenVao
+from app.modules.danh_muc.tuyen.schemas import NutTuyenVao, TuyenSua, TuyenVao, TuyenVeVao
 from app.phan_trang import PhanTrang
 
 
@@ -76,9 +76,43 @@ def sua(db: Session, tuyen_id: int, vao: TuyenSua) -> None:
                 "TUYEN_DA_CO_CHUYEN", "Tuyến đã có chuyến, không đổi nút được; tạo tuyến mới và ngừng tuyến này", 409
             )
         _ghi_nut(db, tuyen_id, _kiem_nut(db, vao.nut))
+    if thay_doi.get("trang_thai") == "NGUNG" and tuyen.trang_thai != "NGUNG":
+        # BR-60 (0.6): còn chuyến chưa chạy xong trên tuyến thì không ngừng
+        con = db.scalar(
+            select(Chuyen.ma_chuyen)
+            .where(Chuyen.tuyen_id == tuyen_id, Chuyen.trang_thai.in_(("LAP", "DA_CHOT", "DANG_CHAY")))
+            .limit(1)
+        )
+        if con:
+            raise LoiNghiepVu("BR-60", f"Tuyến {tuyen.ma} còn chuyến {con} chưa xong, chưa ngừng được")
     for truong, gia_tri in thay_doi.items():
         setattr(tuyen, truong, gia_tri)
     _luu(db, tuyen.ma)
+
+
+def tao_tuyen_ve(db: Session, tuyen_id: int, vao: TuyenVeVao) -> int:
+    """Tuyến về (mục 2): kho theo thứ tự ngược, phút/km tính lại; hai tuyến trỏ nhau (D1-AC4)."""
+    di = db.get(Tuyen, tuyen_id, with_for_update=True)
+    if di is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy tuyến", 404)
+    if di.tuyen_ve_id is not None:
+        raise LoiNghiepVu("DA_CO_TUYEN_VE", f"Tuyến {di.ma} đã có tuyến về", 409)
+    nut = db.scalars(select(TuyenNut).where(TuyenNut.tuyen_id == tuyen_id).order_by(TuyenNut.thu_tu)).all()
+    ve = dao_tuyen([NutTuyen(n.nut_id, n.phut_tu_diem_dau, n.km_tu_diem_dau, n.la_diem_nghi) for n in nut])
+    kiem_cau_truc_tuyen(ve)
+    kiem_br66_thoi_gian_tuyen(ve, _gio_lai(db)[0])
+    dm = {k: v if v is not None else getattr(di, k) for k, v in vao.model_dump(exclude={"ma", "ten"}).items()}
+    tuyen = Tuyen(ma=vao.ma, ten=vao.ten, tuyen_ve_id=di.id, **dm)
+    db.add(tuyen)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise LoiNghiepVu("MA_TUYEN_TRUNG", f"Mã tuyến {vao.ma} đã có", 409) from None
+    _ghi_nut(db, tuyen.id, ve)
+    di.tuyen_ve_id = tuyen.id
+    _luu(db, vao.ma)
+    return tuyen.id
 
 
 def lay(db: Session, tuyen_id: int) -> dict:
@@ -127,7 +161,17 @@ def _ra_nhieu(db: Session, ds_tuyen: list[Tuyen]) -> list[dict]:
         ket_qua.append(
             {
                 c: getattr(t, c)
-                for c in ("id", "ma", "ten", "dm_dau", "dm_cau_duong", "dm_boc_xep", "dm_luong_tai_xe", "trang_thai")
+                for c in (
+                    "id",
+                    "ma",
+                    "ten",
+                    "dm_dau",
+                    "dm_cau_duong",
+                    "dm_boc_xep",
+                    "dm_luong_tai_xe",
+                    "trang_thai",
+                    "tuyen_ve_id",
+                )
             }
             | {
                 "nut": nut,

@@ -1,7 +1,9 @@
 import pytest
+from sqlalchemy import select
 
-from app.models import Chuyen, NguoiDung, TaiXe, Xe
+from app.models import Chuyen, NguoiDung, TaiXe, TuyenNut, Xe
 from tests.api.test_uc13_ghep_don import HAN_XA, ghep, kb, lap  # noqa: F401 – dùng lại dữ liệu kịch bản UC-13
+from tests.conftest import dat_kho_goc
 
 
 @pytest.fixture
@@ -20,6 +22,7 @@ def them(db, kb):  # noqa: F811
     db.flush()
     binh = TaiXe(nguoi_dung_id=nd.id, so_gplx="GPLXBINH01", hang_gplx="B", han_gplx=HAN_XA, sdt="0909000001")
     db.add(binh)
+    dat_kho_goc(db, db.scalar(select(TuyenNut.nut_id).where(TuyenNut.thu_tu == 1)))
     db.commit()
     return kb | {"x2": x2.id, "binh": binh.id}
 

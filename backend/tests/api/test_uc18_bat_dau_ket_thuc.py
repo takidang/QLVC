@@ -21,6 +21,7 @@ from app.models import (
     Xe,
 )
 from app.thoi_gian import GIO_VN, hom_nay_vn
+from tests.conftest import dat_kho_goc
 
 HAN_XA = date(2031, 12, 31)
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 1000
@@ -38,9 +39,15 @@ def hom_nay(gio: int, phut: int = 0, them_ngay: int = 0) -> datetime:
     return datetime.combine(hom_nay_vn() + timedelta(days=them_ngay), time(gio, phut), GIO_VN)
 
 
+def gan_bay_gio(phut: int = 0) -> datetime:
+    """0.6 (BR-26): bắt đầu được trong [dự kiến − 30′, dự kiến + 120′], nên chuyến mẫu khởi hành quanh lúc chạy."""
+    return datetime.now(GIO_VN).replace(second=0, microsecond=0) + timedelta(minutes=phut)
+
+
 @pytest.fixture
 def kb(db):
-    """Kịch bản mục 11 rút gọn: X1 (km 120.000), tài xế An hạng C, chuyến C01 hôm nay 23:00 đã chốt, 2 đơn."""
+    """Kịch bản mục 11 rút gọn: X1 (km 120.000), tài xế An hạng C, chuyến C01 đã chốt khởi hành quanh lúc chạy test
+    (0.6, BR-26), 2 đơn."""
     nut = [Nut(ten=t, tinh=t, loai="TINH") for t in ("TP.HCM", "Cần Thơ")]
     t01 = Tuyen(ma="T01", ten="TP.HCM – Cần Thơ", dm_dau=1, dm_cau_duong=1, dm_boc_xep=1, dm_luong_tai_xe=600000)
     x1 = Xe(
@@ -79,10 +86,8 @@ def kb(db):
             m3=Decimal(1),
             so_kien=1,
             nut_lay_id=nut[0].id,
-            dia_chi_lay="Lấy",
             sdt_lay="0901116789",
             nut_giao_id=nut[1].id,
-            dia_chi_giao="Giao",
             nguoi_nhan="Chị Lan",
             sdt_nhan="0907778888",
             han_giao=hom_nay(23, them_ngay=2),
@@ -99,14 +104,14 @@ def kb(db):
         return d
 
     def chuyen(tx, trang_thai="DA_CHOT", khoi_hanh=None, ds=(), **them):
-        kh_ = khoi_hanh or hom_nay(23)
+        kh_ = khoi_hanh or gan_bay_gio()
         c = Chuyen(
             ma_chuyen=f"CH-{next(so):02d}",
             tuyen_id=t01.id,
             xe_id=x1.id,
             tai_xe_id=tx.id,
             khoi_hanh_du_kien=kh_,
-            ket_thuc_du_kien=kh_ + timedelta(hours=7),  # 06:00 ngày mai: ngày so hạn giấy tờ
+            ket_thuc_du_kien=kh_ + timedelta(hours=7),  # ngày so hạn giấy tờ
             dieu_phoi_id=dp.id,
             trang_thai=trang_thai,
             **them,
@@ -119,6 +124,8 @@ def kb(db):
         return c
 
     an = tai_xe("an")
+    db.flush()
+    dat_kho_goc(db, nut[0].id)
     d1, d2 = don(), don()
     c01 = chuyen(an, ds=(d1, d2))
     db.commit()
@@ -176,11 +183,25 @@ def test_uc18_ac1_bat_dau_hop_le(client, kb, db, thu_muc_tam):
     assert {lai(db, d).trang_thai for d in (kb["d1"], kb["d2"])} == {"DA_GHEP"}
 
 
-# AC2 – đúng ngày khởi hành
-def test_uc18_ac2_som_gio_cung_ngay_duoc(client, kb):
-    c = kb["chuyen"](kb["an"], khoi_hanh=hom_nay(23, 59))
+# AC2 – 0.6 (BR-26): sớm tối đa 30′, trễ tối đa 120′ so với giờ dự kiến; ngoài khung cần Điều phối xác nhận
+@pytest.mark.parametrize("lech", [29, -119])
+def test_uc18_ac2_som_gio_cung_ngay_duoc(client, kb, db, lech):
+    lai(db, kb["c01"]).trang_thai = "HUY"
+    db.commit()
+    c = kb["chuyen"](kb["an"], khoi_hanh=gan_bay_gio(lech))
     dang_nhap(client)
     assert bat_dau(client, c.id).status_code == 200
+
+
+@pytest.mark.parametrize("lech", [32, -122])
+def test_uc18_ac2_ngoai_khung_bi_chan(client, kb, db, lech):
+    lai(db, kb["c01"]).trang_thai = "HUY"
+    db.commit()
+    c = kb["chuyen"](kb["an"], khoi_hanh=gan_bay_gio(lech))
+    dang_nhap(client)
+    r = bat_dau(client, c.id)
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-26")
+    assert lai(db, c).trang_thai == "DA_CHOT"
 
 
 @pytest.mark.parametrize("them_ngay", [1, -1])
@@ -225,10 +246,11 @@ def test_uc18_ac3_nhieu_vi_pham_va_bien(client, kb, db):
     dang_nhap(client)
     assert bat_dau(client, kb["c01"].id).status_code == 200
 
-    c = kb["chuyen"](kb["an"], khoi_hanh=hom_nay(23, 30))
+    db.get(Chuyen, kb["c01"].id).trang_thai = "HUY"  # bỏ c01 để không bị chặn BR-26, 74, 76 trước giấy tờ (0.6)
+    db.commit()
+    c = kb["chuyen"](kb["an"], khoi_hanh=gan_bay_gio(10))
     x1 = lai(db, kb["x1"])
     x1.trang_thai, x1.han_bao_hiem = "NGUNG", _ngay_kt(kb) - timedelta(days=1)
-    db.get(Chuyen, kb["c01"].id).trang_thai = "HOAN_THANH"  # kết thúc c01 để không bị chặn BR-26 (AC12) trước giấy tờ
     db.commit()
     r = bat_dau(client, c.id, km=120000)
     assert r.status_code == 422 and [v["ma"] for v in r.json()["chi_tiet"]] == ["BR-11", "BR-13"]
@@ -245,7 +267,12 @@ def test_uc18_ac4_km_san_la_km_dong_ho(client, kb, db):
 
 def test_uc18_ac4_chuyen_truoc_su_co_khong_km_cuoi(client, kb, db):
     kb["chuyen"](
-        kb["an"], "HOAN_THANH", hom_nay(5, them_ngay=-3), km_bat_dau=120500, ket_thuc_bat_thuong=True
+        kb["an"],
+        "HOAN_THANH",
+        hom_nay(5, them_ngay=-3),
+        km_bat_dau=120500,
+        ket_thuc_bat_thuong=True,
+        nut_dung_id=db.scalar(select(Nut.id).where(Nut.ten == "TP.HCM")),  # 0.6: dừng ở TP.HCM (BR-68)
     )  # kết thúc do sự cố, không có km cuối: km_dong_ho xe vẫn 120.000
     dang_nhap(client)
     assert bat_dau(client, kb["c01"].id, km=120499).json()["ma"] == "BR-70"
@@ -285,9 +312,9 @@ def test_uc18_ac5_anh_bien_png_va_ten_do_may_chu_dat(client, kb, db, thu_muc_tam
     assert ten.endswith(".jpg") and len(ten) == 36 and "x" not in ten.removesuffix(".jpg")  # uuid hex + .jpg
     assert [p.name for p in thu_muc_tam.iterdir()] == [ten]
 
-    c = kb["chuyen"](kb["an"], khoi_hanh=hom_nay(23, 30))
-    lai(db, kb["c01"]).trang_thai = "HOAN_THANH"
+    lai(db, kb["c01"]).trang_thai = "HUY"  # 0.6: chuyến thứ hai cùng xe chạy ngay thì c01 phải không còn
     db.commit()
+    c = kb["chuyen"](kb["an"], khoi_hanh=gan_bay_gio(10))
     assert bat_dau(client, c.id, anh=PNG, ten_file="anh.jpg").status_code == 200
     assert db.scalar(select(Tep.duong_dan).where(Tep.chuyen_id == c.id)).endswith(".png")  # theo nội dung thật
 
@@ -344,8 +371,9 @@ def test_uc18_ac7_con_don_chua_xong(client, kb, db, con):
 
 
 def test_uc18_ac7_chay_rong_ket_thuc_duoc(client, kb, db):
-    lai(db, kb["c01"]).trang_thai = "HOAN_THANH"
-    rong = kb["chuyen"](kb["an"], khoi_hanh=hom_nay(23, 30))
+    lai(db, kb["c01"]).trang_thai = "HUY"
+    db.commit()
+    rong = kb["chuyen"](kb["an"], khoi_hanh=gan_bay_gio(10))
     dang_nhap(client)
     assert bat_dau(client, rong.id).status_code == 200
     assert ket_thuc(client, rong.id, km=120001).status_code == 200
@@ -417,8 +445,10 @@ def test_uc18_ac12_xe_dang_chay_chuyen_khac(client, kb, db, thu_muc_tam):
 
 
 @pytest.mark.parametrize("tt", ["HOAN_THANH", "HUY"])
-def test_uc18_ac12_chuyen_khac_da_xong_hoac_huy_duoc(client, kb, tt):
-    kb["chuyen"](kb["binh"], tt, hom_nay(6))
+def test_uc18_ac12_chuyen_khac_da_xong_hoac_huy_duoc(client, kb, db, tt):
+    # 0.6: chuyến đã xong hai ngày trước, dừng (sự cố) ở TP.HCM nên X1 vẫn ở kho đầu của C01 (BR-74)
+    hcm = db.scalar(select(Nut.id).where(Nut.ten == "TP.HCM"))
+    kb["chuyen"](kb["binh"], tt, hom_nay(6, them_ngay=-2), ket_thuc_bat_thuong=True, nut_dung_id=hcm)
     dang_nhap(client)
     r = bat_dau(client, kb["c01"].id)
     assert r.status_code == 200, r.text

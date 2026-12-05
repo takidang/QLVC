@@ -1,28 +1,36 @@
-import unicodedata
 from datetime import date
 
 import pytest
 from sqlalchemy import select
 
-from app.models import BangGia, CauHinh
+from app.models import BangGia, CauHinh, Nut
 from app.modules.danh_muc.bang_gia.service import tra_gia
 from app.thoi_gian import hom_nay_vn
 
-HCM_CT = {
-    "tinh_lay": "TP.HCM",
-    "tinh_giao": "Cần Thơ",
-    "don_gia_kg": 1500,
-    "cuoc_toi_thieu": 50000,
-    "hieu_luc_tu": "2026-10-01",
-}
+# 0.6 (story D2, BR-48): giá theo cặp kho gửi – kho nhận
 
 
-def them(client, **doi):
-    return client.post("/api/bang-gia", json={**HCM_CT, **doi})
+@pytest.fixture
+def kho(db) -> dict[str, int]:
+    ds = {t: Nut(ten=t, tinh=t, loai="KHO") for t in ("TP.HCM", "Long An", "Cần Thơ", "Cà Mau")}
+    db.add_all(ds.values())
+    db.commit()
+    return {t: n.id for t, n in ds.items()}
 
 
-def gia(db, tinh_lay, tinh_giao, don_gia, ngay) -> BangGia:
-    bg = BangGia(tinh_lay=tinh_lay, tinh_giao=tinh_giao, don_gia_kg=don_gia, cuoc_toi_thieu=0, hieu_luc_tu=ngay)
+def them(client, kho, **doi):
+    vao = {
+        "kho_lay_id": kho["TP.HCM"],
+        "kho_giao_id": kho["Cần Thơ"],
+        "don_gia_kg": 1500,
+        "cuoc_toi_thieu": 50000,
+        "hieu_luc_tu": "2026-10-01",
+    }
+    return client.post("/api/bang-gia", json=vao | doi)
+
+
+def gia(db, kho_lay, kho_giao, don_gia, ngay) -> BangGia:
+    bg = BangGia(kho_lay_id=kho_lay, kho_giao_id=kho_giao, don_gia_kg=don_gia, cuoc_toi_thieu=0, hieu_luc_tu=ngay)
     db.add(bg)
     db.commit()
     return bg
@@ -33,57 +41,67 @@ def gia(db, tinh_lay, tinh_giao, don_gia, ngay) -> BangGia:
     ("doi", "mong_doi"),
     [
         ({}, 201),
-        ({"tinh_lay": "  TP.HCM  "}, 201),
         ({"don_gia_kg": 0}, 400),
         ({"don_gia_kg": 1}, 201),
         ({"cuoc_toi_thieu": -1}, 400),
         ({"cuoc_toi_thieu": 0}, 201),
         ({"hieu_luc_tu": None}, 400),
-        ({"tinh_giao": "   "}, 400),
-        ({"tinh_lay": "Cần Thơ"}, 201),  # nội tỉnh: tỉnh lấy = tỉnh giao
+        ({"kho_giao_id": None}, 400),
+        ({"tinh_lay": "TP.HCM"}, 400),  # 0.6 bỏ giá theo cặp tỉnh
     ],
 )
-def test_uc07_ac1_them_muc_gia(client, dang_nhap_voi, doi, mong_doi):
+def test_uc07_ac1_them_muc_gia(client, dang_nhap_voi, kho, doi, mong_doi):
     dang_nhap_voi("QUAN_LY")
-    r = them(client, **doi)
+    r = them(client, kho, **doi)
     assert r.status_code == mong_doi
     if mong_doi == 201:
-        assert r.json()["tinh_lay"] == r.json()["tinh_lay"].strip()
+        assert (r.json()["ten_kho_lay"], r.json()["ten_kho_giao"]) == ("TP.HCM", "Cần Thơ")
 
 
-# AC2 – trùng cặp + ngày (không phân biệt hoa thường), khác ngày được, unique ở CSDL
-def test_uc07_ac2_trung_cap_tinh_va_ngay(client, dang_nhap_voi, db):
+def test_d2_ac4_kho_sai(client, dang_nhap_voi, kho):
     dang_nhap_voi("QUAN_LY")
-    assert them(client).status_code == 201
-    r = them(client, tinh_lay="tp.hcm", tinh_giao="CẦN THƠ", don_gia_kg=9999)
+    r = them(client, kho, kho_giao_id=9999)
+    assert (r.status_code, r.json()["ma"]) == (404, "KHONG_TIM_THAY")  # kho không tồn tại
+    r = them(client, kho, kho_giao_id=kho["TP.HCM"])
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-48")  # kho lấy = kho giao
+
+
+# AC2 – trùng cặp kho + ngày, khác ngày được, unique ở CSDL
+def test_uc07_ac2_trung_cap_kho_va_ngay(client, dang_nhap_voi, db, kho):
+    dang_nhap_voi("QUAN_LY")
+    assert them(client, kho).status_code == 201
+    r = them(client, kho, don_gia_kg=9999)
     assert r.status_code == 409
     assert r.json()["ma"] == "BANG_GIA_TRUNG"
-    assert them(client, hieu_luc_tu="2026-11-01").status_code == 201
-    assert db.scalars(select(BangGia.don_gia_kg).order_by(BangGia.id)).all() == [1500, 1500]
+    assert "TP.HCM" in r.json()["thong_diep"] and "Cần Thơ" in r.json()["thong_diep"]
+    assert them(client, kho, hieu_luc_tu="2026-11-01").status_code == 201
+    assert them(client, kho, kho_lay_id=kho["Long An"]).status_code == 201  # cặp kho khác, cùng ngày
+    assert db.scalars(select(BangGia.don_gia_kg).order_by(BangGia.id)).all() == [1500, 1500, 1500]
 
 
 # AC3 – tra giá theo ngày hiệu lực (BR-48)
-def test_uc07_ac3_tra_gia_theo_ngay_hieu_luc(db):
-    gia(db, "TP.HCM", "Cần Thơ", 1500, date(2026, 10, 1))
-    gia(db, "TP.HCM", "Cần Thơ", 1600, date(2026, 11, 1))
-    gia(db, "TP.HCM", "Cần Thơ", 9999, date(2027, 1, 1))  # mức tương lai
+def test_uc07_ac3_tra_gia_theo_ngay_hieu_luc(db, kho):
+    hcm, ct = kho["TP.HCM"], kho["Cần Thơ"]
+    gia(db, hcm, ct, 1500, date(2026, 10, 1))
+    gia(db, hcm, ct, 1600, date(2026, 11, 1))
+    gia(db, hcm, ct, 9999, date(2027, 1, 1))  # mức tương lai
 
-    assert tra_gia(db, "TP.HCM", "Cần Thơ", date(2026, 10, 15)).don_gia_kg == 1500
-    assert tra_gia(db, "TP.HCM", "Cần Thơ", date(2026, 11, 1)).don_gia_kg == 1600  # biên: đúng ngày hiệu lực
-    assert tra_gia(db, "TP.HCM", "Cần Thơ", date(2026, 12, 31)).don_gia_kg == 1600  # chưa tới mức tương lai
-    assert tra_gia(db, "  tp.hcm ", "CẦN THƠ", date(2026, 10, 15)).don_gia_kg == 1500
-    assert tra_gia(db, "Cần Thơ", "TP.HCM", date(2026, 10, 15)) is None  # chiều ngược
-    assert tra_gia(db, "TP.HCM", "Cần Thơ", date(2026, 9, 30)) is None  # trước mọi mức
-    assert tra_gia(db, "Cần Thơ", "Cà Mau", date(2026, 10, 15)) is None  # Đ7 kịch bản mục 11
+    assert tra_gia(db, hcm, ct, date(2026, 10, 15)).don_gia_kg == 1500
+    assert tra_gia(db, hcm, ct, date(2026, 11, 1)).don_gia_kg == 1600  # biên: đúng ngày hiệu lực
+    assert tra_gia(db, hcm, ct, date(2026, 12, 31)).don_gia_kg == 1600  # chưa tới mức tương lai
+    assert tra_gia(db, ct, hcm, date(2026, 10, 15)) is None  # chiều ngược
+    assert tra_gia(db, hcm, ct, date(2026, 9, 30)) is None  # trước mọi mức
+    assert tra_gia(db, ct, kho["Cà Mau"], date(2026, 10, 15)) is None  # Đ7 kịch bản K1
 
 
 # AC4 – danh sách, cờ đang áp dụng
-def test_uc07_ac4_danh_sach_va_dang_ap_dung(client, dang_nhap_voi, db):
+def test_uc07_ac4_danh_sach_va_dang_ap_dung(client, dang_nhap_voi, db, kho):
     hom_nay = hom_nay_vn()
-    cu = gia(db, "TP.HCM", "Cần Thơ", 1500, date(2026, 1, 1))
-    moi = gia(db, "TP.HCM", "Cần Thơ", 1600, hom_nay)
-    tuong_lai = gia(db, "TP.HCM", "Cần Thơ", 1700, date(hom_nay.year + 1, 1, 1))
-    khac = gia(db, "Long An", "Cần Thơ", 1200, date(2026, 1, 1))
+    hcm, ct = kho["TP.HCM"], kho["Cần Thơ"]
+    cu = gia(db, hcm, ct, 1500, date(2026, 1, 1))
+    moi = gia(db, hcm, ct, 1600, hom_nay)
+    tuong_lai = gia(db, hcm, ct, 1700, date(hom_nay.year + 1, 1, 1))
+    khac = gia(db, kho["Long An"], ct, 1200, date(2026, 1, 1))
     dang_nhap_voi("QUAN_LY")
 
     ds = client.get("/api/bang-gia").json()
@@ -92,31 +110,39 @@ def test_uc07_ac4_danh_sach_va_dang_ap_dung(client, dang_nhap_voi, db):
     assert cu.id not in ap_dung and tuong_lai.id not in ap_dung
     assert ds["tong"] == 4
 
-    assert client.get("/api/bang-gia", params={"tim": "long"}).json()["tong"] == 1
+    assert client.get("/api/bang-gia", params={"tim": "long"}).json()["tong"] == 1  # tìm theo tên kho
     assert len(client.get("/api/bang-gia", params={"trang": 2, "so_dong": 3}).json()["du_lieu"]) == 1
-    assert client.get("/api/bang-gia/ten-tinh").json() == ["Cần Thơ", "Long An", "TP.HCM"]
 
 
 # AC5 – sửa mức giá
-def test_uc07_ac5_sua_muc_gia(client, dang_nhap_voi, db):
-    a = gia(db, "TP.HCM", "Cần Thơ", 1500, date(2026, 10, 1))
-    gia(db, "TP.HCM", "Cần Thơ", 1600, date(2026, 11, 1))
+def test_uc07_ac5_sua_muc_gia(client, dang_nhap_voi, db, kho):
+    a = gia(db, kho["TP.HCM"], kho["Cần Thơ"], 1500, date(2026, 10, 1))
+    gia(db, kho["TP.HCM"], kho["Cần Thơ"], 1600, date(2026, 11, 1))
     dang_nhap_voi("QUAN_LY")
     r = client.patch(f"/api/bang-gia/{a.id}", json={"don_gia_kg": 1550})
     assert r.status_code == 200
     assert r.json()["don_gia_kg"] == 1550
     assert client.patch(f"/api/bang-gia/{a.id}", json={"hieu_luc_tu": "2026-11-01"}).status_code == 409
     assert client.patch(f"/api/bang-gia/{a.id}", json={"don_gia_kg": None}).status_code == 400
+    assert client.patch(f"/api/bang-gia/{a.id}", json={"kho_giao_id": 9999}).status_code == 404
     assert client.patch("/api/bang-gia/999", json={"don_gia_kg": 1}).status_code == 404
-    db.refresh(a)
-    assert (a.don_gia_kg, a.hieu_luc_tu) == (1550, date(2026, 10, 1))
+    db.expire_all()
+    a = db.get(BangGia, a.id)
+    assert (a.don_gia_kg, a.hieu_luc_tu, a.kho_giao_id) == (1550, date(2026, 10, 1), kho["Cần Thơ"])
+    r = client.patch(f"/api/bang-gia/{a.id}", json={"kho_lay_id": kho["Long An"]})
+    assert (r.status_code, r.json()["ten_kho_lay"]) == (200, "Long An")
 
 
 # AC6 – cấu hình mặc định
 def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     dang_nhap_voi("QUAN_LY")
     ds = {ts["ma"]: ts for ts in client.get("/api/cau-hinh").json()}
-    assert list(ds) == ["CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10"]
+    # 0.6 (story D1): thêm CFG-27 (xe cách 30′), CFG-33, 34 (khung giờ bắt đầu); CFG-05 thành 120′ (người cách 2 giờ)
+    # D2: CFG-11 (5′ mỗi việc thêm ở kho), CFG-18 (15′ nghỉ, ngắt lái liên tục)
+    cu = ["CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10"]
+    assert list(ds) == [*cu, "CFG-11", "CFG-18", "CFG-27", "CFG-33", "CFG-34"]
+    assert (ds["CFG-11"]["gia_tri"], ds["CFG-18"]["gia_tri"]) == ("5", "15")
+    assert (ds["CFG-05"]["gia_tri"], ds["CFG-27"]["gia_tri"], ds["CFG-33"]["gia_tri"]) == ("120", "30", "30")
     assert (ds["CFG-01"]["gia_tri"], ds["CFG-01"]["don_vi"]) == ("333", "kg/m³")
     assert ds["CFG-07"]["gia_tri"] == "10/48/4"
     assert ds["CFG-08"]["gia_tri"] == "20"
@@ -137,6 +163,10 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
         ("CFG-04", "0", 400),
         ("CFG-02", "0", 200),
         ("CFG-08", "-5", 400),
+        ("CFG-11", "0", 200),  # D2: mỗi việc thêm không cộng phút
+        ("CFG-11", "-1", 400),
+        ("CFG-18", "1", 200),  # biên: dừng/nghỉ tối thiểu 1 phút
+        ("CFG-18", "0", 400),
         ("CFG-07", "9/45/4", 200),
         ("CFG-07", "10/48", 400),
         ("CFG-07", "10/0/4", 400),
@@ -167,11 +197,11 @@ def test_uc07_ac7_ghi_nguoi_sua_va_thoi_diem(client, dang_nhap_voi, db):
 
 # AC8 – chỉ Quản lý
 @pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "KE_TOAN", "TAI_XE"])
-def test_uc07_ac8_chi_quan_ly(client, dang_nhap_voi, db, vai_tro):
-    bg = gia(db, "TP.HCM", "Cần Thơ", 1500, date(2026, 10, 1))
+def test_uc07_ac8_chi_quan_ly(client, dang_nhap_voi, db, kho, vai_tro):
+    bg = gia(db, kho["TP.HCM"], kho["Cần Thơ"], 1500, date(2026, 10, 1))
     dang_nhap_voi(vai_tro)
     assert client.get("/api/bang-gia").status_code == 403
-    assert them(client).status_code == 403
+    assert them(client, kho).status_code == 403
     assert client.patch(f"/api/bang-gia/{bg.id}", json={"don_gia_kg": 1}).status_code == 403
     assert client.get("/api/cau-hinh").status_code == 403
     assert client.put("/api/cau-hinh/CFG-08", json={"gia_tri": "1"}).status_code == 403
@@ -180,16 +210,6 @@ def test_uc07_ac8_chi_quan_ly(client, dang_nhap_voi, db, vai_tro):
 def test_uc07_ac8_chua_dang_nhap(client):
     assert client.get("/api/bang-gia").status_code == 401
     assert client.get("/api/cau-hinh").status_code == 401
-
-
-# Review UC-08 mục 1: cùng chữ, hai kiểu Unicode (tổ hợp NFD và dựng sẵn NFC) phải là một
-def test_uc07_ac3_tinh_go_kieu_to_hop_van_khop(client, dang_nhap_voi, db):
-    to_hop = unicodedata.normalize("NFD", "Cần Thơ")
-    assert to_hop != "Cần Thơ"  # khác nhau từng byte dù nhìn giống hệt
-    dang_nhap_voi("QUAN_LY")
-    assert them(client, tinh_giao=to_hop).status_code == 201
-    assert tra_gia(db, "TP.HCM", "Cần Thơ", date(2026, 10, 15)).don_gia_kg == 1500
-    assert them(client, tinh_giao="Cần Thơ").status_code == 409  # trùng sau khi chuẩn hóa
 
 
 # CFG-02: mọi vai trò đã đăng nhập đều lấy được số ngày báo trước giấy tờ (UC-27, BR-21)

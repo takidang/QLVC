@@ -23,3 +23,5 @@ class TraCuuRa(BaseModel):
     ma_don: str
     trang_thai: str
     moc: list[Moc]
+    kho_nhan_hang: str | None = None  # BR-112: "Kho X đã nhận hàng lúc …"
+    kho_nhan_hang_luc: datetime | None = None
