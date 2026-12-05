@@ -58,7 +58,7 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         select(Chuyen, QuyetToan, Xe.bien_so, Tuyen.ten)
         .join(QuyetToan, QuyetToan.chuyen_id == Chuyen.id)
         .join(Xe, Xe.id == Chuyen.xe_id)
-        .join(Tuyen, Tuyen.id == Chuyen.tuyen_id)
+        .outerjoin(Tuyen, Tuyen.id == Chuyen.tuyen_id)  # chuyến điều xe không tuyến, lãi âm vẫn tính (BR-77)
         .where(Chuyen.trang_thai == "DA_QUYET_TOAN", trong_khoang)
         .order_by(Chuyen.khoi_hanh_thuc_te.desc(), Chuyen.id.desc())
     ).all()

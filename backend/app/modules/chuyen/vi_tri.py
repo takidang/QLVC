@@ -1,13 +1,13 @@
 """Vị trí xe, tài xế từ CSDL và kiểm nối chuyến (nghiep-vu.md 0.6: BR-74…78). Quy tắc thuần ở app/domain/vi_tri.py."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.vi_tri import BAI, KHO, TREN_DUONG, ChinhTay, ChuyenDaLap, ViTri, vi_tri_luc
-from app.models import Bai, Chuyen, DieuChinhViTri, Nut, TaiXe, Xe
+from app.models import Bai, Chuyen, DieuChinhViTri, Nut, TaiXe, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
 
 XONG = ("HOAN_THANH", "DA_QUYET_TOAN")
@@ -30,6 +30,14 @@ def hoan_thanh(c: Chuyen) -> datetime:
     return c.ket_thuc_thuc_te or c.hoan_thanh_du_kien or c.ket_thuc_du_kien
 
 
+def kho_cuoi_tuyen(db: Session, tuyen_id: int | None) -> int | None:
+    if tuyen_id is None:
+        return None
+    return db.scalar(
+        select(TuyenNut.nut_id).where(TuyenNut.tuyen_id == tuyen_id).order_by(TuyenNut.thu_tu.desc()).limit(1)
+    )
+
+
 def _cot(doi_tuong: str):
     return Chuyen.xe_id if doi_tuong == "XE" else Chuyen.tai_xe_id
 
@@ -44,18 +52,16 @@ def vi_tri(db: Session, doi_tuong: str, id_: int, t: datetime, bo: int | None = 
     """BR-74, 75, 77: nơi xe (XE) hoặc tài xế (TAI_XE) đứng lúc t, bỏ qua chuyến `bo` (chuyến đang xét)."""
     b = bai(db)
     phut_bai = b.phut_den_kho if b else 0
-    chuyen = [
-        ChuyenDaLap(
-            bat_dau(c, phut_bai),
-            hoan_thanh(c),
-            c.trang_thai in XONG,
-            c.nut_cuoi_id,
-            c.den_bai,
-            c.ket_thuc_bat_thuong,
-            c.nut_dung_id,
+    chuyen = []
+    for c in chuyen_cua(db, doi_tuong, id_, bo):
+        # Dữ liệu 0.5 chưa có kho cuối, nơi dừng: lấy kho cuối tuyến
+        cuoi = c.nut_cuoi_id if (c.nut_cuoi_id is not None or c.den_bai) else kho_cuoi_tuyen(db, c.tuyen_id)
+        dung = c.nut_dung_id if c.nut_dung_id is not None else cuoi
+        chuyen.append(
+            ChuyenDaLap(
+                bat_dau(c, phut_bai), hoan_thanh(c), c.trang_thai in XONG, cuoi, c.den_bai, c.ket_thuc_bat_thuong, dung
+            )
         )
-        for c in chuyen_cua(db, doi_tuong, id_, bo)
-    ]
     chinh = [
         ChinhTay(luc, nut)
         for luc, nut in db.execute(
@@ -83,10 +89,12 @@ class Diem:
 
     nut_id: int | None
     o_bai: bool = False
+    # Người đứng ở kho gắn bãi vẫn ra bãi lấy xe được (không so khi đối chiếu hai đầu chuyến)
+    kho_gan_bai: int | None = field(default=None, compare=False)
 
     def khop(self, v: ViTri) -> bool:
         if self.o_bai:
-            return v.loai == BAI
+            return v.loai == BAI or (v.loai == KHO and v.nut_id is not None and v.nut_id == self.kho_gan_bai)
         return v.loai == KHO and v.nut_id == self.nut_id
 
     @property

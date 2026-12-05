@@ -111,7 +111,23 @@ def _khung(
 
 def _khung_chuyen(db: Session, c: Chuyen) -> KhungChuyen:
     """Khung của chuyến đã lập, đúng đoạn chạy và bãi của nó."""
+    if c.tuyen_id is None:
+        return _khung_dieu_xe(db, c.khoi_hanh_du_kien, c.phut_du_kien or 0, c.nut_dau_id, c.nut_cuoi_id, c.tu_bai)
     return _khung(db, c.tuyen_id, c.khoi_hanh_du_kien, c.nut_dau_id, c.nut_cuoi_id, c.tu_bai)
+
+
+def _khung_dieu_xe(
+    db: Session, khoi_hanh: datetime, phut: int, nut_dau: int | None, nut_cuoi: int | None, tu_bai: bool
+) -> KhungChuyen:
+    """Chuyến điều xe (BR-77): không tuyến; thời gian chạy nhập tay."""
+    b = vi_tri.bai(db) if tu_bai else None
+    phut_bai = b.phut_den_kho if b else 0
+    ngay, tuan, _ = (int(x) for x in cau_hinh.lay(db, "CFG-07").split("/"))
+    dem, xe = int(cau_hinh.lay(db, "CFG-05")), int(cau_hinh.lay(db, "CFG-27"))
+    ket_thuc = ket_thuc_chay_rong(khoi_hanh, phut, dem)
+    return KhungChuyen(
+        None, phut + phut_bai, khoi_hanh, ket_thuc, ngay, tuan, dem, xe, nut_dau, nut_cuoi, tu_bai, phut_bai
+    )
 
 
 def _lich(
@@ -226,6 +242,14 @@ def _ds_tai_xe(db: Session, k: KhungChuyen, xe_id: int | None, bo: int | None = 
     return sorted(ket_qua, key=lambda x: not x["kha_dung"])
 
 
+def xet_hang_tren_xe(db: Session, xe: Xe) -> list[dict]:
+    """BR-68, 69: xe còn hàng "trên xe (sự cố)" thì phải dỡ ở kho trước, chỉ chạy chuyến điều xe về kho."""
+    ma = db.scalar(select(DonHang.ma_don).where(DonHang.xe_giu_id == xe.id).limit(1))
+    if ma is None:
+        return []
+    return [{"ma": "BR-68", "thong_diep": f"Xe {xe.bien_so} còn hàng đơn {ma} sau sự cố, dỡ ở kho trước"}]
+
+
 def _khung_theo_vi_tri(db: Session, k: KhungChuyen, xe: Xe) -> tuple[KhungChuyen, list[dict]]:
     """BR-74: kho đầu = nơi xe đứng lúc khởi hành (không bắt buộc là kho đầu tuyến); ở bãi thì đi từ bãi tới kho
     gắn bãi. Kho cuối tạm là kho cuối tuyến tới khi ghép đơn hoặc chốt (BR-23). Trả khung mới và vi phạm."""
@@ -257,7 +281,8 @@ def _xet_noi(db: Session, k: KhungChuyen, xe: Xe | None, tx: TaiXe | None, ten: 
     if xe is not None:
         vp += vi_tri.xet_noi_chuyen(db, "BR-74", "XE", xe.id, f"Xe {xe.bien_so}", k.bat_dau, dau, cuoi, bo)
     if tx is not None:
-        vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.bat_dau, dau, cuoi, bo)
+        dau_nguoi = replace(dau, kho_gan_bai=k.nut_dau) if k.tu_bai else dau
+        vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.bat_dau, dau_nguoi, cuoi, bo)
     return vp
 
 
@@ -285,6 +310,12 @@ def xet_bat_dau(db: Session, c: Chuyen, xe: Xe, tx: TaiXe, ten: str, luc: dateti
     return vp
 
 
+def dut_chuoi(db: Session, c: Chuyen) -> list[dict]:
+    """BR-78: chuyến chưa chạy mà xe hoặc tài xế không còn ở đúng kho đầu, hoặc lệch chuyến kế tiếp."""
+    tx = db.get(TaiXe, c.tai_xe_id)
+    return _xet_noi(db, _khung_chuyen(db, c), db.get(Xe, c.xe_id), tx, db.get(NguoiDung, tx.nguoi_dung_id).ho_ten, c.id)
+
+
 def tao(db: Session, vao: ChuyenVao, nguoi: NguoiDung) -> int:
     k = _khung(db, vao.tuyen_id, vao.khoi_hanh_du_kien)
     if k.tuyen.trang_thai != "HOAT_DONG":
@@ -303,6 +334,7 @@ def tao(db: Session, vao: ChuyenVao, nguoi: NguoiDung) -> int:
     k, vp_vi_tri = _khung_theo_vi_tri(db, k, xe)
     vp = _xet_xe(db, k, [xe])[xe.id] + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg)[tx.id]
     vp += vp_vi_tri or _xet_noi(db, k, xe, tx, ten)  # vị trí báo sau nhóm B (mã lỗi đầu giữ như 0.5)
+    vp += xet_hang_tren_xe(db, xe)
     if vp:
         # Báo mọi vi phạm một lần, mã là BR đầu tiên (quyết định UC-11 số 4)
         raise LoiNghiepVu(vp[0]["ma"], "Không lập được chuyến", chi_tiet=vp)
@@ -332,12 +364,14 @@ def tao(db: Session, vao: ChuyenVao, nguoi: NguoiDung) -> int:
 
 
 _CHON = (Chuyen, Tuyen.ma, Tuyen.ten, Xe.bien_so, NguoiDung.ho_ten)
+MA_DIEU_XE = "ĐIỀU XE"
 
 
 def truy_van_chuyen():
+    # outerjoin: chuyến điều xe không có tuyến (BR-77)
     return (
         select(*_CHON)
-        .join(Tuyen, Tuyen.id == Chuyen.tuyen_id)
+        .outerjoin(Tuyen, Tuyen.id == Chuyen.tuyen_id)
         .join(Xe, Xe.id == Chuyen.xe_id)
         .join(TaiXe, TaiXe.id == Chuyen.tai_xe_id)
         .join(NguoiDung, NguoiDung.id == TaiXe.nguoi_dung_id)
@@ -346,6 +380,8 @@ def truy_van_chuyen():
 
 def ra_chuyen(dong) -> dict:
     c, ma_tuyen, ten_tuyen, bien_so, ten_tai_xe = dong
+    if c.tuyen_id is None:
+        ma_tuyen, ten_tuyen = MA_DIEU_XE, "Chuyến điều xe (rỗng)"
     return {
         **{
             k: getattr(c, k)
@@ -433,6 +469,9 @@ def ngu_canh(db: Session, chuyen: Chuyen, xe: Xe | None = None) -> NguCanh:
         .join(Nut, Nut.id == TuyenNut.nut_id)
         .where(TuyenNut.tuyen_id == chuyen.tuyen_id)
     ).all()
+    if chuyen.tuyen_id is None:  # chuyến điều xe: không lịch trình, không đơn (BR-77)
+        ten = {n.id: n.ten for n in db.scalars(select(Nut).where(Nut.id.in_([chuyen.nut_dau_id, chuyen.nut_cuoi_id])))}
+        return NguCanh(chuyen, None, xe or db.get(Xe, chuyen.xe_id), {}, {}, ten, int(cau_hinh.lay(db, "CFG-08")), 0)
     # 0.6: chuyến chạy từ kho đầu (vị trí xe, BR-74) → ETA tính từ kho đó; kho trước kho đầu không thuộc chuyến
     goc = {n: (t, p) for n, t, p, _ in nut}
     t0, p0 = goc.get(chuyen.nut_dau_id, (min((t for t, _ in goc.values()), default=0), 0))
@@ -709,6 +748,7 @@ def phan_cong(db: Session, chuyen_id: int, xe_id: int, tai_xe_id: int) -> dict:
         + xet_tai(_don_dang_ghep(db, c.id), xe.tai_trong_kg, xe.the_tich_m3)
         + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg, c.id)[tx.id]
         + _xet_noi(db, k, xe, tx, ten, c.id)
+        + xet_hang_tren_xe(db, xe)
     )
     if vp:
         raise LoiNghiepVu(vp[0]["ma"], "Không đổi được xe/tài xế", chi_tiet=vp)
@@ -850,6 +890,75 @@ def cho_bat_dau(db: Session, chuyen_id: int, ly_do: str, nguoi: NguoiDung) -> di
     )
     db.commit()
     return chi_tiet(db, c.id)
+
+
+# ---------- D1: chuyến điều xe (BR-77) ----------
+
+
+def tao_dieu_xe(db: Session, vao, nguoi: NguoiDung) -> int:
+    """Đưa xe rỗng từ nơi đang đứng tới kho khác hoặc bãi: một chuyến có km, chi phí như chuyến thường, không đơn.
+    Lập xong chốt luôn (không có đơn để ghép), định mức và lương 0; chi phí thật ghi theo chứng từ, quyết toán như
+    thường."""
+    xe = db.get(Xe, vao.xe_id, with_for_update=True)
+    if xe is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy xe", 404)
+    tx = db.get(TaiXe, vao.tai_xe_id, with_for_update=True)
+    if tx is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy tài xế", 404)
+    if vao.den_nut_id is not None and db.get(Nut, vao.den_nut_id) is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy kho đến", 404)
+    if vao.khoi_hanh_du_kien <= bay_gio():
+        raise LoiNghiepVu("KHOI_HANH_DA_QUA", "Giờ khởi hành đã qua, không lập chuyến được")
+    ten = db.get(NguoiDung, tx.nguoi_dung_id).ho_ten
+    v = vi_tri.vi_tri(db, "XE", xe.id, vao.khoi_hanh_du_kien)
+    if v.loai == vi_tri.TREN_DUONG:
+        raise LoiNghiepVu("BR-74", f"Xe {xe.bien_so} đang chạy chuyến khác lúc đó")
+    tu_bai = v.loai == vi_tri.BAI
+    if (tu_bai and vao.den_nut_id is None) or (not tu_bai and v.nut_id == vao.den_nut_id):
+        raise LoiNghiepVu("DIEU_XE_SAI", "Nơi đến trùng nơi xe đang đứng")
+    k = _khung_dieu_xe(db, vao.khoi_hanh_du_kien, vao.phut_du_kien, v.nut_id, vao.den_nut_id, False)
+    vp = _xet_xe(db, k, [xe])[xe.id] + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg)[tx.id]
+    dau = vi_tri.Diem(None, True) if tu_bai else vi_tri.Diem(v.nut_id)
+    cuoi = vi_tri.Diem(None, True) if vao.den_nut_id is None else vi_tri.Diem(vao.den_nut_id)
+    vp += vi_tri.xet_noi_chuyen(db, "BR-74", "XE", xe.id, f"Xe {xe.bien_so}", k.khoi_hanh, dau, cuoi)
+    vp += vi_tri.xet_noi_chuyen(db, "BR-75", "TAI_XE", tx.id, f"Tài xế {ten}", k.khoi_hanh, dau, cuoi)
+    if vp:
+        raise LoiNghiepVu(vp[0]["ma"], "Không lập được chuyến điều xe", chi_tiet=vp)
+    ngay = k.khoi_hanh.astimezone(GIO_VN).strftime("%y%m%d")
+    db.execute(select(func.pg_advisory_xact_lock(int(ngay))))
+    so = db.scalar(select(func.count()).where(Chuyen.ma_chuyen.startswith(f"CH-{ngay}-")))
+    c = Chuyen(
+        ma_chuyen=f"CH-{ngay}-{so + 1:02d}",
+        loai="DIEU_XE",
+        tuyen_id=None,
+        xe_id=xe.id,
+        tai_xe_id=tx.id,
+        khoi_hanh_du_kien=k.khoi_hanh,
+        ket_thuc_du_kien=k.ket_thuc,
+        hoan_thanh_du_kien=k.hoan_thanh,
+        nut_dau_id=v.nut_id,
+        nut_cuoi_id=vao.den_nut_id,
+        den_bai=vao.den_nut_id is None,
+        phut_du_kien=vao.phut_du_kien,
+        km_du_kien=vao.km_du_kien,
+        dm_dau_chot=0,
+        dm_cau_duong_chot=0,
+        dm_boc_xep_chot=0,
+        luong_tai_xe_chot=0,
+        chay_rong=True,
+        trang_thai="DA_CHOT",
+        dieu_phoi_id=nguoi.id,
+    )
+    db.add(c)
+    db.flush()
+    for tu, sang in ((None, "LAP"), ("LAP", "DA_CHOT")):
+        db.add(
+            LichSuTrangThai(
+                doi_tuong="CHUYEN", doi_tuong_id=c.id, tu=tu, sang=sang, ly_do=f"Điều xe: {vao.ly_do}", nguoi=nguoi.id
+            )
+        )
+    db.commit()
+    return c.id
 
 
 # ---------- UC-16: hủy chuyến ----------

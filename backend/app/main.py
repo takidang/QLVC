@@ -13,6 +13,7 @@ from app.modules.bao_cao.router import router as bao_cao_router
 from app.modules.canh_bao.router import router as canh_bao_router
 from app.modules.chuyen.router import router as chuyen_router
 from app.modules.chuyen.router import router_su_co as su_co_router
+from app.modules.chuyen.vi_tri_router import router as vi_tri_router
 from app.modules.danh_muc.bang_gia.router import router as bang_gia_router
 from app.modules.danh_muc.cau_hinh.router import router as cau_hinh_router
 from app.modules.danh_muc.khach_hang.router import router as khach_hang_router
@@ -75,6 +76,7 @@ app.include_router(tong_quan_router)
 app.include_router(toi_router)
 app.include_router(tra_cuu_router)
 app.include_router(tuyen_router)
+app.include_router(vi_tri_router)
 app.include_router(xe_router)
 
 

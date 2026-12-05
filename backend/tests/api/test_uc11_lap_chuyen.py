@@ -68,6 +68,7 @@ def kb(db):
         "binh": tai_xe("Bình", "B"),
         "dung": tai_xe("Dũng", "C"),
     }
+    db.flush()
     dat_kho_goc(db, nut[0].id)
     db.commit()
     return {k: v.id for k, v in ds.items()}

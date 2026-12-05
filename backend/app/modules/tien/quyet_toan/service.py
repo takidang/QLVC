@@ -210,7 +210,7 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None) -> dict:
         "trang_thai": c.trang_thai,
         "bien_so": xe.bien_so,
         "ten_tai_xe": ten_tai_xe,
-        "ten_tuyen": tuyen.ten,
+        "ten_tuyen": tuyen.ten if tuyen else "Chuyến điều xe (rỗng)",
         "ket_thuc_bat_thuong": c.ket_thuc_bat_thuong,
         "ly_do_ket_thuc": c.ly_do_ket_thuc,
         "don_giao": don_giao,

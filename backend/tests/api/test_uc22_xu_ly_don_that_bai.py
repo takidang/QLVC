@@ -195,7 +195,13 @@ def test_uc22_ac10_ly_do_ket_thuc_su_co(client, db, kb, tb):
     sua(db, DonHang, kb["d2"], trang_thai="DA_GHEP")
     db.add(Ghep(chuyen_id=tb["c01"], don_hang_id=kb["d2"], hieu_luc=True))
     sua(db, Chuyen, tb["c01"], trang_thai="DANG_CHAY")
-    assert client.post(f"/api/chuyen/{tb['c01']}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số"}).status_code == 200
+    noi_dung = db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))  # 0.6, BR-68
+    assert (
+        client.post(
+            f"/api/chuyen/{tb['c01']}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số", "nut_dung_id": noi_dung}
+        ).status_code
+        == 200
+    )
     ds = {d["id"]: d for d in client.get("/api/don/can-xu-ly").json()}
     assert ds[kb["d2"]]["ly_do_cuoi"] == "Sự cố xe: hỏng hộp số"
     assert ds[kb["d1"]]["ly_do_cuoi"] == "Người nhận vắng"  # không có lịch sử thì lấy từ lượt quét

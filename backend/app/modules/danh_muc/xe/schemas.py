@@ -30,6 +30,7 @@ class XeVao(BaseModel):
     han_bao_hiem: date
     dinh_muc_lit_100km: DinhMucLit | None = None
     km_dong_ho: Annotated[int, Field(ge=0)] = 0
+    kho_goc_id: int | None = None  # 0.6: vị trí ban đầu; trống = ở bãi (BR-74)
 
     chuan_hoa = field_validator("bien_so")(chuan_hoa_bien_so)
 
@@ -47,13 +48,14 @@ class XeSua(BaseModel):
     han_bao_hiem: date | None = None
     dinh_muc_lit_100km: DinhMucLit | None = None
     trang_thai: Literal["HOAT_DONG", "NGUNG"] | None = None  # BR-11
+    kho_goc_id: int | None = None
 
     chuan_hoa = field_validator("bien_so")(chuan_hoa_bien_so)
 
     @model_validator(mode="after")
     def khong_xoa_truong_bat_buoc(self):
         # Gửi null cho trường bắt buộc → 400, không để CSDL báo lỗi 500
-        for truong in self.model_fields_set - {"dinh_muc_lit_100km"}:
+        for truong in self.model_fields_set - {"dinh_muc_lit_100km", "kho_goc_id"}:
             if getattr(self, truong) is None:
                 raise ValueError(f"{truong} không được để trống")
         return self
@@ -71,6 +73,7 @@ class XeRa(BaseModel):
     han_bao_hiem: date
     dinh_muc_lit_100km: Decimal | None
     km_dong_ho: int
+    kho_goc_id: int | None = None
     trang_thai: str
 
 

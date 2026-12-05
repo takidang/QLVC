@@ -26,7 +26,8 @@ def _dac_trung_tu_km(c: Chuyen, km: float | int | Decimal) -> dict[str, float]:
     khoi_hanh = c.khoi_hanh_du_kien.astimezone(GIO_VN)  # giờ, thứ theo giờ Việt Nam
     return {
         "km": float(km),
-        "thoi_gian_gio": (c.ket_thuc_du_kien - c.khoi_hanh_du_kien).total_seconds() / 3600,
+        # 0.6: thời gian chuyến = hoàn thành dự kiến − khởi hành; kết thúc dự kiến nay cộng thêm 2 giờ nghỉ của người
+        "thoi_gian_gio": ((c.hoan_thanh_du_kien or c.ket_thuc_du_kien) - c.khoi_hanh_du_kien).total_seconds() / 3600,
         "gio_khoi_hanh": float(khoi_hanh.hour),
         "thu_trong_tuan": float(khoi_hanh.weekday()),  # Thứ Hai = 0
     }
