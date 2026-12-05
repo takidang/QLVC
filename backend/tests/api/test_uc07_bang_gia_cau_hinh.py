@@ -117,9 +117,8 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     dang_nhap_voi("QUAN_LY")
     ds = {ts["ma"]: ts for ts in client.get("/api/cau-hinh").json()}
     # 0.6 (story D1): thêm CFG-27 (xe cách 30′), CFG-33, 34 (khung giờ bắt đầu); CFG-05 thành 120′ (người cách 2 giờ)
-    assert list(ds) == [
-        "CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10", "CFG-27", "CFG-33", "CFG-34"
-    ]  # fmt: skip
+    cu = ["CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10"]
+    assert list(ds) == [*cu, "CFG-27", "CFG-33", "CFG-34"]
     assert (ds["CFG-05"]["gia_tri"], ds["CFG-27"]["gia_tri"], ds["CFG-33"]["gia_tri"]) == ("120", "30", "30")
     assert (ds["CFG-01"]["gia_tri"], ds["CFG-01"]["don_vi"]) == ("333", "kg/m³")
     assert ds["CFG-07"]["gia_tri"] == "10/48/4"
