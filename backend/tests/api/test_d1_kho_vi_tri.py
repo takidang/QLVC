@@ -348,6 +348,19 @@ def test_d1_ac13_kho_cuoi_luc_chot(client, dang_nhap_voi, db, kb):
     assert (c.dm_dau_chot, c.dm_cau_duong_chot, c.dm_boc_xep_chot) == (245000, 89000, 250000)
 
 
+# TC6-BR53-01: trần tạm ứng là định mức theo đoạn đã chốt (584.000 ở kịch bản km = phút), không phải định mức cả tuyến
+def test_d1_br53_tam_ung_theo_dinh_muc_doan(client, dang_nhap_voi, db, kb):
+    dang_nhap_voi("DIEU_PHOI")
+    c01 = lap(client, kb)
+    assert ghep(client, c01, kb["d4"]).status_code == 200  # kết thúc ở Tiền Giang
+    assert chot(client, c01, xac_nhan_lai_am=True).status_code == 200
+    dang_nhap_voi("KE_TOAN")
+    tam_ung = f"/api/chuyen/{c01}/tam-ung"
+    r = client.post(tam_ung, json={"so_tien": 584_001, "hinh_thuc": "TIEN_MAT"})
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-53")
+    assert client.post(tam_ung, json={"so_tien": 584_000, "hinh_thuc": "TIEN_MAT"}).status_code == 201
+
+
 # Phân quyền các API mới khác (TC6-BR57-01): chỉ Điều phối (Quản lý kế thừa)
 @pytest.mark.parametrize("vai_tro", ["KE_TOAN", "TAI_XE"])
 def test_d1_phan_quyen_api_moi(client, dang_nhap_voi, db, kb, vai_tro):

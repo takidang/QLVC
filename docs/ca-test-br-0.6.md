@@ -101,7 +101,7 @@ Khi làm story nào thì sửa đúng nhóm test cũ của story đó, **trong c
 | TC6-BR71-01 | BR-71 | = | T01 kết thúc ở Tiền Giang, có đơn | Chốt | Dầu 243.000, cầu đường 89.000, bốc xếp 250.000 = 582.000 | U | D1 | ✅ |
 | TC6-BR71-02 | BR-71 | = | Như trên, 0 đơn | Chốt | Bốc xếp 0, cộng 332.000 | U | D1 | ✅ |
 | TC6-BR71-03 | BR-71 | = | T01 chạy hết, đi từ bãi 10 km | Chốt | Dầu 583.000, cầu đường 212.000 | U | D1 | ✅ |
-| TC6-BR53-01 | BR-53 | ✔/✖ | Định mức chuyến 582.000 | Tạm ứng 582.000 / 582.001 | ✔ / 422 `BR-53` | A | D1 | ⬜ |
+| TC6-BR53-01 | BR-53 | ✔/✖ | Định mức chuyến theo đoạn 584.000 (kịch bản km = phút) | Tạm ứng 584.000 / 584.001 | ✔ / 422 `BR-53` | A | D1 | ✅ |
 
 ### Nhóm D – Đơn hàng
 
@@ -146,7 +146,7 @@ Khi làm story nào thì sửa đúng nhóm test cũ của story đó, **trong c
 
 | Mã ca | BR | Loại | Dữ liệu | Thao tác | Kết quả mong đợi | Mức | Story | Có test |
 |---|---|---|---|---|---|---|---|---|
-| TC6-BR57-01 | BR-57 | ✖ | Kế toán, Tài xế | Gọi API mới của D1: điều xe, dỡ hàng, cho phép bắt đầu, sửa/ngừng kho | 403 | A | D1 | ⬜ (mới có tuyến về, chỉnh vị trí, xem vị trí) |
+| TC6-BR57-01 | BR-57 | ✖ | Kế toán, Tài xế | Gọi API mới của D1: điều xe, dỡ hàng, cho phép bắt đầu, sửa/ngừng kho | 403 | A | D1 | ✅ |
 | TC6-BR100-01 | BR-100 | ✔ | Quản lý | Tạm ứng, quyết toán | Được | A | D7 | ⬜ |
 | TC6-BR100-02 | BR-100 | ✖ | Quản lý tạo khoản chi | Tự duyệt khoản đó | 403 | A | D7 | ⬜ |
 | TC6-BR100-03 | BR-100 | ✖ | Quản lý | Vượt quá tải, quá giờ lái | Vẫn bị chặn như mọi người | A | D7 | ⬜ |
@@ -219,17 +219,17 @@ Khi làm story nào thì sửa đúng nhóm test cũ của story đó, **trong c
 |---|---|---|
 | A Kho, tuyến, ghép | 17 | 9 |
 | B Xe, tài xế | 14 | 5 |
-| C Vòng đời chuyến | 14 | 12 |
+| C Vòng đời chuyến | 14 | 13 |
 | D Đơn hàng | 10 | 0 |
 | E Tại kho | 6 | 0 |
 | F Tiền | 8 | 0 |
-| G Phân quyền | 4 | 0 (1 một phần) |
+| G Phân quyền | 4 | 1 |
 | H Lịch trình | 5 | 1 một phần |
 | I Vị trí, thêm đơn | 14 | 8 |
 | J Phân công, giờ làm | 9 | 0 |
 | L Phụ xe | 5 | 0 |
 | L2 Kho từ chối, trả hàng | 4 | 0 |
-| **Cộng** | **110** | **35** |
+| **Cộng** | **110** | **37** |
 
 Chuyến riêng (⏳, BR-93…96, 102) chưa viết ca, làm khi tới đợt 3.
 
