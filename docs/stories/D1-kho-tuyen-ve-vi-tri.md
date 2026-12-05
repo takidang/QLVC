@@ -1,0 +1,82 @@
+# D1: Kho, tuyến về, vị trí xe và người (đợt 1, phần Kiệt, nghiệp vụ 0.6)
+
+- **Trạng thái:** Nháp (05/12/2026), chờ Tài duyệt danh sách AC và danh sách cột ở mục "Migration chung"
+- **Tác nhân:** Quản lý, Điều phối (danh mục, lập chuyến, chỉnh vị trí); Tài xế (bắt đầu, kết thúc chuyến điều xe)
+- **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 1 (A9, A11), 2 (Kho, Bãi, Tuyến về, Giờ khởi hành, Kho cuối chuyến, Nơi giữ hàng), 2.1 (Được chạy tiếp từ, Khoảng chiếm, Định mức của chuyến), 3 (CFG-05, 27), 4 nhóm I (BR-74…78), BR-16, 17, 22, 23, 26, 60, 64, 68, 71; 12 kịch bản K6, K9 (định mức), K10 (sự cố); 13.4 chia việc
+- **Quy tắc nghiệp vụ liên quan:** BR-74, 75, 76, 77, 78; sửa BR-16, 17, 22, 23, 26 (khung giờ, giờ rời bãi), 60, 64, 68, 71
+- **Người làm:** Kiệt. Tài làm song song lịch trình, tải theo đoạn, đơn kho → kho (story riêng của Tài)
+
+## Mô tả ngắn
+Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tuyến có **tuyến về**. Mỗi xe và mỗi tài xế có **vị trí** suy ra từ các chuyến, nên chuyến sau phải bắt đầu đúng kho xe và người đang đứng; xong chuyến **xe cách 30 phút, người cách 2 giờ** mới chạy tiếp. Xe đi tới kho hoặc bãi khác luôn bằng một chuyến (kể cả **chuyến điều xe** rỗng), không "nhảy" vị trí. Story này cũng làm **migration chung của cả đợt 1**, gồm cột cho phần của Tài.
+
+## Quyết định đề xuất (chờ Tài xem)
+1. **Một migration cho cả đợt 1** (13.4). Chỉ **thêm** cột, bảng; không xóa cột cũ (Tài xóa sau bằng migration riêng).
+2. **Bãi** là ba tham số cấu hình, không làm bảng: `CFG-35` kho gắn bãi, `CFG-36` phút bãi → kho, `CFG-37` km bãi → kho. Thêm 3 dòng này vào `nghiep-vu.md` mục 3 trong cùng PR.
+3. **Vị trí không lưu cứng**, tính lại mỗi lần từ: chuyến gần nhất (khác `HUY`) có giờ bắt đầu trước thời điểm xét → kho cuối, hoặc nơi dừng nếu kết thúc do sự cố; sau đó có lần chỉnh tay thì lấy lần chỉnh tay; chưa có gì thì **kho gốc** của xe, tài xế (hoặc bãi nếu kho gốc để trống và có bãi).
+4. **Kho đầu, kho cuối lưu vào chuyến** lúc lập (kho đầu = vị trí xe; kho cuối mặc định = kho cuối tuyến cho tới khi phần của Tài tính kho giao xa nhất). Dữ liệu cũ: migration điền kho đầu, kho cuối = nút đầu, cuối của tuyến.
+5. **Chuyến điều xe** (`loai = DIEU_XE`) không có tuyến, không có đơn: nhập nơi đến (kho hoặc bãi), phút, km, lý do; đi qua cùng vòng đời `LAP → DA_CHOT → DANG_CHAY → HOAN_THANH → DA_QUYET_TOAN` để có km, chi phí, quyết toán như chuyến thường. `tuyen_id` vì vậy cho phép trống, có ràng buộc: `TUYEN` thì bắt buộc có tuyến.
+6. **Cờ `DUT_CHUOI` không lưu**, tính khi đọc chuyến (BR-78).
+7. **Định mức của chuyến theo đoạn chạy** (mục 2.1) làm ở story này vì cần kho đầu, kho cuối, bãi. Tài đồng ý thì giữ, không thì chuyển sang story chốt chuyến.
+
+## Migration chung (Tài kiểm danh sách cột phần của Tài)
+
+| Bảng | Thêm | Dùng cho |
+|---|---|---|
+| `nut` | `dia_chi` (300, trống được), `trang_thai` (`HOAT_DONG`/`NGUNG`); dữ liệu cũ `loai` → `KHO` | Kiệt: kho |
+| `tuyen` | `tuyen_ve_id` (FK `tuyen`, trống được, hai chiều trỏ nhau) | Kiệt: tuyến về |
+| `xe`, `tai_xe` | `kho_goc_id` (FK `nut`, trống được) | Kiệt: vị trí ban đầu |
+| `chuyen` | `loai` (`TUYEN`/`DIEU_XE`, mặc định `TUYEN`), `nut_dau_id`, `nut_cuoi_id`, `tu_bai` (bool), `den_bai` (bool, chuyến điều xe), `phut_du_kien`, `km_du_kien` (chuyến điều xe), `nut_dung_id` (sự cố), `hoan_thanh_du_kien`; `tuyen_id` thành trống được + ràng buộc theo `loai` | Kiệt: BR-74…77, 68 |
+| `dieu_chinh_vi_tri` (bảng mới) | `doi_tuong` (`XE`/`TAI_XE`), `doi_tuong_id`, `nut_id` (trống = bãi), `ly_do`, `nguoi_id`, `luc` (giờ máy chủ) | Kiệt: BR-77 |
+| `don_hang` | `kho_nhan_hang_luc`, `nguoi_nhan_tai_kho` (BR-112); `chieu_tra` (bool, BR-90); `xe_giu_id` (FK `xe`, hàng trên xe sự cố, BR-68, 69) | Tài và việc chung |
+| `bang_gia` | `kho_lay_id`, `kho_giao_id` (FK `nut`, trống được) | Tài: cước cặp kho (BR-48) |
+| `cau_hinh` | Nạp `CFG-05` = 120, `CFG-27` = 30, `CFG-33` = 30, `CFG-34` = 120, `CFG-35…37` (bãi) | Kiệt |
+
+`kho_gui`, `kho_nhan` của đơn **dùng lại** `nut_lay_id`, `nut_giao_id` (đã có). Cột cho phụ xe, giờ làm việc: migration đợt 2 của Kiệt.
+
+## Tiêu chí chấp nhận
+
+| Mã | Tiêu chí (kiểm được) | Loại | Quy tắc |
+|---|---|---|---|
+| D1-AC1 | Migration: `alembic upgrade head` trên CSDL có dữ liệu 0.5 chạy được; nút cũ thành `KHO`; chuyến cũ có kho đầu, kho cuối = nút đầu, cuối tuyến; `alembic downgrade -1` rồi `upgrade` lại được; `alembic check` không lệch models; toàn bộ test cũ vẫn chạy | Dữ liệu | — |
+| D1-AC2 | Kho: thêm, sửa có địa chỉ; ngừng kho đang nằm trong tuyến có chuyến chưa xong (khác `HUY`, `HOAN_THANH`, `DA_QUYET_TOAN`) → 422 `BR-60`; không còn thì → 200 | API | BR-60 |
+| D1-AC3 | Tuyến về (hàm thuần): từ T01 (0/0, 60/50, 120/75, 210/135, 270/170) sinh T01-V đúng mục 12 (Cần Thơ 0/0, Vĩnh Long 60/35, Tiền Giang 150/95, Long An 210/120, TP.HCM 270/170); điểm nghỉ giữ theo kho; tuyến 1 kho → lỗi; kết quả vẫn qua kiểm cấu trúc, BR-66, BR-20 | Logic | — |
+| D1-AC4 | `POST /api/tuyen/{id}/tuyen-ve` (mã, tên, định mức nhập riêng; bỏ trống thì chép từ tuyến đi) → 201, hai tuyến trỏ nhau; gọi lần hai → 409; mã trùng → 409; Kế toán, Tài xế → 403 | API | BR-57 |
+| D1-AC5 | Vị trí (hàm thuần): chưa có chuyến → kho gốc (trống thì bãi); sau chuyến → kho cuối; chuyến `HUY` bỏ qua; kết thúc do sự cố → nơi dừng; chỉnh tay sau chuyến cuối → nơi chỉnh; chuyến đang chạy → "đang trên đường"; xét đúng thời điểm (chuyến bắt đầu sau thời điểm xét không tính) | Logic | BR-74, 75, 77 |
+| D1-AC6 | BR-74, 75 khi lập chuyến và đổi xe/người: kho đầu khác vị trí xe → 422 `BR-74`; khác vị trí tài xế → 422 `BR-75`; kiểm **cả phía sau**: chèn chuyến vào trước một chuyến có sẵn mà kho cuối khác kho đầu chuyến sau → 422; xe ở bãi: kho đầu phải là kho gắn bãi, `tu_bai` = true, xe bị chiếm từ giờ rời bãi; danh sách xe, tài xế khả dụng hiện lý do "đang ở …" | API | BR-74, 75 |
+| D1-AC7 | BR-76 (K6): X1 xong 12:00 ở Cần Thơ. T01-V với An, Dũng: 13:59 ✖, 14:00 ✔. Với Hòa (ở Cần Thơ): X1 12:29 ✖ `BR-16`, 12:30 ✔. Khoảng chiếm nửa mở. Lúc bắt đầu dùng giờ hoàn thành **thật**: C01 xong 12:40 thì T01-V của An bắt đầu 14:00 ✖, 14:40 ✔ | Logic | BR-16, 17, 64, 76 |
+| D1-AC8 | Chuyến điều xe: từ vị trí hiện tại tới kho khác hoặc bãi, nhập phút, km, lý do → lập được, chốt, tài xế bắt đầu và kết thúc (km + ảnh) như chuyến thường; ghép đơn vào chuyến điều xe → 422; sau khi xong vị trí xe, tài xế = nơi đến; phút ≤ 0 hoặc km < 0 → 400 | API | BR-77 |
+| D1-AC9 | Chỉnh vị trí tay: Điều phối, Quản lý ghi nơi mới + lý do (bắt buộc) → lưu lịch sử người, giờ máy chủ, nơi cũ, nơi mới; khi xe hoặc người đang có chuyến `DANG_CHAY` → 422; Tài xế, Kế toán → 403 | API | BR-77 |
+| D1-AC10 | Đứt chuỗi: hủy chuyến trước, kết thúc do sự cố, chỉnh vị trí làm chuyến sau không khớp → thao tác **vẫn được**, chuyến sau có cờ `DUT_CHUOI` trong danh sách và chi tiết; chốt hoặc bắt đầu chuyến có cờ → 422 `BR-78`; đổi xe/người cho khớp → cờ mất | API | BR-78 |
+| D1-AC11 | Kết thúc do sự cố bắt buộc chọn nơi dừng (kho) → vị trí xe, tài xế = nơi đó; đơn đã lấy có nơi giữ "trên xe X"; lập chuyến `TUYEN` cho xe còn hàng "trên xe" → 422; chuyến điều xe về kho → được | API | BR-68, 69 |
+| D1-AC12 | BR-26: bắt đầu trong [dự kiến − 30′, dự kiến + 120′] được; ngoài khung cần Điều phối xác nhận (lý do); đi từ bãi tính theo giờ rời bãi (K6: khởi hành 06:00, bãi 30′: 04:59 cần xác nhận, 05:00 ✔, 07:30 ✔, 07:31 cần xác nhận) | API | BR-26 |
+| D1-AC13 | Định mức của chuyến lúc chốt (K9): T01 kết thúc ở Tiền Giang → dầu 243.000, cầu đường 89.000, bốc xếp 250.000; 0 đơn → bốc xếp 0; đi từ bãi 10 km chạy hết → dầu 583.000, cầu đường 212.000; tạm ứng 582.000 ✔, 582.001 ✖ `BR-53` | Logic | BR-53, 71 |
+| D1-AC14 | Giao diện: trang Kho (địa chỉ, ngừng); trang Tuyến có nút "Tạo tuyến về"; Lập chuyến hiện vị trí xe, tài xế và lý do bị loại; chuyến có cờ `DUT_CHUOI` hiện cờ; hộp thoại chỉnh vị trí; lập chuyến điều xe. Ảnh `docs/test-evidence/D1/`, Tài xác nhận | UI | NFR-USA-02 |
+
+## Rủi ro đã biết
+- BR-74 làm nhiều test cũ đỏ: fixture lập nhiều chuyến cho cùng một xe từ TP.HCM mà không có chuyến về. Sửa fixture (kho gốc, chuyến về hoặc chỉnh vị trí), **không** nới quy tắc.
+- Dữ liệu demo `qlvc_demo3` không dùng tiếp; `seed/demo.py` viết lại ở story dữ liệu demo sau đợt 1.
+
+## Ghi chú triển khai
+- File đã đổi:
+- Test đã viết:
+- Lệnh chạy test: `cd backend; .venv\Scripts\python -m pytest`
+- Lệch đặc tả (nếu có) và đã sửa `docs/` chưa: thêm CFG-35…37 (bãi) vào `nghiep-vu.md` mục 3 trong cùng PR
+
+## Truy vết và kết quả
+
+| AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
+|---|---|---|---|---|
+| D1-AC1 | Dữ liệu | | CHƯA KIỂM | |
+| D1-AC2 | API | | CHƯA KIỂM | |
+| D1-AC3 | Logic | | CHƯA KIỂM | |
+| D1-AC4 | API | | CHƯA KIỂM | |
+| D1-AC5 | Logic | | CHƯA KIỂM | |
+| D1-AC6 | API | | CHƯA KIỂM | |
+| D1-AC7 | Logic | | CHƯA KIỂM | |
+| D1-AC8 | API | | CHƯA KIỂM | |
+| D1-AC9 | API | | CHƯA KIỂM | |
+| D1-AC10 | API | | CHƯA KIỂM | |
+| D1-AC11 | API | | CHƯA KIỂM | |
+| D1-AC12 | API | | CHƯA KIỂM | |
+| D1-AC13 | Logic | | CHƯA KIỂM | |
+| D1-AC14 | UI | | CHƯA KIỂM | |
