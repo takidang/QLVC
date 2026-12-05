@@ -60,25 +60,35 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
 
 ## Ghi chú triển khai
 - File đã đổi:
-- Test đã viết:
+  - Migration `backend/alembic/versions/2026_12_05_1500-e6c62089bf9e_d1_kho_tuyen_ve_vi_tri.py`; models `danh_muc.py` (`Nut.dia_chi`, `trang_thai`; bảng `bai`; `Tuyen.tuyen_ve_id`; `kho_goc_id` của xe, tài xế; `BangGia.kho_lay_id`, `kho_giao_id`), `van_hanh.py` (cột chuyến 0.6, cột đơn cho Tài, bảng `dieu_chinh_vi_tri`).
+  - Quy tắc thuần: `app/domain/vi_tri.py` (vị trí, kho cuối, định mức theo đoạn), `app/domain/tuyen.py` (`dao_tuyen`).
+  - Chuyến: `app/modules/chuyen/vi_tri.py` (vị trí từ CSDL, kiểm nối chuyến hai phía), `vi_tri_router.py` (`/api/vi-tri`), `service.py` (khoảng chiếm riêng xe/người, kho đầu theo vị trí, kho cuối và định mức lúc chốt, chuyến điều xe, `cho-bat-dau`, cờ `DUT_CHUOI`), `theo_doi.py` (nơi dừng, hàng trên xe), `toi/service.py` (khung giờ bắt đầu, kiểm lúc bắt đầu theo giờ thật).
+  - Danh mục: `nut/router.py`, `tuyen/{router,schemas,service}.py`, `xe/`, `tai_xe/` (kho gốc). Khác: `goi_y/service.py` (thời gian chuyến cho mô hình trễ = hoàn thành − khởi hành), `bao_cao`, `quyet_toan` (chịu chuyến không tuyến), `seed/demo.py`, `docs/api.md`.
+  - Giao diện tối thiểu: chọn nơi dừng khi kết thúc do sự cố, chọn kho cuối khi chốt, nhãn cờ "Đứt chuỗi".
+- Test đã viết: `tests/unit/test_d1_vi_tri.py` (16 ca), `tests/api/test_d1_kho_vi_tri.py` (22 ca). Test cũ chỉnh theo 0.6: kho gốc trong kịch bản (`tests/conftest.py::dat_kho_goc`), CFG-05 120′, tuyến về T01-V trong kịch bản UC-13, khung giờ bắt đầu UC-18, nơi dừng khi kết thúc do sự cố (UC-22, 32), giờ chồng lịch (UC-27, 32), mô hình trễ (UC-30).
 - Lệnh chạy test: `cd backend; .venv\Scripts\python -m pytest`
-- Lệch đặc tả (nếu có) và đã sửa `docs/` chưa: không có. Đọc "chuyến chưa chạy" ở BR-60 là gồm cả chuyến đang chạy
+- Lệch đặc tả và cách xử lý:
+  - "Chuyến chưa chạy" ở BR-60 hiểu là gồm cả chuyến đang chạy.
+  - Chuyến điều xe lập xong ở `DA_CHOT` luôn (không có đơn để ghép; lịch sử ghi đủ `LAP → DA_CHOT`), định mức và lương 0; ghép đơn vào chuyến điều xe → 409 `BR-09` (AC8 ghi 422).
+  - Tài xế đứng ở kho gắn bãi được nhận xe ở bãi.
+  - Dữ liệu demo: mỗi sáng xe, tài xế về TP.HCM bằng chỉnh vị trí có lý do (cách tạm); story dữ liệu demo sau đợt 1 thay bằng chuyến về thật.
+  - Chưa làm (AC14): trang Kho có địa chỉ/ngừng, nút "Tạo tuyến về", hộp thoại chỉnh vị trí, màn lập chuyến điều xe. API đã có.
 
 ## Truy vết và kết quả
 
 | AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
 |---|---|---|---|---|
-| D1-AC1 | Dữ liệu | | CHƯA KIỂM | |
-| D1-AC2 | API | | CHƯA KIỂM | |
-| D1-AC3 | Logic | | CHƯA KIỂM | |
-| D1-AC4 | API | | CHƯA KIỂM | |
-| D1-AC5 | Logic | | CHƯA KIỂM | |
-| D1-AC6 | API | | CHƯA KIỂM | |
-| D1-AC7 | Logic | | CHƯA KIỂM | |
-| D1-AC8 | API | | CHƯA KIỂM | |
-| D1-AC9 | API | | CHƯA KIỂM | |
-| D1-AC10 | API | | CHƯA KIỂM | |
-| D1-AC11 | API | | CHƯA KIỂM | |
-| D1-AC12 | API | | CHƯA KIỂM | |
-| D1-AC13 | Logic | | CHƯA KIỂM | |
-| D1-AC14 | UI | | CHƯA KIỂM | |
+| D1-AC1 | Dữ liệu | Chạy trên bản sao `qlvc_demo3` (28 chuyến cũ điền kho đầu/cuối, có bãi TP.HCM), `downgrade -1` rồi `upgrade`, `alembic check` không lệch; test dựng CSDL bằng migration | Đạt | 05/12/2026 |
+| D1-AC2 | API | `test_d1_ac2_kho_dia_chi_va_moi_khu_vuc_mot_kho`, `test_d1_ac2_ngung_kho_tuyen_con_viec_bi_chan` | Đạt | 05/12/2026 |
+| D1-AC3 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac3_*` (3 ca) | Đạt | 05/12/2026 |
+| D1-AC4 | API | `test_d1_ac4_tao_tuyen_ve`, `test_d1_ac4_phan_quyen` (2 vai trò) | Đạt | 05/12/2026 |
+| D1-AC5 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac5_*` (7 ca) | Đạt | 05/12/2026 |
+| D1-AC6 | API | `test_d1_ac6_xe_khong_o_kho_dau_bi_chan`, `test_d1_ac6_kiem_ca_chuyen_ke_tiep`, `test_d1_ac6_xe_o_bai_di_tu_bai` | Đạt | 05/12/2026 |
+| D1-AC7 | Logic | `test_d1_ac7_nguoi_cach_2_gio_xe_cach_30_phut`, `test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut`, `test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that` (số theo kịch bản chạy rỗng: hoàn thành 10:30) | Đạt | 05/12/2026 |
+| D1-AC8 | API | `test_d1_ac8_chuyen_dieu_xe`, `test_d1_ac8_du_lieu_sai` (3 ca) | Đạt (ghép → 409, xem lệch đặc tả) | 05/12/2026 |
+| D1-AC9 | API | `test_d1_ac9_chinh_vi_tri`, `test_d1_ac9_phan_quyen` (2 vai trò) | Đạt | 05/12/2026 |
+| D1-AC10 | API | `test_d1_ac10_huy_chuyen_truoc_thi_chuyen_sau_dut_chuoi` | Đạt | 05/12/2026 |
+| D1-AC11 | API | `test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe` | Đạt | 05/12/2026 |
+| D1-AC12 | API | `test_d1_ac12_khung_gio_bat_dau`, UC-18 `test_uc18_ac2_*` | Đạt | 05/12/2026 |
+| D1-AC13 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac13_*` (6 ca, số K9), `test_d1_ac13_kho_cuoi_luc_chot` | Đạt | 05/12/2026 |
+| D1-AC14 | UI | Mới có: nơi dừng, kho cuối, cờ. Thiếu 4 màn (xem lệch đặc tả); chưa chụp ảnh | CHƯA KIỂM | |
