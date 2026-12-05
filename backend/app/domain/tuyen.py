@@ -51,3 +51,20 @@ def canh_bao_br20(nut: list[NutTuyen], ten: dict[int, str], gio_lai_lien_tuc: in
         for a, b in zip(diem_nghi, diem_nghi[1:], strict=False)
         if b.phut_tu_diem_dau - a.phut_tu_diem_dau > gioi_han
     ]
+
+
+def dao_tuyen(nut: list[NutTuyen]) -> list[NutTuyen]:
+    """Tuyến về (nghiep-vu.md mục 2): các kho theo thứ tự ngược, phút và km tính lại từ kho cuối cũ.
+    Điểm nghỉ giữ theo kho. Định mức nhập riêng ở tầng gọi."""
+    if len(nut) < 2:
+        raise LoiNghiepVu("TUYEN_SAI", "Tuyến về cần tuyến đi có ít nhất 2 kho")
+    cuoi = nut[-1]
+    return [
+        NutTuyen(
+            n.nut_id,
+            cuoi.phut_tu_diem_dau - n.phut_tu_diem_dau,
+            cuoi.km_tu_diem_dau - n.km_tu_diem_dau,
+            n.la_diem_nghi,
+        )
+        for n in reversed(nut)
+    ]

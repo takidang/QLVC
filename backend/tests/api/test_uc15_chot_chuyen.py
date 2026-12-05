@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.main import app
-from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, TaiXe, TamUng, Tuyen, Xe
+from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, TaiXe, TamUng, Tuyen, TuyenNut, Xe
 from tests.api.test_uc13_ghep_don import ghep, go, kb, lap, luc  # noqa: F401 (kb là fixture)
 
 
@@ -82,7 +82,10 @@ def test_uc15_ac3_chay_rong_can_xac_nhan(client, dang_nhap_voi, db, kb):
     assert (r.status_code, r.json()["ma"]) == (422, "BR-23")
     assert chuyen(db, c03).trang_thai == "LAP"
 
-    r = chot(client, c03, xac_nhan_chay_rong=True)  # không cần thêm xác nhận lãi âm (quyết định số 2)
+    r = chot(client, c03, xac_nhan_chay_rong=True)  # 0.6: chuyến 0 đơn còn phải chọn kho cuối (BR-23)
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-23")
+    can_tho = db.scalar(select(TuyenNut.nut_id).where(TuyenNut.thu_tu == 5))
+    r = chot(client, c03, xac_nhan_chay_rong=True, kho_cuoi_id=can_tho)  # không cần thêm xác nhận lãi âm (số 2)
     assert r.status_code == 200, r.text
     assert (r.json()["trang_thai"], r.json()["chay_rong"]) == ("DA_CHOT", True)
     assert chuyen(db, c03).chay_rong is True
@@ -94,7 +97,9 @@ def test_uc15_ac4_lai_am_can_xac_nhan(client, dang_nhap_voi, db, kb):
     c01 = lap_c01(client, kb, "d8")
     r = chot(client, c01)
     assert (r.status_code, r.json()["ma"]) == (422, "BR-52")
-    assert r.json()["thong_diep"] == "Lãi dự kiến âm (-1.267.000 đ), cần xác nhận"  # dấu phẩy trước "cần" giữ nguyên
+    # 0.6: kho cuối = Tiền Giang (kho giao xa nhất), định mức theo đoạn 120/270 km: 245.000 + 89.000 + 250.000
+    # = 584.000; lãi = 333.000 − 584.000 − 600.000. Dấu phẩy trước "cần" giữ nguyên
+    assert r.json()["thong_diep"] == "Lãi dự kiến âm (-851.000 đ), cần xác nhận"
     assert chuyen(db, c01).trang_thai == "LAP"
     assert chot(client, c01, xac_nhan_chay_rong=True).status_code == 422  # xác nhận chạy rỗng không thay lãi âm
 
@@ -104,7 +109,7 @@ def test_uc15_ac4_lai_am_can_xac_nhan(client, dang_nhap_voi, db, kb):
 
 def test_uc15_ac4_lai_bang_0_khong_can_xac_nhan(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
-    sua(db, DonHang, kb["d8"], cuoc_tinh=1600000)  # đúng bằng định mức 1.000.000 + lương 600.000
+    sua(db, DonHang, kb["d8"], cuoc_tinh=1184000)  # đúng bằng định mức theo đoạn 584.000 + lương 600.000 (0.6)
     c01 = lap_c01(client, kb, "d8")
     r = chot(client, c01)
     assert (r.status_code, r.json()["lai_du_kien"]) == (200, 0)

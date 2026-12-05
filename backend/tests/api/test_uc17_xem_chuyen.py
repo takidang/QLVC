@@ -6,6 +6,7 @@ import pytest
 from app.auth.bao_mat import bam_mat_khau
 from app.models import Chuyen, DonHang, Ghep, KhachHang, NguoiDung, Nut, TaiXe, Tuyen, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
+from tests.conftest import dat_kho_goc
 
 HAN_XA = date(2031, 12, 31)
 TIEN = {"cuoc_tinh", "don_gia_chot", "cuoc_toi_thieu_chot", "lai_du_kien", "dm_dau_chot", "dm_cau_duong_chot"}
@@ -112,6 +113,7 @@ def kb(db):
         "d4": d4,
         "c01": chuyen(an, "DA_CHOT", 6, 22, d1, d2, d4),
     }
+    dat_kho_goc(db, nut["TP.HCM"].id)
     db.commit()
 
     def luu(tao):

@@ -73,7 +73,7 @@ def sua(db: Session, don_id: int, vao: DonSua, nguoi: NguoiDung) -> dict:
         ket_thuc, vp = chuyen.xet_ca_chuyen(db, c, xe, tx, cu, {d.id})
         if vp:
             raise LoiNghiepVu("VI_PHAM_SUA", "Sửa làm chuyến vi phạm quy tắc, chưa sửa", chi_tiet=vp)
-        c.ket_thuc_du_kien = ket_thuc
+        chuyen.dat_ket_thuc(c, ket_thuc, int(chuyen.cau_hinh.lay(db, "CFG-05")))
 
     # Cước tính lại từ bản sao đã chốt trên đơn, không đọc bảng giá hiện tại (BR-32, 33, 46…48)
     kl_tc = kl_tinh_cuoc(d.kg, kl_quy_doi(d.m3, d.he_so_quy_doi_chot))

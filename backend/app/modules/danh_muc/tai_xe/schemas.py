@@ -38,6 +38,7 @@ class TaiXeVao(BaseModel):
     hang_gplx: HangGplx
     han_gplx: date
     sdt: SoDienThoai
+    kho_goc_id: int | None = None  # 0.6: vị trí ban đầu; trống = ở bãi (BR-75)
 
 
 class TaiXeSua(BaseModel):
@@ -51,11 +52,12 @@ class TaiXeSua(BaseModel):
     han_gplx: date | None = None
     sdt: SoDienThoai | None = None
     trang_thai: Literal["HOAT_DONG", "NGUNG"] | None = None  # BR-60
+    kho_goc_id: int | None = None
 
     @model_validator(mode="after")
     def khong_xoa_truong_bat_buoc(self):
-        # Mọi trường đều bắt buộc: gửi null → 400, không để CSDL báo lỗi 500
-        for truong in self.model_fields_set:
+        # Mọi trường (trừ kho gốc) bắt buộc: gửi null → 400, không để CSDL báo lỗi 500
+        for truong in self.model_fields_set - {"kho_goc_id"}:
             if getattr(self, truong) is None:
                 raise ValueError(f"{truong} không được để trống")
         return self
@@ -72,3 +74,4 @@ class TaiXeRa(BaseModel):
     han_gplx: date
     sdt: str
     trang_thai: str
+    kho_goc_id: int | None = None

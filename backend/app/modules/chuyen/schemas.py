@@ -23,7 +23,7 @@ class ChuyenVao(BaseModel):
 class ChuyenRa(BaseModel):
     id: int
     ma_chuyen: str
-    tuyen_id: int
+    tuyen_id: int | None  # chuyến điều xe không có tuyến (BR-77)
     ma_tuyen: str
     ten_tuyen: str
     xe_id: int
@@ -46,6 +46,7 @@ class XeKhaDung(BaseModel):
     tai_trong_kg: int
     the_tich_m3: Decimal
     ktt_toan_bo_kg: int
+    vi_tri: str  # nơi đứng lúc rời đi (BR-74)
     kha_dung: bool
     ly_do: list[LyDo]
 
@@ -55,8 +56,23 @@ class TaiXeKhaDung(BaseModel):
     ho_ten: str
     hang_gplx: str
     han_gplx: date
+    vi_tri: str  # BR-75
     kha_dung: bool
     ly_do: list[LyDo]
+
+
+class DieuXeVao(BaseModel):
+    """BR-77: đưa xe rỗng từ nơi đang đứng tới kho khác (`den_nut_id`) hoặc về bãi (bỏ trống)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    xe_id: int
+    tai_xe_id: int
+    khoi_hanh_du_kien: AwareDatetime
+    den_nut_id: int | None = None
+    phut_du_kien: int = Field(gt=0, le=600)
+    km_du_kien: int = Field(ge=0, le=1000)
+    ly_do: ChuBatBuoc = Field(max_length=300)
 
 
 class PhanCongVao(BaseModel):
@@ -112,7 +128,7 @@ class TheoDoi(BaseModel):
     xong: int
     tong: int
     ty_le_lap_day: Decimal
-    co: list[str]  # TRE|SU_CO|THAT_BAI|CHUA_QUYET_TOAN|CHONG_LICH
+    co: list[str]  # TRE|SU_CO|THAT_BAI|CHUA_QUYET_TOAN|CHONG_LICH|DUT_CHUOI
     chong: list[str]  # mã chuyến kế tiếp bị chồng (BR-73)
     diem: list[str]  # XONG|THAT_BAI|DANG_TOI|CHUA từng điểm dừng theo thứ tự lịch trình
     tre_phut: int | None  # trễ của lượt quét gần nhất, âm là sớm; chưa quét thì null
@@ -178,6 +194,7 @@ class KetThucSuCoVao(BaseModel):
 
     ly_do: ChuBatBuoc = Field(max_length=300)
     km_ket_thuc: int | None = Field(default=None, ge=0, le=9_999_999)
+    nut_dung_id: int  # 0.6 (BR-68): kho gần nơi xe dừng, bắt buộc
 
 
 class DongSuCoVao(BaseModel):
@@ -201,3 +218,5 @@ class ChotVao(BaseModel):
 
     xac_nhan_chay_rong: bool = False
     xac_nhan_lai_am: bool = False
+    # 0.6: kho cuối chuyến; trống = kho giao xa nhất, chuyến 0 đơn bắt buộc chọn (BR-23)
+    kho_cuoi_id: int | None = None

@@ -1,4 +1,4 @@
-"""Nút: tỉnh/thành hoặc kho trên tuyến (UC-05). Gọn nên schema và service để chung một file."""
+"""Nút: kho trên tuyến (UC-05; 0.6 mọi nút là kho, story D1). Gọn nên schema và service để chung một file."""
 
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -12,7 +12,7 @@ from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.kieu import ChuBatBuoc
 from app.loi import LoiNghiepVu
-from app.models import DonHang, Nut
+from app.models import Chuyen, DonHang, Nut, TuyenNut
 from app.phan_trang import DanhSach, PhanTrang, phan_trang
 
 router = APIRouter(prefix="/api/nut", tags=["nut"], dependencies=[Depends(can_vai_tro("DIEU_PHOI"))])
@@ -23,6 +23,8 @@ Tinh = Annotated[ChuBatBuoc, Field(max_length=50)]
 ViDo = Annotated[Decimal, Field(ge=-90, le=90, max_digits=9, decimal_places=6)]
 KinhDo = Annotated[Decimal, Field(ge=-180, le=180, max_digits=9, decimal_places=6)]
 Loai = Literal["TINH", "KHO"]
+DiaChi = Annotated[str, Field(max_length=300)]
+TrangThai = Literal["HOAT_DONG", "NGUNG"]
 
 
 class NutVao(BaseModel):
@@ -33,6 +35,7 @@ class NutVao(BaseModel):
     loai: Loai
     lat: ViDo | None = None
     lng: KinhDo | None = None
+    dia_chi: DiaChi | None = None
 
 
 class NutSua(BaseModel):
@@ -43,10 +46,12 @@ class NutSua(BaseModel):
     loai: Loai | None = None
     lat: ViDo | None = None
     lng: KinhDo | None = None
+    dia_chi: DiaChi | None = None
+    trang_thai: TrangThai | None = None  # BR-60
 
     @model_validator(mode="after")
     def khong_xoa_truong_bat_buoc(self):
-        for truong in self.model_fields_set & {"ten", "tinh", "loai"}:
+        for truong in self.model_fields_set & {"ten", "tinh", "loai", "trang_thai"}:
             if getattr(self, truong) is None:
                 raise ValueError(f"{truong} không được để trống")
         return self
@@ -61,6 +66,43 @@ class NutRa(BaseModel):
     loai: str
     lat: Decimal | None
     lng: Decimal | None
+    dia_chi: str | None
+    trang_thai: str
+
+
+def _kiem_khu_vuc(db: Session, tinh: str, bo: int | None = None) -> None:
+    """Mục 2 "Kho": mỗi khu vực một kho đang dùng (khu vực = cột tỉnh)."""
+    trung = db.scalar(
+        select(Nut.ten)
+        .where(func.lower(Nut.tinh) == tinh.lower(), Nut.trang_thai == "HOAT_DONG", Nut.id != (bo or 0))
+        .limit(1)
+    )
+    if trung:
+        raise LoiNghiepVu("KHO_TRUNG_KHU_VUC", f"Khu vực {tinh} đã có kho {trung} đang dùng", 409)
+
+
+def _kiem_ngung(db: Session, nut: Nut) -> None:
+    """BR-60 (0.6): còn đơn chưa xong ở kho này, hoặc chuyến chưa chạy xong đi qua kho này thì không ngừng được."""
+    don = db.scalar(
+        select(DonHang.ma_don)
+        .where(
+            or_(DonHang.nut_lay_id == nut.id, DonHang.nut_giao_id == nut.id, DonHang.nut_giu_id == nut.id),
+            DonHang.trang_thai.not_in(("DA_GIAO", "TRA_HANG", "HUY")),
+        )
+        .limit(1)
+    )
+    chuyen = db.scalar(
+        select(Chuyen.ma_chuyen)
+        .outerjoin(TuyenNut, TuyenNut.tuyen_id == Chuyen.tuyen_id)
+        .where(
+            Chuyen.trang_thai.in_(("LAP", "DA_CHOT", "DANG_CHAY")),
+            or_(TuyenNut.nut_id == nut.id, Chuyen.nut_dau_id == nut.id, Chuyen.nut_cuoi_id == nut.id),
+        )
+        .limit(1)
+    )
+    if don or chuyen:
+        con = f"đơn {don}" if don else f"chuyến {chuyen}"
+        raise LoiNghiepVu("BR-60", f"Kho {nut.ten} còn {con} chưa xong, chưa ngừng được")
 
 
 def _lay(db: Session, nut_id: int) -> Nut:
@@ -82,6 +124,7 @@ def danh_sach(db: Db, pt: Annotated[PhanTrang, Depends(phan_trang)], tim: str | 
 
 @router.post("", response_model=NutRa, status_code=201)
 def tao(vao: NutVao, db: Db):
+    _kiem_khu_vuc(db, vao.tinh)
     nut = Nut(**vao.model_dump())
     db.add(nut)
     db.commit()
@@ -99,6 +142,10 @@ def sua(nut_id: int, vao: NutSua, db: Db):
         )
         if co_don:
             raise LoiNghiepVu("NUT_DA_CO_DON", f"Nút {nut.ten} đã có đơn, không đổi tỉnh được")
+    if thay_doi.get("trang_thai") == "NGUNG" and nut.trang_thai != "NGUNG":
+        _kiem_ngung(db, nut)
+    if thay_doi.get("trang_thai", nut.trang_thai) == "HOAT_DONG":
+        _kiem_khu_vuc(db, thay_doi.get("tinh", nut.tinh), nut.id)
     for truong, gia_tri in thay_doi.items():
         setattr(nut, truong, gia_tri)
     db.commit()

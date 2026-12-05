@@ -38,7 +38,7 @@ import { CanhBaoTheoDoi, DongThoiGian, KhoiSuCo, KhoiTien } from './TheoDoiChuye
 import XepHang from './XepHang'
 import KhoiXe from './KhoiXe'
 import { xemTaiXe, type TaiXe } from '../../api/taiXe'
-import { xemTuyen } from '../../api/tuyen'
+import { xemTuyen, type Tuyen } from '../../api/tuyen'
 import { xemXe, type Xe } from '../../api/xe'
 
 // Bản đồ (leaflet + css) tải riêng khi mở chi tiết chuyến, không kéo theo vào màn đăng nhập
@@ -78,7 +78,7 @@ const TEN_TRANG_THAI: Record<string, string> = {
 // Trễ so ETA kế hoạch: âm là đến sớm
 const phut = (n: number) => (n >= 60 ? `${Math.floor(n / 60)} giờ ${n % 60}′` : `${n}′`)
 const tre = (n: number) => (n > 0 ? `Trễ ${phut(n)}` : n < 0 ? `Sớm ${phut(-n)}` : 'Đúng giờ')
-const XAC_NHAN: Record<string, keyof XacNhanChot> = {
+const XAC_NHAN: Record<string, 'xac_nhan_chay_rong' | 'xac_nhan_lai_am'> = {
   'BR-23': 'xac_nhan_chay_rong',
   'BR-52': 'xac_nhan_lai_am',
 }
@@ -241,9 +241,24 @@ export default function ChuyenChiTiet() {
     }
   }, [duocXemDuDoan, chuyenId, biHuy])
 
+  // 0.6 (BR-23): kho cuối chuyến; chuyến 0 đơn bắt buộc chọn, có đơn thì mặc định kho giao xa nhất
+  const [khoCuoi, setKhoCuoi] = useState('')
+  const [khoTuyen, setKhoTuyen] = useState<Tuyen['nut']>([])
+  const dangLapC = c?.trang_thai === 'LAP'
+  useEffect(() => {
+    if (!dangLapC || !tuyenId) return
+    let bo = false
+    xemTuyen(tuyenId)
+      .then((t) => !bo && setKhoTuyen(t.nut.slice(1)))
+      .catch(() => !bo && setKhoTuyen([]))
+    return () => {
+      bo = true
+    }
+  }, [dangLapC, tuyenId])
+
   // Chốt: thiếu xác nhận chạy rỗng (BR-23) hoặc lãi âm (BR-52) thì hỏi, đồng ý thì gửi lại kèm cờ
   async function chot(): Promise<Chuyen> {
-    const xn: XacNhanChot = {}
+    const xn: XacNhanChot = khoCuoi ? { kho_cuoi_id: Number(khoCuoi) } : {}
     for (;;) {
       try {
         return await chotChuyen(id, xn)
@@ -429,8 +444,26 @@ export default function ChuyenChiTiet() {
                 </ul>
               </div>
               <div className="ct-hanh-dong">
+                {dangLap && lyDoHuy === null && khoTuyen.length > 0 && (
+                  <label className="kho-cuoi">
+                    Kho cuối
+                    <select value={khoCuoi} onChange={(e) => setKhoCuoi(e.target.value)}>
+                      <option value="">
+                        {c.don.length ? 'Kho giao xa nhất' : 'Chọn kho cuối'}
+                      </option>
+                      {khoTuyen.map((n) => (
+                        <option key={n.nut_id} value={n.nut_id}>
+                          {n.ten}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {dangLap && lyDoHuy === null && (
-                  <button disabled={dangGui} onClick={() => lam('chot')}>
+                  <button
+                    disabled={dangGui || (!c.don.length && !khoCuoi)}
+                    onClick={() => lam('chot')}
+                  >
                     Chốt chuyến
                   </button>
                 )}

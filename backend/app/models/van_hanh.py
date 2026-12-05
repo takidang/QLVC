@@ -56,15 +56,32 @@ class DonHang(Base):
 
     trang_thai: Mapped[str] = mapped_column(String(20), default="CHO_GHEP")  # ST-O
     so_lan_giao_that_bai: Mapped[int] = mapped_column(default=0)  # BR-37
+    # 0.6 (phần của Tài và việc chung)
+    kho_nhan_hang_luc: Mapped[datetime | None]  # BR-112
+    nguoi_nhan_tai_kho: Mapped[str | None] = mapped_column(String(100))
+    chieu_tra: Mapped[bool] = mapped_column(default=False)  # BR-90
+    xe_giu_id: Mapped[int | None] = mapped_column(ForeignKey("xe.id"))  # hàng trên xe sự cố (BR-68, 69)
     tao_luc: Mapped[datetime] = luc_tao()
 
 
 class Chuyen(Base):
     __tablename__ = "chuyen"
+    # Chuyến tuyến bắt buộc có tuyến; chuyến điều xe không có (BR-77)
+    __table_args__ = (CheckConstraint("loai <> 'TUYEN' OR tuyen_id IS NOT NULL", name="tuyen_theo_loai"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ma_chuyen: Mapped[str] = mapped_column(String(20), unique=True)
-    tuyen_id: Mapped[int] = mapped_column(ForeignKey("tuyen.id"))
+    loai: Mapped[str] = mapped_column(String(10), default="TUYEN", server_default="TUYEN")  # TUYEN|DIEU_XE
+    tuyen_id: Mapped[int | None] = mapped_column(ForeignKey("tuyen.id"))
+    nut_dau_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # BR-74: vị trí xe lúc khởi hành
+    nut_cuoi_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # kho cuối chuyến; điều xe về bãi: trống
+    tu_bai: Mapped[bool] = mapped_column(default=False, server_default="false")  # đi từ bãi (BR-26, 74)
+    den_bai: Mapped[bool] = mapped_column(default=False, server_default="false")  # chuyến điều xe về bãi
+    phut_du_kien: Mapped[int | None]  # chuyến điều xe (BR-77)
+    km_du_kien: Mapped[int | None]
+    nut_dung_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # nơi dừng khi kết thúc do sự cố (BR-68)
+    hoan_thanh_du_kien: Mapped[datetime | None]  # trước khoảng cách 30 phút / 2 giờ (BR-64, 76)
+    cho_bat_dau_ngoai_khung: Mapped[bool] = mapped_column(default=False, server_default="false")  # BR-26
     xe_id: Mapped[int] = mapped_column(ForeignKey("xe.id"))  # BR-22: bắt buộc ngay khi lập
     tai_xe_id: Mapped[int] = mapped_column(ForeignKey("tai_xe.id"))
     khoi_hanh_du_kien: Mapped[datetime]
@@ -157,3 +174,18 @@ class Tep(Base):
     duong_dan: Mapped[str] = mapped_column(String(300))  # tên do server sinh
     kich_thuoc: Mapped[int]
     tao_luc: Mapped[datetime] = luc_tao()
+
+
+class DieuChinhViTri(Base):
+    """Chỉnh vị trí xe, tài xế bằng tay (BR-77): chỉ thêm, giữ lịch sử."""
+
+    __tablename__ = "dieu_chinh_vi_tri"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doi_tuong: Mapped[str] = mapped_column(String(10))  # XE|TAI_XE
+    doi_tuong_id: Mapped[int]
+    nut_cu_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # trống = bãi hoặc chưa rõ
+    nut_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # trống = bãi
+    ly_do: Mapped[str] = mapped_column(String(300))
+    nguoi_id: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
+    luc: Mapped[datetime] = luc_tao()
