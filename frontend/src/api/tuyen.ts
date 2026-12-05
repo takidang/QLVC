@@ -29,6 +29,7 @@ export type Tuyen = {
   dm_boc_xep: number
   dm_luong_tai_xe: number
   trang_thai: 'HOAT_DONG' | 'NGUNG'
+  tuyen_ve_id?: number | null
   nut: (NutTuyenVao & { thu_tu: number; ten: string; tinh: string })[]
   tong_phut: number
   tong_km: number
@@ -52,6 +53,9 @@ export const danhSachTuyen = (loc: {
   so_dong?: number
 }) => goi<DanhSach<Tuyen>>(`/api/tuyen?${query(loc)}`)
 export const themTuyen = (vao: TuyenVao) => guiJson<Tuyen>('/api/tuyen', 'POST', vao)
+// D1-AC4: tuyến về đảo thứ tự kho; định mức bỏ trống thì máy chủ chép từ tuyến đi
+export const taoTuyenVe = (id: number, vao: { ma: string; ten: string }) =>
+  guiJson<Tuyen>(`/api/tuyen/${id}/tuyen-ve`, 'POST', vao)
 export const xemTuyen = (id: number) => goi<Tuyen>(`/api/tuyen/${id}`)
 export const suaTuyen = (
   id: number,

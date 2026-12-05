@@ -64,15 +64,15 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
   - Quy tắc thuần: `app/domain/vi_tri.py` (vị trí, kho cuối, định mức theo đoạn), `app/domain/tuyen.py` (`dao_tuyen`).
   - Chuyến: `app/modules/chuyen/vi_tri.py` (vị trí từ CSDL, kiểm nối chuyến hai phía), `vi_tri_router.py` (`/api/vi-tri`), `service.py` (khoảng chiếm riêng xe/người, kho đầu theo vị trí, kho cuối và định mức lúc chốt, chuyến điều xe, `cho-bat-dau`, cờ `DUT_CHUOI`), `theo_doi.py` (nơi dừng, hàng trên xe), `toi/service.py` (khung giờ bắt đầu, kiểm lúc bắt đầu theo giờ thật).
   - Danh mục: `nut/router.py`, `tuyen/{router,schemas,service}.py`, `xe/`, `tai_xe/` (kho gốc). Khác: `goi_y/service.py` (thời gian chuyến cho mô hình trễ = hoàn thành − khởi hành), `bao_cao`, `quyet_toan` (chịu chuyến không tuyến), `seed/demo.py`, `docs/api.md`.
-  - Giao diện tối thiểu: chọn nơi dừng khi kết thúc do sự cố, chọn kho cuối khi chốt, nhãn cờ "Đứt chuỗi".
-- Test đã viết: `tests/unit/test_d1_vi_tri.py` (16 ca), `tests/api/test_d1_kho_vi_tri.py` (22 ca). Test cũ chỉnh theo 0.6: kho gốc trong kịch bản (`tests/conftest.py::dat_kho_goc`), CFG-05 120′, tuyến về T01-V trong kịch bản UC-13, khung giờ bắt đầu UC-18, nơi dừng khi kết thúc do sự cố (UC-22, 32), giờ chồng lịch (UC-27, 32), mô hình trễ (UC-30).
+  - Giao diện: chọn nơi dừng khi kết thúc do sự cố, chọn kho cuối khi chốt, nhãn cờ "Đứt chuỗi"; trang Kho (`NutDanhSach.tsx`: địa chỉ, trạng thái, Ngừng/Mở lại; menu "Nút" đổi thành "Kho"); nút "Tạo tuyến về" (`TuyenDanhSach.tsx`); ô chọn xe, tài xế khi lập chuyến hiện nơi đứng và lý do BR-74, 75 (máy chủ trả thêm `vi_tri`, xét nơi đứng ngay trong danh sách khả dụng); hộp thoại Điều xe và Chỉnh vị trí ở màn Chuyến (`DieuXeViTri.tsx`, `api/viTri.ts`).
+  - Tài liệu: `so-do.md` (ERD: bãi, chỉnh vị trí, cột kho của chuyến, xe, tài xế, đơn, bảng giá), `use-cases.md` (UC-05 có kho, UC-11 nơi đứng, thêm UC-47).
+- Test đã viết: `tests/unit/test_d1_vi_tri.py` (16 ca), `tests/api/test_d1_kho_vi_tri.py` (25 ca, thêm 403 cho sửa/ngừng kho, điều xe, dỡ hàng, chờ bắt đầu và ô chọn có nơi đứng). Test cũ chỉnh theo 0.6: kho gốc trong kịch bản (`tests/conftest.py::dat_kho_goc`), CFG-05 120′, tuyến về T01-V trong kịch bản UC-13, khung giờ bắt đầu UC-18, nơi dừng khi kết thúc do sự cố (UC-22, 32), giờ chồng lịch (UC-27, 32), mô hình trễ (UC-30).
 - Lệnh chạy test: `cd backend; .venv\Scripts\python -m pytest`
 - Lệch đặc tả và cách xử lý:
   - "Chuyến chưa chạy" ở BR-60 hiểu là gồm cả chuyến đang chạy.
   - Chuyến điều xe lập xong ở `DA_CHOT` luôn (không có đơn để ghép; lịch sử ghi đủ `LAP → DA_CHOT`), định mức và lương 0; ghép đơn vào chuyến điều xe → 409 `BR-09` (AC8 ghi 422).
   - Tài xế đứng ở kho gắn bãi được nhận xe ở bãi.
   - Dữ liệu demo: mỗi sáng xe, tài xế về TP.HCM bằng chỉnh vị trí có lý do (cách tạm); story dữ liệu demo sau đợt 1 thay bằng chuyến về thật.
-  - Chưa làm (AC14): trang Kho có địa chỉ/ngừng, nút "Tạo tuyến về", hộp thoại chỉnh vị trí, màn lập chuyến điều xe. API đã có.
 
 ## Truy vết và kết quả
 
@@ -91,4 +91,4 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
 | D1-AC11 | API | `test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe` | Đạt | 05/12/2026 |
 | D1-AC12 | API | `test_d1_ac12_khung_gio_bat_dau`, UC-18 `test_uc18_ac2_*` | Đạt | 05/12/2026 |
 | D1-AC13 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac13_*` (6 ca, số K9), `test_d1_ac13_kho_cuoi_luc_chot` | Đạt | 05/12/2026 |
-| D1-AC14 | UI | Mới có: nơi dừng, kho cuối, cờ. Thiếu 4 màn (xem lệch đặc tả); chưa chụp ảnh | CHƯA KIỂM | |
+| D1-AC14 | UI | Đủ các màn; máy chủ có `test_d1_ac14_kha_dung_hien_vi_tri_va_ly_do`, `test_d1_phan_quyen_api_moi`. Chưa chụp ảnh `docs/test-evidence/D1/`, chưa có Kiệt xác nhận | CHƯA KIỂM | |

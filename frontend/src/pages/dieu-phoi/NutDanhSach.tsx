@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useXacNhan } from '../../xacNhanKho'
 import { LoiApi, loiTheoTruong } from '../../api/goi'
 import { DangTaiPixel } from '../../HieuUngPixel'
 import { phongCachDaLuu } from '../../nen'
@@ -13,6 +14,7 @@ export default function NutDanhSach() {
   const [loiTai, setLoiTai] = useState('')
   const [dangSua, setDangSua] = useState<Nut | 'moi' | null>(null)
   const [lanTai, setLanTai] = useState(0)
+  const hoi = useXacNhan()
 
   useEffect(() => {
     let bo = false // yêu cầu cũ về muộn thì bỏ
@@ -23,20 +25,37 @@ export default function NutDanhSach() {
         setLoiTai('')
       })
       .catch((e) => {
-        if (!bo) setLoiTai(e instanceof LoiApi ? e.message : 'Không tải được danh sách nút')
+        if (!bo) setLoiTai(e instanceof LoiApi ? e.message : 'Không tải được danh sách kho')
       })
     return () => {
       bo = true
     }
   }, [tim, lanTai])
 
+  // BR-60: ngừng kho còn đơn, chuyến chưa xong thì máy chủ từ chối, báo lý do
+  async function doiTrangThai(n: Nut) {
+    const ngung = n.trang_thai !== 'NGUNG'
+    if (
+      ngung &&
+      !(await hoi(`Ngừng kho ${n.ten}? Kho ngừng không lập tuyến, nhận đơn mới.`, 'Ngừng kho'))
+    )
+      return
+    try {
+      await suaNut(n.id, { trang_thai: ngung ? 'NGUNG' : 'HOAT_DONG' })
+      setLoiTai('')
+      setLanTai((x) => x + 1)
+    } catch (e) {
+      setLoiTai(e instanceof LoiApi ? e.message : 'Không đổi được trạng thái kho')
+    }
+  }
+
   const duLieu = ds?.du_lieu ?? []
   return (
     <section className="noi-dung">
       <DauDanhMuc
-        tieuDe="Nút"
-        phu="Tỉnh, thành và kho trên các tuyến. Tỉnh của nút dùng để tra bảng giá: gõ đúng tên tỉnh như trong Bảng giá."
-        nut="Thêm nút"
+        tieuDe="Kho"
+        phu="Kho trên các tuyến, mỗi khu vực (tỉnh) một kho đang dùng. Tỉnh của kho dùng để tra bảng giá: gõ đúng tên tỉnh như trong Bảng giá."
+        nut="Thêm kho"
         onNut={() => setDangSua('moi')}
       />
       {loiTai && (
@@ -46,7 +65,7 @@ export default function NutDanhSach() {
       )}
       <div className="kinh bang-khung dm">
         <div className="cong-cu">
-          <span className="ghi-chu">{ds ? `${duLieu.length} nút` : '–'}</span>
+          <span className="ghi-chu">{ds ? `${duLieu.length} kho` : '–'}</span>
           <OTim giaTri={tim} goiY="Tìm tên hoặc tỉnh" onDoi={setTim} />
         </div>
         <table>
@@ -54,8 +73,8 @@ export default function NutDanhSach() {
             <tr>
               <th>Tên</th>
               <th>Tỉnh</th>
-              <th>Loại</th>
-              <th>Tọa độ</th>
+              <th>Địa chỉ</th>
+              <th>Trạng thái</th>
               <th>
                 <span className="an-chu">Thao tác</span>
               </th>
@@ -66,13 +85,16 @@ export default function NutDanhSach() {
               <tr key={n.id}>
                 <td className="tuyen">{n.ten}</td>
                 <td>{n.tinh}</td>
+                <td>{n.dia_chi || '–'}</td>
                 <td>
-                  <span className="bien">{n.loai === 'KHO' ? 'Kho' : 'Tỉnh/thành'}</span>
+                  <span className="bien">{n.trang_thai === 'NGUNG' ? 'Ngừng' : 'Đang dùng'}</span>
                 </td>
-                <td className="ma">{n.lat && n.lng ? `${n.lat}, ${n.lng}` : 'Chưa có tọa độ'}</td>
                 <td className="hanh-dong so">
                   <button className="phu" onClick={() => setDangSua(n)}>
                     Sửa
+                  </button>
+                  <button className="phu" onClick={() => doiTrangThai(n)}>
+                    {n.trang_thai === 'NGUNG' ? 'Mở lại' : 'Ngừng'}
                   </button>
                 </td>
               </tr>
@@ -81,7 +103,7 @@ export default function NutDanhSach() {
               <tr>
                 <td colSpan={5} className="trong">
                   {ds ? (
-                    'Chưa có nút nào'
+                    'Chưa có kho nào'
                   ) : phongCachDaLuu() === 'pixel' ? (
                     /* Hiệu ứng Pixel: màn tải bảng kiểu Pixel thay chữ Đang tải… */
                     <DangTaiPixel kieu="bang" soCot={5} />
@@ -96,7 +118,7 @@ export default function NutDanhSach() {
       </div>
       {ds && ds.tong > SO_DONG && (
         <p className="ghi-chu">
-          Đang hiện {SO_DONG}/{ds.tong} nút, gõ ô tìm để lọc.
+          Đang hiện {SO_DONG}/{ds.tong} kho, gõ ô tìm để lọc.
         </p>
       )}
 
@@ -126,7 +148,8 @@ function FormNut({
   const [f, setF] = useState({
     ten: nut?.ten ?? '',
     tinh: nut?.tinh ?? '',
-    loai: nut?.loai ?? ('TINH' as Nut['loai']),
+    loai: nut?.loai ?? ('KHO' as Nut['loai']),
+    dia_chi: nut?.dia_chi ?? '',
     lat: nut?.lat ?? '',
     lng: nut?.lng ?? '',
   })
@@ -137,7 +160,7 @@ function FormNut({
     e.preventDefault()
     setLoiTruong({})
     setLoiChung('')
-    const vao = { ...f, lat: f.lat || null, lng: f.lng || null }
+    const vao = { ...f, lat: f.lat || null, lng: f.lng || null, dia_chi: f.dia_chi || null }
     try {
       if (nut) await suaNut(nut.id, vao)
       else await themNut(vao)
@@ -150,7 +173,7 @@ function FormNut({
     }
   }
 
-  const o = (k: 'ten' | 'tinh' | 'lat' | 'lng', nhan: string, required = false) => (
+  const o = (k: 'ten' | 'tinh' | 'dia_chi' | 'lat' | 'lng', nhan: string, required = false) => (
     <label>
       {nhan}
       <input
@@ -166,20 +189,11 @@ function FormNut({
   return (
     <div className="nen-mo" onClick={onDong}>
       <form className="hop-thoai" onSubmit={gui} onClick={(e) => e.stopPropagation()}>
-        <h2>{nut ? `Sửa nút ${nut.ten}` : 'Thêm nút'}</h2>
+        <h2>{nut ? `Sửa kho ${nut.ten}` : 'Thêm kho'}</h2>
         <div className="hai-cot">
-          {o('ten', 'Tên nút', true)}
-          {o('tinh', 'Tỉnh (tra bảng giá)', true)}
-          <label>
-            Loại
-            <select
-              value={f.loai}
-              onChange={(e) => setF({ ...f, loai: e.target.value as Nut['loai'] })}
-            >
-              <option value="TINH">Tỉnh/thành</option>
-              <option value="KHO">Kho</option>
-            </select>
-          </label>
+          {o('ten', 'Tên kho', true)}
+          {o('tinh', 'Tỉnh (khu vực, tra bảng giá)', true)}
+          {o('dia_chi', 'Địa chỉ')}
           <span />
           {o('lat', 'Vĩ độ (không bắt buộc)')}
           {o('lng', 'Kinh độ (không bắt buộc)')}

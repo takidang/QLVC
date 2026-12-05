@@ -46,6 +46,7 @@ class XeKhaDung(BaseModel):
     tai_trong_kg: int
     the_tich_m3: Decimal
     ktt_toan_bo_kg: int
+    vi_tri: str  # nơi đứng lúc rời đi (BR-74)
     kha_dung: bool
     ly_do: list[LyDo]
 
@@ -55,6 +56,7 @@ class TaiXeKhaDung(BaseModel):
     ho_ten: str
     hang_gplx: str
     han_gplx: date
+    vi_tri: str  # BR-75
     kha_dung: bool
     ly_do: list[LyDo]
 

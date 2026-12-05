@@ -346,3 +346,33 @@ def test_d1_ac13_kho_cuoi_luc_chot(client, dang_nhap_voi, db, kb):
     assert c.nut_cuoi_id == nut(db, "Tiền Giang")
     # Định mức theo đoạn 120/270 km (km = phút trong kịch bản này): dầu 245.000, cầu đường 89.000
     assert (c.dm_dau_chot, c.dm_cau_duong_chot, c.dm_boc_xep_chot) == (245000, 89000, 250000)
+
+
+# Phân quyền các API mới khác (TC6-BR57-01): chỉ Điều phối (Quản lý kế thừa)
+@pytest.mark.parametrize("vai_tro", ["KE_TOAN", "TAI_XE"])
+def test_d1_phan_quyen_api_moi(client, dang_nhap_voi, db, kb, vai_tro):
+    dang_nhap_voi(vai_tro)
+    hcm = nut(db, "TP.HCM")
+    assert client.post("/api/nut", json={"ten": "Kho Z", "tinh": "Long An", "loai": "KHO"}).status_code == 403
+    assert client.patch(f"/api/nut/{hcm}", json={"trang_thai": "NGUNG"}).status_code == 403
+    vao = {"xe_id": kb["x1"], "tai_xe_id": kb["an"], "den_nut_id": nut(db, "Cần Thơ"), "khoi_hanh_du_kien": iso(6)}
+    assert client.post("/api/chuyen/dieu-xe", json=vao).status_code == 403
+    assert client.post("/api/vi-tri/do-hang", json={"xe_id": kb["x1"], "nut_id": hcm}).status_code == 403
+    assert client.post("/api/chuyen/1/cho-bat-dau", json={"ly_do": "x"}).status_code == 403
+
+
+# AC14 (phần máy chủ) – ô chọn xe, tài xế khi lập chuyến hiện nơi đứng và lý do bị loại BR-74, 75
+def test_d1_ac14_kha_dung_hien_vi_tri_va_ly_do(client, dang_nhap_voi, db, kb):
+    dang_nhap_voi("DIEU_PHOI")
+    dat_goc(db, Xe, kb["x4"], "Cần Thơ")
+    q = {"tuyen_id": kb["t01v"], "khoi_hanh": iso(6)}  # T01-V đi từ Cần Thơ
+    xe = {x["id"]: x for x in client.get("/api/chuyen/xe-kha-dung", params=q).json()}
+    assert (xe[kb["x4"]]["vi_tri"], xe[kb["x4"]]["kha_dung"]) == ("kho Cần Thơ", True)
+    assert xe[kb["x1"]]["vi_tri"] == "kho TP.HCM"
+    assert [v["ma"] for v in xe[kb["x1"]]["ly_do"]] == ["BR-74"]
+    tx = {t["id"]: t for t in client.get("/api/chuyen/tai-xe-kha-dung", params=q | {"xe_id": kb["x4"]}).json()}
+    assert tx[kb["an"]]["vi_tri"] == "kho TP.HCM"
+    assert "BR-75" in [v["ma"] for v in tx[kb["an"]]["ly_do"]]
+    dat_goc(db, TaiXe, kb["an"], "Cần Thơ")
+    tx = {t["id"]: t for t in client.get("/api/chuyen/tai-xe-kha-dung", params=q | {"xe_id": kb["x4"]}).json()}
+    assert tx[kb["an"]]["kha_dung"] is True

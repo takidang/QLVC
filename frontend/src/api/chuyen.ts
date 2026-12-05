@@ -44,6 +44,7 @@ export type XeKhaDung = {
   bien_so: string
   tai_trong_kg: number
   the_tich_m3: string
+  vi_tri: string // nơi xe đứng lúc chuyến rời đi (BR-74)
   kha_dung: boolean
   ly_do: LyDo[]
 }
@@ -51,6 +52,7 @@ export type TaiXeKhaDung = {
   id: number
   ho_ten: string
   hang_gplx: string
+  vi_tri: string // BR-75
   kha_dung: boolean
   ly_do: LyDo[]
 }

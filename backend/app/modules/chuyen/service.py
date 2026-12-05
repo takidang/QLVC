@@ -204,9 +204,13 @@ def _ds_xe(db: Session, k: KhungChuyen, bo: int | None = None, don: list[DonGhep
     vp = _xet_xe(db, k, ds, bo)
     for x in ds:  # chuyến đã có đơn: xe mới phải chở đủ hàng (BR-01, 02 theo BR-67)
         vp[x.id] += xet_tai(list(don), x.tai_trong_kg, x.the_tich_m3)
+        # BR-74: chuyến mới lấy kho đầu theo nơi xe đứng; chuyến đã lập giữ kho đầu của nó
+        kx, loi = _khung_theo_vi_tri(db, k, x) if _chua_co_dau(k) else (k, [])
+        vp[x.id] += loi or _xet_noi(db, kx, x, None, bo=bo)
     ket_qua = [
         {
             **{c: getattr(x, c) for c in ("id", "bien_so", "tai_trong_kg", "the_tich_m3", "ktt_toan_bo_kg")},
+            "vi_tri": _noi_luc(db, "XE", x.id, k, bo),
             "kha_dung": not vp[x.id],
             "ly_do": vp[x.id],
         }
@@ -220,20 +224,25 @@ def tai_xe_kha_dung(db: Session, tuyen_id: int, khoi_hanh: datetime, xe_id: int 
 
 
 def _ds_tai_xe(db: Session, k: KhungChuyen, xe_id: int | None, bo: int | None = None) -> list[dict]:
-    ktt = None
+    ktt, kx = None, k
     if xe_id is not None:  # có xe thì lọc thêm BR-14 (quyết định UC-11 số 6)
         xe = db.get(Xe, xe_id)
         if xe is None:
             raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy xe", 404)
         ktt = xe.ktt_toan_bo_kg
+        if _chua_co_dau(k):  # kho đầu theo nơi xe đứng (BR-74) rồi xét người có ở đó không (BR-75)
+            kx, _ = _khung_theo_vi_tri(db, k, xe)
     ds = list(db.execute(select(TaiXe, NguoiDung.ho_ten).join(NguoiDung).order_by(NguoiDung.ho_ten)).all())
     vp = _xet_tai_xe(db, k, ds, ktt, bo)
+    for tx, ten in ds:
+        vp[tx.id] += _xet_noi(db, kx, None, tx, ten, bo)
     ket_qua = [
         {
             "id": tx.id,
             "ho_ten": ten,
             "hang_gplx": tx.hang_gplx,
             "han_gplx": tx.han_gplx,
+            "vi_tri": _noi_luc(db, "TAI_XE", tx.id, k, bo),
             "kha_dung": not vp[tx.id],
             "ly_do": vp[tx.id],
         }
@@ -270,6 +279,15 @@ def _dau_cuoi(k: KhungChuyen, c: Chuyen | None = None) -> tuple[vi_tri.Diem, vi_
     dau = vi_tri.Diem(None, True) if k.tu_bai else vi_tri.Diem(k.nut_dau)
     cuoi = vi_tri.Diem(None, True) if (c is not None and c.den_bai) else vi_tri.Diem(k.nut_cuoi)
     return dau, cuoi
+
+
+def _chua_co_dau(k: KhungChuyen) -> bool:
+    return k.nut_dau is None and not k.tu_bai
+
+
+def _noi_luc(db: Session, doi_tuong: str, id_: int, k: KhungChuyen, bo: int | None) -> str:
+    """Nơi xe / người đứng lúc chuyến rời đi, hiện cạnh tên trong ô chọn (D1-AC14)."""
+    return vi_tri.ten_noi(db, vi_tri.vi_tri(db, doi_tuong, id_, k.bat_dau, bo))
 
 
 def _xet_noi(db: Session, k: KhungChuyen, xe: Xe | None, tx: TaiXe | None, ten: str = "", bo: int | None = None):
