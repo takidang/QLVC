@@ -66,6 +66,10 @@ def toi_kho(db: Session, c: Chuyen, nut_id: int, gps: Gps) -> None:
     """BR-98: tới theo đúng thứ tự lộ trình, phải rời kho trước rồi mới tới kho sau. Giờ máy chủ. BR-73: trễ so với
     giờ tới dự kiến. Gọi khi đã khóa chuyến."""
     ds = cac_diem(db, c.id)
+    if not ds:  # chuyến đã chạy trước khi nâng CSDL (0.6) chưa có điểm dừng: tạo lúc bấm tới kho đầu tiên
+        tao(db, c)
+        db.flush()
+        ds = cac_diem(db, c.id)
     dang = next((p for p in ds if p.toi_luc and not p.roi_luc), None)
     if dang is not None:
         raise LoiNghiepVu("BR-98", f'Xe chưa rời kho {_ten(db, dang.nut_id)}, bấm "Rời kho" trước', 409)

@@ -71,10 +71,16 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
     diem = _diem(db, ghep)
     xong = sum(1 for p in diem.values() if p["ket_qua"])
     tre = [p for p in diem.values() if p["tre_phut"] is not None]
-    co = []
-    # BR-73 (0.6): trễ tính từ giờ "Đã tới kho"; chuyến cũ chưa có điểm dừng thì theo giờ quét
-    if any(p["tre_phut"] > nguong for p in tre) or diem_dung.tre_qua_nguong(db, c.id, nguong):
-        co.append("TRE")
+    gan_nhat = max(tre, key=lambda p: p["thuc_te"], default=None)  # lượt quét gần nhất
+    # BR-73 (0.6): chuyến có điểm dừng chỉ tính trễ từ giờ "Đã tới kho" (quét giao muộn mà tới kho đúng giờ thì
+    # không trễ); chuyến cũ chưa có điểm dừng thì theo giờ quét
+    if diem_dung.cac_diem(db, c.id):
+        tre_moi = diem_dung.tre_gan_nhat(db, c.id)
+        co_tre = diem_dung.tre_qua_nguong(db, c.id, nguong)
+    else:
+        tre_moi = gan_nhat["tre_phut"] if gan_nhat else None
+        co_tre = any(p["tre_phut"] > nguong for p in tre)
+    co = ["TRE"] if co_tre else []
     if db.scalar(select(func.count()).select_from(SuCo).where(SuCo.chuyen_id == c.id, SuCo.trang_thai == "MO")):
         co.append("SU_CO")
     if any(d.trang_thai == "THAT_BAI" or g.ket_qua == "THAT_BAI" for g, d in ghep):
@@ -84,13 +90,10 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
     if c.trang_thai in ("LAP", "DA_CHOT") and service.dut_chuoi(db, c):
         co.append("DUT_CHUOI")  # BR-78: chuyến trước bị hủy, sự cố, chỉnh vị trí làm lệch chỗ bắt đầu
 
-    gan_nhat = max(tre, key=lambda p: p["thuc_te"], default=None)  # lượt quét gần nhất (BR-73)
-    tre_kho = diem_dung.tre_gan_nhat(db, c.id)
-    tre_moi = tre_kho if tre_kho is not None else (gan_nhat["tre_phut"] if gan_nhat else 0)
     # BR-73: kết thúc dự kiến khi đang chạy = kết thúc dự kiến + max(0, độ trễ ở kho tới gần nhất)
     ket_thuc_dang_chay, chong = None, []
     if c.trang_thai == "DANG_CHAY":
-        ket_thuc_dang_chay = c.ket_thuc_du_kien + timedelta(minutes=max(0, tre_moi))
+        ket_thuc_dang_chay = c.ket_thuc_du_kien + timedelta(minutes=max(0, tre_moi or 0))
         chong = list(
             db.scalars(
                 select(Chuyen.ma_chuyen)
@@ -108,7 +111,7 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
             co.append("CHONG_LICH")
     return {
         "diem": diem,
-        "tre_phut": gan_nhat["tre_phut"] if gan_nhat else None,  # lượt quét gần nhất, âm là sớm (BR-73)
+        "tre_phut": tre_moi,  # kho tới gần nhất (chuyến cũ: lượt quét gần nhất), âm là sớm (BR-73)
         "xong": xong,
         "tong": len(diem),
         "co": co,

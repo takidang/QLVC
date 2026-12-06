@@ -334,6 +334,50 @@ def test_d3_ac9_tre_tu_gio_toi_kho(client, db, dc, dang_nhap_voi, phut, tre, can
     assert ("TRE" in ct["co"]) is tre
 
 
+# AC9 với lượt quét thật (review #131): tới Tiền Giang đúng 08:45, giao Đ4 lúc 09:05 (trễ 20′ so ETA giao) → chuyến
+# không trễ, vì trễ chỉ tính từ giờ tới kho; tới kho trễ quá ngưỡng thì vẫn có cờ
+@pytest.mark.parametrize(("toi_luc", "tre_phut"), [(luc(8, 45), 0), (luc(9, 1), 16)])
+def test_d3_ac9_quet_giao_muon_khong_tinh_tre(client, db, dc, dang_nhap_voi, toi_luc, tre_phut):
+    from tests.api.test_uc20_quet_giao import giao
+
+    g = db.scalar(select(Ghep).where(Ghep.don_hang_id == dc["d4"].id))
+    g.eta_giao_ke_hoach = luc(8, 45)
+    dat(db, dc["d4"], "DA_LAY")
+    dat(db, dc["d1"], "DA_LAY")
+    dat(db, dc["d2"], "DA_LAY")
+    dung_o(db, dc["cid"], "Long An")
+    assert roi(client, dc["cid"]).status_code == 200
+    dc["dong"].t = toi_luc
+    assert toi(client, dc["cid"], nut(db, "Tiền Giang")).status_code == 200
+    r = giao(client, "DH-0004")
+    assert r.status_code == 200, r.text
+    db.scalar(select(LuotQuet).where(LuotQuet.ghep_id == g.id)).thoi_gian = luc(9, 5)  # giờ quét do CSDL ghi
+    db.commit()
+    tre = tre_phut > 15  # CFG-09
+    dang_nhap_voi("DIEU_PHOI")
+    ct = client.get(f"/api/chuyen/{dc['cid']}").json()
+    assert ("TRE" in ct["co"]) is tre
+    [dong] = [
+        x for x in client.get("/api/chuyen", params={"ngay": "2030-10-22"}).json()["du_lieu"] if x["id"] == dc["cid"]
+    ]
+    assert (dong["theo_doi"]["tre_phut"], "TRE" in dong["theo_doi"]["co"]) == (tre_phut, tre)
+    chuyen_tre = client.get("/api/canh-bao").json()["chuyen_tre"]
+    assert [x["tre_phut"] for x in chuyen_tre if x["chuyen_id"] == dc["cid"]] == ([tre_phut] if tre else [])
+
+
+# Chuyến đang chạy từ trước khi nâng CSDL (0.6) chưa có điểm dừng: bấm tới kho đầu tiên thì tạo, rồi quét được
+def test_d3_chuyen_cu_chua_co_diem_dung(client, db, dc):
+    for p in diem_dung.cac_diem(db, dc["cid"]):
+        db.delete(p)
+    db.commit()
+    r = toi(client, dc["cid"], nut(db, "Long An"))
+    assert (r.status_code, r.json()["ma"]) == (409, "BR-98")  # vẫn theo thứ tự lộ trình
+    assert "TP.HCM" in r.json()["thong_diep"]
+    assert toi(client, dc["cid"], nut(db, "TP.HCM")).status_code == 200
+    assert list(diem(db, dc["cid"])) == ["TP.HCM", "Long An", "Tiền Giang", "Cần Thơ"]
+    assert quet(client, "DH-0001").status_code == 200
+
+
 def trang_thai(db, don) -> str:
     db.expire_all()
     return db.scalar(select(DonHang.trang_thai).where(DonHang.id == don.id))

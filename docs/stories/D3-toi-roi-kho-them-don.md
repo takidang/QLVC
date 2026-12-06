@@ -18,7 +18,7 @@ Xe tới kho thì tài xế bấm **"Đã tới kho"**, xong việc bấm **"R�
 4. **Quét** (`POST /api/toi/quet`) thêm trường `so_kien`; điều kiện chung: đã "Đã tới kho" ở kho của đơn và chưa rời (BR-38, BR-98), sai → 422 `BR-38`.
 5. **BR-112 lý do quét lấy:** thêm nhóm lý do `ap_dung = LAY_KHO` (seed: "Kho quên ghi", "Khách gửi sát giờ chạy", "Khác"); đơn chưa có `kho_nhan_hang_luc` mà không gửi lý do → 422 `BR-112`. Có lý do → lấy được, ghi lý do vào lịch sử.
 6. **Tải hiện tại BR-97** trả trong chi tiết chuyến (tài xế và Điều phối): `tren_xe` (đơn `DA_LAY`), `giu_cho` (đơn `DA_GHEP` chưa lấy, còn phía trước), `con_nhan` = tải xe − trên xe − giữ chỗ (kg và m³), `cap_nhat_luc`.
-7. **BR-73:** trễ = `toi_luc` − giờ tới dự kiến của kho; > `CFG-09` (15′) thì cờ `TRE` trên điểm dừng và chuyến; lịch trình các kho sau tính lại từ giờ tới thật.
+7. **BR-73:** trễ = `toi_luc` − giờ tới dự kiến của kho; > `CFG-09` (15′) thì cờ `TRE` trên điểm dừng và chuyến; lịch trình các kho sau tính lại từ giờ tới thật. Chuyến có điểm dừng chỉ tính trễ theo kho (cờ, số "Trễ X′" ở bảng chuyến và bảng cảnh báo); giờ quét không tính. Chuyến chạy trước khi nâng CSDL chưa có điểm dừng: tạo lúc bấm "Đã tới kho" lần đầu (sửa theo review #131).
 8. **Thêm đơn** (Điều phối, Quản lý): `GET /api/chuyen/{id}/goi-y-them` (đơn hợp BR-79/81 kèm cước thêm, phút trễ, đơn có thể trễ hạn; sắp: sát hạn → không thêm điểm dừng → cước cao; trống < `CFG-26` thì ghi "không nên ghé"); `POST /api/chuyen/{id}/them-don` (`don_id`, `ly_do` bắt buộc khi có cảnh báo trễ); `POST /api/chuyen/{id}/khong-them`. Khóa dòng chuyến (`SELECT … FOR UPDATE`) để hai người thêm cùng lúc không vượt tải (BR-99).
 9. **Không làm:** thêm đơn khi xe đang giữa hai kho (hướng phát triển, 13.4); trung chuyển.
 10. **(06/12, Kiệt chọn "Báo từng đơn")** Rời kho khi còn đơn chưa quét: **không** nhập một lý do chung rồi rời, vì rời xong đơn đó không quét được nữa (BR-38) mà kết thúc chuyến lại bắt mọi đơn có kết quả (BR-28) → chuyến kẹt. Thay bằng: chặn rời (422 `BR-98`, nêu mã đơn) tới khi mọi đơn của kho đã quét hoặc đã báo "không lấy / giao được" kèm lý do (luồng UC-19, 20 có sẵn). Khớp chữ BR-98 "chưa quét và chưa báo lý do". AC7 sửa theo.
@@ -56,7 +56,8 @@ Test cũ phải sửa: `tests/api/test_uc19_quet_lay.py`, `test_uc20_*` (quét c
 - Seed demo: tài xế bấm tới / rời kho, khai số kiện khi lấy.
 - Giao diện tài xế: khối Kho ("Đã tới kho" / "Rời kho", trễ, ba số tải); khối Lấy hàng chỉ hiện khi đang ở kho, có số kiện, ảnh bắt buộc, lý do khi máy chủ báo BR-112 (`khoDangDung.ts` + 4 test vitest).
 - Tài liệu: `api.md` (API mới, quét, ly-do, chi tiết chuyến), `so-do.md` (bảng `DIEM_DUNG`).
-- Test: `tests/api/test_d3_toi_roi_kho.py` (29), UC-18-AC1 kiểm tạo điểm dừng; sửa UC-19 (helper gửi ảnh + số kiện, danh mục 15 lý do, ảnh lấy được lưu), E2E (tới / rời 3 kho, BR-38 trước khi tới, BR-98 khi rời, lý do BR-112). Toàn bộ backend 1245 passed; frontend `tsc`, vitest 22/22, build đạt.
+- Sửa theo review #131: `theo_doi.py` chuyến có điểm dừng thì cờ `TRE` và `tre_phut` chỉ theo kho; `canh_bao._chuyen_tre` dùng `tre_phut` của bảng chuyến; `diem_dung.toi_kho` tạo điểm dừng cho chuyến cũ chưa có.
+- Test: `tests/api/test_d3_toi_roi_kho.py` (32), UC-18-AC1 kiểm tạo điểm dừng; sửa UC-19 (helper gửi ảnh + số kiện, danh mục 15 lý do, ảnh lấy được lưu), E2E (tới / rời 3 kho, BR-38 trước khi tới, BR-98 khi rời, lý do BR-112). Toàn bộ backend 1248 passed (sau sửa review #131); frontend `tsc`, vitest 22/22, build đạt.
 
 ## Truy vết
 
@@ -70,4 +71,4 @@ Test cũ phải sửa: `tests/api/test_uc19_quet_lay.py`, `test_uc20_*` (quét c
 | D3-AC6 | API | `test_d3_ac6_chua_ghi_kho_nhan_can_ly_do` (thiếu, nhóm `LAY`, `GIAO`, id không có → 422), `test_d3_ac6_co_ly_do_thi_lay_duoc`, `test_d3_ac6_da_ghi_thi_khong_can_ly_do` (TC6-BR112-02) | Đạt | 06/12/2026 |
 | D3-AC7 | API | `test_d3_ac7_roi_kho_con_don_chua_xu_ly` (TC6-BR98-01), `test_d3_ac7_roi_kho_lay_con_don`; E2E bước 9 | Đạt | 06/12/2026 |
 | D3-AC8 | Logic + API | `test_d3_ac8_tai_hien_tai_tru_ngay` (TC6-BR97-01: 1.800 kg trên xe, còn nhận 3.200 kg / 14 m³, Điều phối thấy cùng số), `test_d3_ac8_chuyen_chua_chay_khong_co_tai_hien_tai` | Đạt | 06/12/2026 |
-| D3-AC9 | Logic + API | `test_d3_ac9_tre_tu_gio_toi_kho` (TC6-BR73-01: 09:00 trễ 15′ không cờ, Cần Thơ 11:50; 09:01 cờ `TRE`, Cần Thơ 11:51) | Đạt | 06/12/2026 |
+| D3-AC9 | Logic + API | `test_d3_ac9_tre_tu_gio_toi_kho` (TC6-BR73-01: 09:00 trễ 15′ không cờ, Cần Thơ 11:50; 09:01 cờ `TRE`, Cần Thơ 11:51); `test_d3_ac9_quet_giao_muon_khong_tinh_tre` (lượt quét thật: tới TG 08:45, giao Đ4 09:05 → không cờ, trễ 0, không có trong bảng cảnh báo; tới 09:01 → cờ, trễ 16′); `test_d3_chuyen_cu_chua_co_diem_dung` | Đạt | 06/12/2026 |
