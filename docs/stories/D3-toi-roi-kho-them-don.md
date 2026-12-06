@@ -56,8 +56,8 @@ Test cũ phải sửa: `tests/api/test_uc19_quet_lay.py`, `test_uc20_*` (quét c
 - Seed demo: tài xế bấm tới / rời kho, khai số kiện khi lấy.
 - Giao diện tài xế: khối Kho ("Đã tới kho" / "Rời kho", trễ, ba số tải); khối Lấy hàng chỉ hiện khi đang ở kho, có số kiện, ảnh bắt buộc, lý do khi máy chủ báo BR-112 (`khoDangDung.ts` + 4 test vitest).
 - Tài liệu: `api.md` (API mới, quét, ly-do, chi tiết chuyến), `so-do.md` (bảng `DIEM_DUNG`).
-- Sửa theo review #131: `theo_doi.py` chuyến có điểm dừng thì cờ `TRE` và `tre_phut` chỉ theo kho; `canh_bao._chuyen_tre` dùng `tre_phut` của bảng chuyến; `diem_dung.toi_kho` tạo điểm dừng cho chuyến cũ chưa có.
-- Test: `tests/api/test_d3_toi_roi_kho.py` (32), UC-18-AC1 kiểm tạo điểm dừng; sửa UC-19 (helper gửi ảnh + số kiện, danh mục 15 lý do, ảnh lấy được lưu), E2E (tới / rời 3 kho, BR-38 trước khi tới, BR-98 khi rời, lý do BR-112). Toàn bộ backend 1248 passed (sau sửa review #131); frontend `tsc`, vitest 22/22, build đạt.
+- Sửa theo review #131: `theo_doi.py` chuyến có điểm dừng thì cờ `TRE` và `tre_phut` chỉ theo kho; `canh_bao._chuyen_tre` dùng `tre_phut` của bảng chuyến; `diem_dung.toi_kho` tạo điểm dừng cho chuyến cũ chưa có. Màn tài xế: dòng đầu kho trong lịch trình và "Việc kế tiếp" lấy giờ theo điểm dừng (`gioKho`: giờ thật, chưa tới thì lùi theo trễ), khớp "Dự kiến tới" ở khối Kho; nút giao / báo không được chỉ hiện ở kho xe đang đứng (BR-38); lỗi rời kho chỉ hiện câu chính (đã liệt kê mã đơn), không lặp mỗi đơn một dòng.
+- Test: `tests/api/test_d3_toi_roi_kho.py` (32), UC-18-AC1 kiểm tạo điểm dừng; sửa UC-19 (helper gửi ảnh + số kiện, danh mục 15 lý do, ảnh lấy được lưu), E2E (tới / rời 3 kho, BR-38 trước khi tới, BR-98 khi rời, lý do BR-112). Toàn bộ backend 1248 passed (sau sửa review #131); frontend `tsc`, vitest 25/25 (thêm 3 test `gioKho`), build đạt.
 
 ## Truy vết
 
