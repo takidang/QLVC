@@ -28,7 +28,7 @@
 | UC-02 | Quản lý người dùng và vai trò | Quản lý | Chung | M | BR-57 |
 | UC-03 | Quản lý xe (tải trọng, thể tích, giấy tờ, lít/100 km, km đồng hồ, chi phí cố định tháng) | Điều phối (chi phí cố định: Kế toán) | Xe/Tài xế | M | BR-11…13, 60 |
 | UC-04 | Quản lý tài xế (GPLX, hạng, hạn) | Điều phối | Xe/Tài xế | M | BR-14, 15, 60 |
-| UC-05 | Quản lý tuyến (nút, phút, km, điểm nghỉ, định mức, lương khoán) | Điều phối | Chuyến | M | BR-20, 60, 66 |
+| UC-05 | Quản lý kho và tuyến (kho: địa chỉ, ngừng, mỗi khu vực một kho; tuyến: kho, phút, km, điểm nghỉ, định mức, lương khoán, tạo tuyến về) | Điều phối | Chuyến | M | BR-20, 60, 66 |
 | UC-06 | Quản lý khách hàng | Điều phối | Đơn | M | BR-60 |
 | UC-07 | Quản lý bảng giá và cấu hình | Quản lý | Đơn | M | BR-48, CFG-xx |
 | UC-08 | Tạo đơn hàng, chốt cước, in phiếu QR | Điều phối | Đơn | M | BR-31, 32, 46–48 |
@@ -63,6 +63,7 @@
 | UC-37 | Thông báo theo vai trò (chuông trên thanh đầu) | Mọi vai trò | Chung | S | BR-57, 58 |
 | UC-38 | Tổng quan hôm nay (số liệu một ngày cho trang đầu) | Quản lý, Điều phối, Kế toán | Quyết toán | S | BR-57, 73 |
 | UC-39 | Hồ sơ cá nhân và ảnh đại diện (giao diện v3: trang Tài khoản) | Mọi vai trò | Chung | C | BR-14, 15, 57 |
+| UC-47 | Chỉnh vị trí xe, tài xế; lập chuyến điều xe rỗng (0.6, story D1) | Điều phối | Chuyến | M | BR-68, 69, 74…78 |
 
 Số UC còn hiệu lực: 31 − 4 (UC-09, 14, 29, 31) + 3 (UC-32, 33, 34) + 4 (UC-35…38, thêm 12/11/2026 cho giao diện v2) + 1 (UC-39, thêm 19/11/2026 cho giao diện v3) = **35**.
 Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
@@ -90,12 +91,19 @@ Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
 - **Tiền điều kiện:** UC-11: không có. UC-12: chuyến `LAP`.
 - **Luồng chính:**
   1. Điều phối chọn tuyến và giờ khởi hành (UC-11) hoặc mở chuyến `LAP`, bấm "Đổi xe/tài xế" (UC-12).
-  2. Hệ thống chỉ liệt kê xe và tài xế **khả dụng** cho khoảng chiếm của chuyến (BR-64; đã lọc BR-11…19), kèm lý do loại với xe/tài xế bị loại.
+  2. Hệ thống liệt kê xe và tài xế kèm **nơi đang đứng** lúc chuyến rời đi; chỉ cái **khả dụng** chọn được (BR-64; đã lọc BR-11…19, nơi đứng BR-74, 75), kèm lý do loại với xe/tài xế bị loại. Kho đầu của chuyến là kho xe đang đứng; xe ở bãi thì đi từ bãi.
   3. Điều phối chọn xe và tài xế, bấm Lưu.
   4. Hệ thống kiểm lại BR-11…19 (tránh hai người gán cùng lúc); với UC-12 khi chuyến đã có đơn thì kiểm cả chuyến theo BR-67.
   5. UC-11: tạo chuyến ở `LAP` (BR-22). UC-12: lưu xe/tài xế mới.
 - **Ngoại lệ:** 4a. Vi phạm bất kỳ BR nào → báo mã BR và nội dung vi phạm, không lưu.
 - **Hậu điều kiện:** Chuyến `LAP` có xe + tài xế hợp lệ.
+
+### UC-47 Chỉnh vị trí, điều xe rỗng (0.6, story D1)
+- **Tác nhân:** Điều phối viên
+- **Luồng chính (chỉnh vị trí):** 1. Chọn xe hoặc tài xế, hệ thống hiện nơi đang đứng (suy từ chuyến, BR-74, 75). 2. Chọn kho (hoặc bãi), nhập lý do, bấm Ghi. 3. Hệ thống lưu lần chỉnh kèm nơi cũ, người chỉnh, giờ (BR-77).
+- **Luồng chính (điều xe):** 1. Chọn xe, tài xế, nơi đến (kho hoặc bãi), giờ, phút và km dự kiến, lý do. 2. Hệ thống kiểm như lập chuyến (BR-11…19, 74…76; xe còn hàng sau sự cố chỉ được về kho để dỡ, BR-68) và tạo chuyến `DIEU_XE` đã chốt, không ghép đơn, định mức và lương 0.
+- **Ngoại lệ:** đang chạy chuyến → không chỉnh vị trí (BR-77); vi phạm BR → báo mã BR, không lưu.
+- **Hậu điều kiện:** vị trí mới được dùng cho lần lập chuyến sau; chuyến sau của xe/người không khớp nơi đứng thì gắn cờ `DUT_CHUOI` (BR-78).
 
 ### UC-13 Ghép / gỡ đơn khỏi chuyến
 - **Tác nhân:** Điều phối viên

@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.loi import LoiNghiepVu
-from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, SuCo, TamUng, Xe
+from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, SuCo, TamUng, Xe
 from app.modules.chuyen import service
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.thoi_gian import bay_gio
@@ -80,6 +80,8 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
         co.append("THAT_BAI")
     if c.trang_thai == "HOAN_THANH":
         co.append("CHUA_QUYET_TOAN")
+    if c.trang_thai in ("LAP", "DA_CHOT") and service.dut_chuoi(db, c):
+        co.append("DUT_CHUOI")  # BR-78: chuyến trước bị hủy, sự cố, chỉnh vị trí làm lệch chỗ bắt đầu
 
     gan_nhat = max(tre, key=lambda p: p["thuc_te"], default=None)  # lượt quét gần nhất (BR-73)
     # BR-73: kết thúc dự kiến khi đang chạy = kết thúc dự kiến + max(0, độ trễ lượt quét gần nhất)
@@ -209,7 +211,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         dm, luong = c.dm_dau_chot + c.dm_cau_duong_chot + c.dm_boc_xep_chot, c.luong_tai_xe_chot
     else:
         t = service.ngu_canh(db, c).tuyen
-        dm, luong = t.dm_dau + t.dm_cau_duong + t.dm_boc_xep, t.dm_luong_tai_xe
+        dm, luong = (t.dm_dau + t.dm_cau_duong + t.dm_boc_xep, t.dm_luong_tai_xe) if t else (0, 0)
     tam_ung = db.scalar(
         select(func.coalesce(func.sum(TamUng.so_tien), 0)).where(
             TamUng.chuyen_id == c.id, TamUng.trang_thai == "HIEU_LUC"
@@ -245,13 +247,16 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     }
 
 
-def ket_thuc_su_co(db: Session, chuyen_id: int, ly_do: str, km: int | None, nguoi: NguoiDung) -> dict:
-    """BR-68: chuyến DANG_CHAY kết thúc do sự cố; đơn chưa giao → THAT_BAI, giải phóng xe và tài xế."""
+def ket_thuc_su_co(db: Session, chuyen_id: int, ly_do: str, km: int | None, nguoi: NguoiDung, nut_dung_id: int) -> dict:
+    """BR-68: chuyến DANG_CHAY kết thúc do sự cố; đơn chưa giao → THAT_BAI, giải phóng xe và tài xế.
+    0.6: chọn nơi dừng (vị trí xe, người từ đây); đơn đã lấy có nơi giữ "trên xe" tới khi dỡ ở kho."""
     c = db.get(Chuyen, chuyen_id, with_for_update=True, populate_existing=True)
     if c is None:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy chuyến", 404)
     if c.trang_thai != "DANG_CHAY":
         raise LoiNghiepVu("BR-68", f"Chuyến {c.ma_chuyen} không đang chạy, không kết thúc do sự cố được", 409)
+    if db.get(Nut, nut_dung_id) is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy kho nơi dừng", 404)
     xe = db.get(Xe, c.xe_id, with_for_update=True)
     if km is not None and c.km_bat_dau is not None and km <= c.km_bat_dau:
         raise LoiNghiepVu("BR-70", f"Km kết thúc {km:,} phải lớn hơn km bắt đầu {c.km_bat_dau:,}")
@@ -263,6 +268,9 @@ def ket_thuc_su_co(db: Session, chuyen_id: int, ly_do: str, km: int | None, nguo
         .with_for_update(of=DonHang)
     ).all()
     con = [d for _, d in ghep if d.trang_thai in ("DA_GHEP", "DA_LAY")]
+    for d in con:
+        if d.trang_thai == "DA_LAY":
+            d.xe_giu_id = xe.id  # BR-68, 69: hàng còn trên xe hỏng
     service._doi_trang_thai(db, con, "THAT_BAI", nguoi, f"Sự cố xe: {ly_do}")
     for g, d in ghep:
         g.ket_qua = g.ket_qua or d.trang_thai
@@ -273,6 +281,8 @@ def ket_thuc_su_co(db: Session, chuyen_id: int, ly_do: str, km: int | None, nguo
         c.km_ket_thuc, xe.km_dong_ho = km, km  # BR-70
     c.ket_thuc_bat_thuong, c.ly_do_ket_thuc, c.ket_thuc_thuc_te = True, ly_do, luc
     c.ket_thuc_du_kien = max(luc, c.khoi_hanh_du_kien)  # khoảng chiếm dừng ở giờ kết thúc thực tế (BR-68)
+    c.hoan_thanh_du_kien = c.ket_thuc_du_kien
+    c.nut_dung_id = nut_dung_id
     service._doi_trang_thai_chuyen(db, c, "HOAN_THANH", nguoi, f"Kết thúc do sự cố: {ly_do}")
     db.commit()
     return chi_tiet(db, c.id)

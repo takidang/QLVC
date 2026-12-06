@@ -19,6 +19,7 @@ import { kemMaBr, LoiApi, loiTheoTruong } from '../../api/goi'
 import { TEN_LOAI_SU_CO, type LoaiSuCo } from '../../api/suCo'
 import { danhSachTuyen, type Tuyen } from '../../api/tuyen'
 import { Ic, Nhan } from '../../nhan'
+import { FormChinhViTri, FormDieuXe } from './DieuXeViTri'
 import LichGio from './LichGio'
 import { dangGiamChuyenDong, NEN, phongCachDaLuu } from '../../nen'
 import { DangTaiPixel } from '../../HieuUngPixel'
@@ -159,6 +160,7 @@ export default function ChuyenDanhSach() {
   const [ds, setDs] = useState<{ du_lieu: Chuyen[]; tong: number } | null>(null) // null = đang tải
   const [loiTai, setLoiTai] = useState('')
   const [moForm, setMoForm] = useState(false)
+  const [moPhu, setMoPhu] = useState<'dieu-xe' | 'vi-tri' | null>(null)
   const [vuaLap, setVuaLap] = useState<Chuyen | null>(null)
   const [lanTai, setLanTai] = useState(0)
   const [tim, setTim] = useState('')
@@ -358,6 +360,12 @@ export default function ChuyenDanhSach() {
               <button onClick={() => setMoForm(true)}>
                 <Ic ten="cong" />
                 Lập chuyến
+              </button>
+              <button className="phu" onClick={() => setMoPhu('dieu-xe')}>
+                Điều xe
+              </button>
+              <button className="phu" onClick={() => setMoPhu('vi-tri')}>
+                Chỉnh vị trí
               </button>
             </div>
           </div>
@@ -660,6 +668,17 @@ export default function ChuyenDanhSach() {
         </div>
       )}
 
+      {moPhu === 'dieu-xe' && (
+        <FormDieuXe
+          onDong={() => setMoPhu(null)}
+          onLuu={(c) => {
+            setMoPhu(null)
+            setVuaLap(c)
+            setLanTai((n) => n + 1)
+          }}
+        />
+      )}
+      {moPhu === 'vi-tri' && <FormChinhViTri onDong={() => setMoPhu(null)} />}
       {moForm && (
         <FormLapChuyen
           onDong={() => setMoForm(false)}
@@ -810,14 +829,16 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
                 setXeId(v)
                 setTaiXeId('')
               }}
-              ten={(x) => `${x.bien_so} (${x.tai_trong_kg.toLocaleString('vi-VN')} kg)`}
+              ten={(x) =>
+                `${x.bien_so} (${x.tai_trong_kg.toLocaleString('vi-VN')} kg) – ${x.vi_tri}`
+              }
             />
             <ChonKhaDung
               nhan="Tài xế"
               kq={dsTaiXe}
               gia_tri={taiXeId}
               onChon={setTaiXeId}
-              ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx})`}
+              ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx}) – ${t.vi_tri}`}
             />
           </div>
         )}

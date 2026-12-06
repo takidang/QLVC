@@ -251,6 +251,13 @@ erDiagram
   CHUYEN ||--o{ GHEP : "chứa"
   DON_HANG ||--o{ GHEP : "được ghép"
   NGUOI_DUNG ||--o{ CAU_HINH : "sửa"
+  TUYEN |o--o| TUYEN : "tuyến về"
+  NUT ||--o| BAI : "bãi gắn kho"
+  NUT |o--o{ XE : "kho gốc"
+  NUT |o--o{ TAI_XE : "kho gốc"
+  NUT |o--o{ CHUYEN : "kho đầu, kho cuối, nơi dừng"
+  NUT |o--o{ DIEU_CHINH_VI_TRI : "chỉnh về"
+  XE |o--o{ DON_HANG : "giữ hàng sau sự cố"
 
   TUYEN {
     int id PK
@@ -261,14 +268,34 @@ erDiagram
     int dm_boc_xep
     int dm_luong_tai_xe "lương khoán mỗi chuyến"
     string trang_thai "HOAT_DONG|NGUNG"
+    int tuyen_ve_id FK "D1, tuyến chạy ngược"
   }
   NUT {
     int id PK
     string ten
-    string tinh "dùng tra bảng giá"
-    string loai "TINH|KHO"
+    string tinh "khu vực, tra bảng giá; mỗi khu vực một kho đang dùng"
+    string loai "KHO (0.6)"
+    string dia_chi
+    string trang_thai "HOAT_DONG|NGUNG, BR-60"
     decimal lat
     decimal lng
+  }
+  BAI {
+    int id PK
+    string ten
+    int nut_id FK "kho gắn bãi"
+    int phut_den_kho
+    int km_den_kho
+  }
+  DIEU_CHINH_VI_TRI {
+    int id PK
+    string doi_tuong "XE|TAI_XE"
+    int doi_tuong_id
+    int nut_cu_id FK
+    int nut_id FK "trống = bãi, BR-77"
+    string ly_do
+    int nguoi_id FK
+    datetime luc
   }
   TUYEN_NUT {
     int tuyen_id PK,FK
@@ -288,6 +315,7 @@ erDiagram
     date han_bao_hiem "BR-13"
     decimal dinh_muc_lit_100km
     int km_dong_ho "BR-70"
+    int kho_goc_id FK "D1"
     string trang_thai "HOAT_DONG|NGUNG"
   }
   TAI_XE {
@@ -297,6 +325,7 @@ erDiagram
     string hang_gplx "B|C1|C"
     date han_gplx
     string sdt
+    int kho_goc_id FK "D1"
     string trang_thai
   }
   NGUOI_DUNG {
@@ -322,6 +351,8 @@ erDiagram
     int id PK
     string tinh_lay
     string tinh_giao
+    int kho_lay_id FK "D1"
+    int kho_giao_id FK "D1"
     int don_gia_kg
     int cuoc_toi_thieu
     date hieu_luc_tu
@@ -350,6 +381,10 @@ erDiagram
     string sdt_nhan
     datetime han_giao
     int nut_giu_id FK "BR-69"
+    int xe_giu_id FK "BR-68, hàng còn trên xe sau sự cố"
+    datetime kho_nhan_hang_luc
+    string nguoi_nhan_tai_kho
+    string chieu_tra
     string dia_chi_giu
     decimal lat_giu
     decimal lng_giu
@@ -365,7 +400,17 @@ erDiagram
   CHUYEN {
     int id PK
     string ma_chuyen UK
-    int tuyen_id FK
+    string loai "TUYEN|DIEU_XE"
+    int tuyen_id FK "trống khi DIEU_XE"
+    int nut_dau_id FK "BR-74"
+    int nut_cuoi_id FK "BR-23 kho cuối"
+    int nut_dung_id FK "BR-68 nơi dừng sự cố"
+    bool tu_bai
+    bool den_bai
+    int phut_du_kien "DIEU_XE"
+    int km_du_kien "DIEU_XE"
+    datetime hoan_thanh_du_kien "BR-76"
+    bool cho_bat_dau_ngoai_khung "BR-26"
     int xe_id FK "BR-22"
     int tai_xe_id FK
     datetime khoi_hanh_du_kien

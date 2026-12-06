@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, SuCo, TaiXe, TamUng, Xe
 from app.modules.chuyen import theo_doi
-from tests.api.test_uc13_ghep_don import NGAY, kb, lap, luc, trang_thai  # noqa: F401 (kb là fixture)
+from tests.api.test_uc13_ghep_don import NGAY, iso, kb, lap, luc, trang_thai  # noqa: F401 (kb là fixture)
 from tests.api.test_uc15_chot_chuyen import chot, chuyen, lap_c01, sua
 
 
@@ -48,6 +48,11 @@ def bang(client, c01) -> dict:
 
 def chi_tiet(client, c01) -> dict:
     return client.get(f"/api/chuyen/{c01}").json()
+
+
+def ct(db) -> int:
+    """Kho Cần Thơ: nơi dừng khi kết thúc do sự cố (0.6, BR-68 bắt buộc chọn)."""
+    return db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))
 
 
 def chuyen_ke_tiep(db, kb, dp, gio, phut=0, **gt):
@@ -92,13 +97,14 @@ def test_uc32_ac2_co_tre(client, db, kb, dang_chay, tre, co):
 
 
 # AC3 – chồng lịch khi đang chạy (BR-73)
-@pytest.mark.parametrize(("tre", "gio", "phut", "chong"), [(30, 13, 45, True), (30, 14, 0, False), (10, 13, 45, False)])
+@pytest.mark.parametrize(("tre", "gio", "phut", "chong"), [(30, 14, 45, True), (30, 15, 0, False), (10, 14, 45, False)])
 def test_uc32_ac3_chong_lich(client, db, kb, dang_chay, tre, gio, phut, chong):
     c01 = dang_chay["c01"]
     c00 = chuyen_ke_tiep(db, kb, dang_chay["dp"], gio, phut)
     quet(db, kb, c01, "d2", "LAY", tre_phut=tre)  # TC-BR73-01…03
     ct = chi_tiet(client, c01)
-    assert datetime.fromisoformat(ct["ket_thuc_dang_chay"]) == luc(13, 30) + timedelta(minutes=tre)
+    # 0.6: kết thúc dự kiến = hoàn thành 12:30 + CFG-05 120′ (BR-64, 76)
+    assert datetime.fromisoformat(ct["ket_thuc_dang_chay"]) == luc(14, 30) + timedelta(minutes=tre)
     assert (c00 in ct["chong"], "CHONG_LICH" in ct["co"]) == (chong, chong)
     assert (c00 in bang(client, c01)["chong"]) is chong
 
@@ -170,7 +176,9 @@ def test_uc32_ac6_ket_thuc_su_co(client, db, kb, dang_chay, monkeypatch):
     quet(db, kb, c01, "d1", "LAY", trang_thai_moi="DA_LAY")
     quet(db, kb, c01, "d2", "LAY", trang_thai_moi="DA_LAY")
     quet(db, kb, c01, "d4", "GIAO", trang_thai_moi="DA_GIAO")
-    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số", "km_ket_thuc": 120090})
+    r = client.post(
+        f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng hộp số", "km_ket_thuc": 120090, "nut_dung_id": ct(db)}
+    )
     assert r.status_code == 200, r.text
     c = chuyen(db, c01)
     assert (c.trang_thai, c.ket_thuc_bat_thuong, c.ly_do_ket_thuc, c.km_ket_thuc) == (
@@ -200,7 +208,7 @@ def test_uc32_ac6_ket_thuc_su_co(client, db, kb, dang_chay, monkeypatch):
 # AC7 – km, lý do, trạng thái
 def test_uc32_ac7_khong_km_va_don_chua_lay(client, db, kb, dang_chay):
     c01 = dang_chay["c01"]
-    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "tai nạn"})  # TC-BR68-04
+    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "tai nạn", "nut_dung_id": ct(db)})  # TC-BR68-04
     assert r.status_code == 200
     assert chuyen(db, c01).km_ket_thuc is None
     db.expire_all()
@@ -213,7 +221,9 @@ def test_uc32_ac7_khong_km_va_don_chua_lay(client, db, kb, dang_chay):
 )
 def test_uc32_ac7_du_lieu_sai(client, db, kb, dang_chay, body, ma):
     c01 = dang_chay["c01"]
-    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json=body)  # TC-BR68-02; km = km bắt đầu → BR-70
+    r = client.post(
+        f"/api/chuyen/{c01}/ket-thuc-su-co", json=body | {"nut_dung_id": ct(db)}
+    )  # TC-BR68-02; km = km bắt đầu → BR-70
     assert r.status_code == ma
     if ma == 422:
         assert r.json()["ma"] == "BR-70"
@@ -224,18 +234,28 @@ def test_uc32_ac7_chuyen_chua_chay(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
     c01 = lap_c01(client, kb, "d1", "d4")
     chot(client, c01)
-    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "x"})  # TC-BR68-03
+    r = client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "x", "nut_dung_id": ct(db)})  # TC-BR68-03
     assert (r.status_code, r.json()["ma"]) == (409, "BR-68")
-    assert client.post("/api/chuyen/999999/ket-thuc-su-co", json={"ly_do": "x"}).status_code == 404
+    assert (
+        client.post("/api/chuyen/999999/ket-thuc-su-co", json={"ly_do": "x", "nut_dung_id": ct(db)}).status_code == 404
+    )
 
 
 # AC8 – sau kết thúc do sự cố: lịch được giải phóng, không tính BR-37
 def test_uc32_ac8_giai_phong_lich(client, db, kb, dang_chay, monkeypatch):
     c01 = dang_chay["c01"]
     monkeypatch.setattr(theo_doi, "bay_gio", lambda: luc(8))
-    assert client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng xe"}).status_code == 200
+    hcm = db.scalar(select(Nut.id).where(Nut.ten == "TP.HCM"))  # 0.6: dừng sát TP.HCM nên X1 chạy lại từ đó được
+    assert (
+        client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng xe", "nut_dung_id": hcm}).status_code
+        == 200
+    )
     assert chuyen(db, c01).ket_thuc_du_kien == luc(8)
-    assert lap(client, kb, gio=9)  # cùng xe X1, tài xế An: trước đây C01 chiếm tới 13:30
+    # Cùng xe X1, tài xế An: trước đây C01 chiếm tới 13:30. BR-76 (review #128): An vẫn nghỉ 2 giờ từ 08:00
+    vao = {"tuyen_id": kb["t01"], "khoi_hanh_du_kien": iso(9, 59), "xe_id": kb["x1"], "tai_xe_id": kb["an"]}
+    r = client.post("/api/chuyen", json=vao)
+    assert [v["ma"] for v in r.json()["chi_tiet"]] == ["BR-17"]
+    assert lap(client, kb, gio=10)
     # Đơn thất bại do sự cố không có lượt quét giao thất bại nên không tính BR-37
     assert db.scalar(select(LuotQuet.id).where(LuotQuet.loai == "GIAO_THAT_BAI")) is None
 
@@ -266,12 +286,14 @@ def test_uc32_ac10_phan_quyen(client, dang_nhap_voi, db, kb, dang_chay, vai_tro,
     assert client.get("/api/chuyen", params={"ngay": NGAY.isoformat()}).status_code == xem
     assert client.get(f"/api/chuyen/{c01}").status_code == xem
     assert client.post(f"/api/su-co/{sc.id}/dong", json={"cach_xu_ly": "x"}).status_code == ghi
-    assert client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "x"}).status_code == ghi
+    assert (
+        client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "x", "nut_dung_id": ct(db)}).status_code == ghi
+    )
     assert chuyen(db, c01).trang_thai == ("HOAN_THANH" if ghi == 200 else "DANG_CHAY")
 
 
 def test_uc32_ac10_chua_dang_nhap(client, kb):
-    assert client.post("/api/chuyen/1/ket-thuc-su-co", json={"ly_do": "x"}).status_code == 401
+    assert client.post("/api/chuyen/1/ket-thuc-su-co", json={"ly_do": "x", "nut_dung_id": 1}).status_code == 401
     assert client.post("/api/su-co/1/dong", json={"cach_xu_ly": "x"}).status_code == 401
 
 
@@ -297,7 +319,10 @@ def test_uc32_ac12_trang_thai_diem(client, db, kb, dang_chay, monkeypatch):
 
     # Kết thúc do sự cố: điểm chưa làm của đơn thất bại thành THAT_BAI, không còn DANG_TOI
     monkeypatch.setattr(theo_doi, "bay_gio", lambda: luc(10))
-    assert client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng xe"}).status_code == 200
+    assert (
+        client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json={"ly_do": "hỏng xe", "nut_dung_id": ct(db)}).status_code
+        == 200
+    )
     assert bang(client, c01)["diem"] == ["XONG" if p == xong else "THAT_BAI" for p in lt]
 
 
