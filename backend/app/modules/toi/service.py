@@ -1,17 +1,21 @@
 """Trang tài xế: chuyến được giao, lịch trình (UC-17); bắt đầu / kết thúc chuyến (UC-18). Chỉ chuyến của mình."""
 
+from datetime import datetime, timedelta
+
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import luu_tru
 from app.domain.chuyen import TaiXeXet, XeXet, xet_tai_xe, xet_xe
-from app.domain.lich_trinh import lich_trinh
+from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, TaiXe, Tep, Xe
-from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen
+from app.modules.chuyen import vi_tri
+from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, xet_bat_dau
+from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.modules.don.service import truy_van_don
 from app.phan_trang import PhanTrang
-from app.thoi_gian import GIO_VN, bay_gio, hom_nay_vn
+from app.thoi_gian import GIO_VN, bay_gio
 
 # Từ DA_CHOT trở đi; LAP (Điều phối còn sửa) và HUY không bao giờ hiện (quyết định UC-17 số 1)
 NHOM = {"can_lam": ("DA_CHOT", "DANG_CHAY"), "da_xong": ("HOAN_THANH", "DA_QUYET_TOAN")}
@@ -71,7 +75,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         )
     )
     nc = ngu_canh(db, c)
-    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, [don_ghep(d) for d in don.values()], nc.cfg08)
+    dg = tren_tuyen([don_ghep(d) for d in don.values()], nc.thu_tu)
+    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
 
     def ra_diem(i: int, p) -> dict:
         d = don[p.don.id]
@@ -81,6 +86,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "nut": nc.ten_nut[p.nut],
             "viec": p.viec,
             "eta": eta_kh[(d.id, p.viec)] or p.eta,
+            "roi": p.roi,
+            "phut_dung": p.phut_dung,
             "don_id": d.id,
             "ma_don": d.ma_don,
             "ten_khach": ten_khach[d.id],
@@ -90,12 +97,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "so_kien": d.so_kien,
             "trang_thai_don": d.trang_thai,
             "da_lay": d.id in da_lay,
-            # Đơn ghép lại sau khi đã lấy: lấy ở nơi đang giữ hàng (BR-69)
-            "dia_chi": (d.dia_chi_giu or d.dia_chi_lay) if lay else d.dia_chi_giao,
             "nguoi_lien_he": d.nguoi_lien_he_lay if lay else d.nguoi_nhan,
             "sdt": d.sdt_lay if lay else d.sdt_nhan,
-            "lay_tu": d.lay_tu,
-            "lay_den": d.lay_den,
             "han_giao": d.han_giao,
         }
 
@@ -129,13 +132,29 @@ def _chuyen_trang_thai(db: Session, c: Chuyen, nd: NguoiDung, sang: str, anh: by
         raise
 
 
+def khung_bat_dau(db: Session, c: Chuyen, luc: datetime) -> None:
+    """BR-26 (0.6): bắt đầu trong [dự kiến − CFG-33, dự kiến + CFG-34]; đi từ bãi tính theo giờ rời bãi. Ngoài khung
+    thì cần Điều phối xác nhận trước (cờ `cho_bat_dau_ngoai_khung`)."""
+    if c.cho_bat_dau_ngoai_khung:
+        return
+    b = vi_tri.bai(db)
+    du_kien = vi_tri.bat_dau(c, b.phut_den_kho if b else 0)
+    som, tre = int(cau_hinh.lay(db, "CFG-33")), int(cau_hinh.lay(db, "CFG-34"))
+    if not du_kien - timedelta(minutes=som) <= luc <= du_kien + timedelta(minutes=tre):
+        gio = du_kien.astimezone(GIO_VN).strftime("%H:%M %d/%m")
+        raise LoiNghiepVu(
+            "BR-26",
+            f"Chuyến {c.ma_chuyen} dự kiến bắt đầu {gio}; chỉ bắt đầu được từ {som} phút trước tới {tre} phút sau, "
+            "ngoài khung cần Điều phối xác nhận",
+        )
+
+
 def bat_dau(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) -> None:
     duoi = luu_tru.kiem_anh(anh)
     c = _chuyen_cua_toi(db, nd, chuyen_id, khoa=True)  # bấm hai lần: lần sau đợi rồi thấy DANG_CHAY → 409
     _can_trang_thai(c, "DA_CHOT", "bắt đầu")
-    if c.khoi_hanh_du_kien.astimezone(GIO_VN).date() != hom_nay_vn():  # sớm giờ trong cùng ngày vẫn được
-        ngay = c.khoi_hanh_du_kien.astimezone(GIO_VN).strftime("%d/%m/%Y")
-        raise LoiNghiepVu("BR-26", f"Chuyến {c.ma_chuyen} chạy ngày {ngay}, chỉ bắt đầu được trong ngày đó")
+    luc = bay_gio()
+    khung_bat_dau(db, c, luc)
 
     xe = db.get(Xe, c.xe_id, with_for_update=True)
     tx = db.get(TaiXe, c.tai_xe_id, with_for_update=True)
@@ -160,10 +179,11 @@ def bat_dau(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) -> 
         raise LoiNghiepVu("BR-26", tb, 409)
 
     # Giấy tờ có thể hết hạn sau lúc lập chuyến: kiểm lại BR-11…15 bằng đúng hàm của UC-11
-    ngay_ket_thuc = c.ket_thuc_du_kien.astimezone(GIO_VN).date()
+    ngay_ket_thuc = vi_tri.hoan_thanh(c).astimezone(GIO_VN).date()  # 0.6: hạn giấy tờ so với ngày hoàn thành
     vp = xet_xe(XeXet(xe.bien_so, xe.trang_thai, xe.han_dang_kiem, xe.han_bao_hiem), ngay_ket_thuc) + xet_tai_xe(
         TaiXeXet(nd.ho_ten, tx.trang_thai, tx.hang_gplx, tx.han_gplx), ngay_ket_thuc, xe.ktt_toan_bo_kg
     )
+    vp += xet_bat_dau(db, c, xe, tx, nd.ho_ten, luc)  # vị trí, khoảng cách sau chuyến trước theo giờ thật
     if vp:
         raise LoiNghiepVu(vp[0]["ma"], "Không bắt đầu được chuyến, báo Điều phối", chi_tiet=vp)
 
@@ -174,7 +194,7 @@ def bat_dau(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) -> 
     if km < san:
         raise LoiNghiepVu("BR-70", f"Km bắt đầu {km:,} nhỏ hơn km đã ghi của xe {xe.bien_so} ({san:,})")
 
-    c.km_bat_dau, c.khoi_hanh_thuc_te = km, bay_gio()  # giờ máy chủ, không nhận giờ từ điện thoại
+    c.km_bat_dau, c.khoi_hanh_thuc_te = km, luc  # giờ máy chủ, không nhận giờ từ điện thoại
     _chuyen_trang_thai(db, c, nd, "DANG_CHAY", anh, duoi, "ANH_KM_BAT_DAU")
 
 

@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, Numeric, String, func
+from sqlalchemy import ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -39,6 +39,7 @@ class TaiXe(Base):
     han_gplx: Mapped[date]  # BR-15
     sdt: Mapped[str] = mapped_column(String(15))
     trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")
+    kho_goc_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # vị trí ban đầu (BR-75); trống = ở bãi
 
 
 class Xe(Base):
@@ -54,6 +55,7 @@ class Xe(Base):
     dinh_muc_lit_100km: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     km_dong_ho: Mapped[int] = mapped_column(default=0)  # BR-70
     trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")
+    kho_goc_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # vị trí ban đầu (BR-74); trống = ở bãi
 
 
 class Nut(Base):
@@ -61,10 +63,24 @@ class Nut(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ten: Mapped[str] = mapped_column(String(100))
-    tinh: Mapped[str] = mapped_column(String(50))  # tra bảng giá
-    loai: Mapped[str] = mapped_column(String(10))  # TINH|KHO
+    tinh: Mapped[str] = mapped_column(String(50))  # khu vực của kho; tra bảng giá 0.5
+    loai: Mapped[str] = mapped_column(String(10))  # 0.6: mọi nút là KHO (TINH chỉ còn ở dữ liệu 0.5)
+    dia_chi: Mapped[str | None] = mapped_column(String(300))
+    trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")  # BR-60
     lat: Mapped[Decimal | None] = mapped_column(ToaDo)
     lng: Mapped[Decimal | None] = mapped_column(ToaDo)
+
+
+class Bai(Base):
+    """Bãi xe (nghiep-vu.md mục 2, A11): nơi xe đậu khi chưa chạy hoặc bảo dưỡng, gắn với một kho."""
+
+    __tablename__ = "bai"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ten: Mapped[str] = mapped_column(String(100))
+    nut_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))  # kho gắn bãi
+    phut_den_kho: Mapped[int]
+    km_den_kho: Mapped[int]
 
 
 class Tuyen(Base):
@@ -78,6 +94,7 @@ class Tuyen(Base):
     dm_boc_xep: Mapped[int]
     dm_luong_tai_xe: Mapped[int]  # lương khoán mỗi chuyến
     trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")
+    tuyen_ve_id: Mapped[int | None] = mapped_column(ForeignKey("tuyen.id"))  # hai chiều trỏ nhau
 
 
 class TuyenNut(Base):
@@ -106,21 +123,16 @@ class BangGia(Base):
     __tablename__ = "bang_gia"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    tinh_lay: Mapped[str] = mapped_column(String(50))
-    tinh_giao: Mapped[str] = mapped_column(String(50))
+    # 0.6 (BR-48): giá theo cặp kho gửi – kho nhận
+    kho_lay_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
+    kho_giao_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
     don_gia_kg: Mapped[int]
     cuoc_toi_thieu: Mapped[int]
     hieu_luc_tu: Mapped[date]
 
 
-# Một cặp tỉnh (không phân biệt hoa thường) chỉ có một mức giá mỗi ngày hiệu lực (UC-07-AC2)
-Index(
-    "uq_bang_gia_cap_tinh_ngay",
-    func.lower(BangGia.tinh_lay),
-    func.lower(BangGia.tinh_giao),
-    BangGia.hieu_luc_tu,
-    unique=True,
-)
+# Một cặp kho chỉ có một mức giá mỗi ngày hiệu lực (UC-07-AC2)
+Index("uq_bang_gia_cap_kho_ngay", BangGia.kho_lay_id, BangGia.kho_giao_id, BangGia.hieu_luc_tu, unique=True)
 
 
 class CauHinh(Base):

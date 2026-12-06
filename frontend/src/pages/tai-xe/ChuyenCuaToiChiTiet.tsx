@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { theoKho } from '../../lichTrinhTheoKho'
 import { Link, useParams } from 'react-router-dom'
 import { LoiApi } from '../../api/goi'
 import ChonTep from '../../ChonTep'
@@ -162,24 +163,23 @@ export default function ChuyenCuaToiChiTiet() {
                   ))}
                 </div>
                 <div className="mo-chu">
-                  Xong {soXong} / {c.lich_trinh.length} điểm
+                  Xong {soXong} / {c.lich_trinh.length} việc
                 </div>
               </div>
             )}
             {keTiep && (
               <div className="ke">
                 <div className="luc">
-                  <span>Điểm kế tiếp · {keTiep.viec === 'LAY' ? 'Lấy hàng' : 'Giao hàng'}</span>
-                  <span>dự kiến {gio(keTiep.eta)}</span>
+                  <span>Việc kế tiếp · {keTiep.viec === 'LAY' ? 'Nhận hàng' : 'Giao hàng'}</span>
+                  <span>tới kho {gio(keTiep.eta)}</span>
                 </div>
-                <strong>{keTiep.nut}</strong>
+                <strong>Kho {keTiep.nut}</strong>
                 <p>
-                  {keTiep.dia_chi} · {keTiep.so_kien} kiện ·{' '}
-                  <span className="khong-ngat">{keTiep.ma_don}</span>
+                  {keTiep.so_kien} kiện · <span className="khong-ngat">{keTiep.ma_don}</span>
                 </p>
                 <div className="ke-nut">
                   <button type="button" className="nut-to" onClick={() => toi(idDiem(keTiep))}>
-                    {keTiep.viec === 'LAY' ? 'Tới điểm lấy' : 'Tới điểm, giao hàng'}
+                    {keTiep.viec === 'LAY' ? 'Tới kho, nhận hàng' : 'Tới kho, giao hàng'}
                   </button>
                   <a className="nut-vien" href={`tel:${keTiep.sdt}`}>
                     Gọi {keTiep.nguoi_lien_he ?? keTiep.sdt}
@@ -222,65 +222,74 @@ export default function ChuyenCuaToiChiTiet() {
           <h2>Lịch trình</h2>
           {c.lich_trinh.length === 0 && <p className="trong">Chuyến chạy rỗng – không có đơn</p>}
           <ol className="lt lt-dt">
-            {c.lich_trinh.map((p) => (
-              <li
-                key={`${p.viec}-${p.don_id}`}
-                id={idDiem(p)}
-                className={
-                  xongDiem(p)
-                    ? 'xong'
-                    : nhan(p) === 'Thất bại'
-                      ? 'hong'
-                      : p === keTiep
-                        ? 'toi'
-                        : undefined
-                }
-              >
+            {/* Story D2: mỗi kho một điểm dừng (dòng đầu kho), dưới là từng việc nhận / giao */}
+            {theoKho(c.lich_trinh).flatMap((k) => [
+              <li key={`kho-${k.viec[0].thu_tu}`} className="kho-dau">
                 <i aria-hidden="true" />
-                <div className="the">
-                  <div className="the-dau">
-                    <strong>
-                      {gio(p.eta)} · {p.viec === 'LAY' ? 'Lấy' : 'Giao'} tại {p.nut}
-                    </strong>
-                    <span className="nhan xam">{nhan(p)}</span>
-                  </div>
-                  <div>
-                    <span className="bien-so">{p.ma_don}</span> · {p.ten_khach}
-                    {p.mo_ta && ` · ${p.mo_ta}`}
-                  </div>
-                  <div className="ghi-chu">
-                    {Number(p.kg).toLocaleString('vi-VN')} kg ·{' '}
-                    {Number(p.m3).toLocaleString('vi-VN')} m³ · {p.so_kien} kiện
-                  </div>
-                  <div>{p.dia_chi}</div>
-                  <div>
-                    {p.nguoi_lien_he && `${p.nguoi_lien_he} · `}
-                    <a href={`tel:${p.sdt}`}>{p.sdt}</a>
-                    <NutChep chu={p.sdt} />
-                  </div>
-                  <div className="ghi-chu">
-                    {p.viec === 'GIAO'
-                      ? `Hạn giao ${ngayGio(p.han_giao)}`
-                      : p.lay_tu && p.lay_den
-                        ? `Khung lấy ${gio(p.lay_tu)}–${gio(p.lay_den)}`
-                        : 'Lấy cả ngày'}
-                  </div>
-                  {c.trang_thai === 'DANG_CHAY' &&
-                    p.viec === 'LAY' &&
-                    p.trang_thai_don === 'DA_GHEP' && (
-                      <KhongLay maDon={p.ma_don} onXong={xongQuet} />
-                    )}
-                  {c.trang_thai === 'DANG_CHAY' &&
-                    p.viec === 'GIAO' &&
-                    p.trang_thai_don === 'DA_LAY' && (
-                      <div className="giao-nut">
-                        <GiaoHang maDon={p.ma_don} onXong={xongQuet} />
-                        <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
-                      </div>
-                    )}
+                <div>
+                  <strong>
+                    {gio(k.viec[0].eta)} · Kho {k.nut}
+                  </strong>
+                  {k.viec[0].roi && (
+                    <small>
+                      dừng {k.viec[0].phut_dung}′ · rời {gio(k.viec[0].roi)} · {k.viec.length} việc
+                    </small>
+                  )}
                 </div>
-              </li>
-            ))}
+              </li>,
+              ...k.viec.map((p) => (
+                <li
+                  key={`${p.viec}-${p.don_id}`}
+                  id={idDiem(p)}
+                  className={
+                    xongDiem(p)
+                      ? 'xong'
+                      : nhan(p) === 'Thất bại'
+                        ? 'hong'
+                        : p === keTiep
+                          ? 'toi'
+                          : undefined
+                  }
+                >
+                  <i aria-hidden="true" />
+                  <div className="the">
+                    <div className="the-dau">
+                      <strong>{p.viec === 'LAY' ? 'Nhận hàng' : 'Giao hàng'}</strong>
+                      <span className="nhan xam">{nhan(p)}</span>
+                    </div>
+                    <div>
+                      <span className="bien-so">{p.ma_don}</span> · {p.ten_khach}
+                      {p.mo_ta && ` · ${p.mo_ta}`}
+                    </div>
+                    <div className="ghi-chu">
+                      {Number(p.kg).toLocaleString('vi-VN')} kg ·{' '}
+                      {Number(p.m3).toLocaleString('vi-VN')} m³ · {p.so_kien} kiện
+                    </div>
+                    <div>
+                      {p.nguoi_lien_he && `${p.nguoi_lien_he} · `}
+                      <a href={`tel:${p.sdt}`}>{p.sdt}</a>
+                      <NutChep chu={p.sdt} />
+                    </div>
+                    {p.viec === 'GIAO' && (
+                      <div className="ghi-chu">Hạn giao {ngayGio(p.han_giao)}</div>
+                    )}
+                    {c.trang_thai === 'DANG_CHAY' &&
+                      p.viec === 'LAY' &&
+                      p.trang_thai_don === 'DA_GHEP' && (
+                        <KhongLay maDon={p.ma_don} onXong={xongQuet} />
+                      )}
+                    {c.trang_thai === 'DANG_CHAY' &&
+                      p.viec === 'GIAO' &&
+                      p.trang_thai_don === 'DA_LAY' && (
+                        <div className="giao-nut">
+                          <GiaoHang maDon={p.ma_don} onXong={xongQuet} />
+                          <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
+                        </div>
+                      )}
+                  </div>
+                </li>
+              )),
+            ])}
           </ol>
 
           {/* Các khối cuối: cách đều, canh cùng mép với thẻ lịch trình (Kiệt góp ý G3) */}
@@ -291,7 +300,7 @@ export default function ChuyenCuaToiChiTiet() {
                 <div className="the form-km khoa">
                   <strong>Kết thúc chuyến</strong>
                   <p className="ghi-chu">
-                    Còn {conDiem} điểm chưa xong. Giao hoặc báo không giao được hết rồi mới kết thúc
+                    Còn {conDiem} việc chưa xong. Giao hoặc báo không giao được hết rồi mới kết thúc
                     chuyến.
                   </p>
                 </div>

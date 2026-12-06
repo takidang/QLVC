@@ -15,6 +15,7 @@ from app.modules.chuyen.schemas import (
     ChuyenNgay,
     ChuyenRa,
     ChuyenVao,
+    DieuXeVao,
     DongSuCoVao,
     GhepVao,
     HuyVao,
@@ -50,6 +51,12 @@ def tai_xe_kha_dung(tuyen_id: int, khoi_hanh: AwareDatetime, db: Db, xe_id: int 
 @router.post("", response_model=ChuyenRa, status_code=201)
 def tao(vao: ChuyenVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return service.lay(db, service.tao(db, vao, nd))
+
+
+@router.post("/dieu-xe", response_model=ChuyenRa, status_code=201)
+def tao_dieu_xe(vao: DieuXeVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """D1-AC8, BR-77: chuyến điều xe rỗng tới kho khác hoặc về bãi."""
+    return service.lay(db, service.tao_dieu_xe(db, vao, nd))
 
 
 @router.get("", response_model=DanhSach[ChuyenNgay], dependencies=[XEM])
@@ -105,12 +112,18 @@ def go(chuyen_id: int, vao: GhepVao, db: Db, nd: Annotated[NguoiDung, Depends(DI
 @router.post("/{chuyen_id}/chot", response_model=ChuyenChiTiet)
 def chot(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)], vao: ChotVao | None = None):
     vao = vao or ChotVao()
-    return service.chot(db, chuyen_id, vao.xac_nhan_chay_rong, vao.xac_nhan_lai_am, nd)
+    return service.chot(db, chuyen_id, vao.xac_nhan_chay_rong, vao.xac_nhan_lai_am, nd, vao.kho_cuoi_id)
 
 
 @router.post("/{chuyen_id}/mo-chot", response_model=ChuyenChiTiet)
 def mo_chot(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return service.mo_chot(db, chuyen_id, nd)
+
+
+@router.post("/{chuyen_id}/cho-bat-dau", response_model=ChuyenChiTiet)
+def cho_bat_dau(chuyen_id: int, vao: HuyVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """BR-26: Điều phối xác nhận cho tài xế bắt đầu ngoài khung giờ, bắt buộc lý do."""
+    return service.cho_bat_dau(db, chuyen_id, vao.ly_do, nd)
 
 
 @router.post("/{chuyen_id}/huy", response_model=ChuyenChiTiet)
@@ -120,7 +133,7 @@ def huy(chuyen_id: int, vao: HuyVao, db: Db, nd: Annotated[NguoiDung, Depends(DI
 
 @router.post("/{chuyen_id}/ket-thuc-su-co", response_model=ChuyenChiTiet)
 def ket_thuc_su_co(chuyen_id: int, vao: KetThucSuCoVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
-    return theo_doi.ket_thuc_su_co(db, chuyen_id, vao.ly_do, vao.km_ket_thuc, nd)
+    return theo_doi.ket_thuc_su_co(db, chuyen_id, vao.ly_do, vao.km_ket_thuc, nd, vao.nut_dung_id)
 
 
 # Sự cố do tài xế báo ở UC-33 (Kiệt); Điều phối đóng ở UC-32. Đặt trong module chuyến, không tạo module su_co

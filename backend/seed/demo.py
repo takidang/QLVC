@@ -148,7 +148,7 @@ class DanhMuc:
 
 def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
     for ten, tinh, lat, lng in NUT:
-        _kiem(dp.post("/api/nut", json={"ten": ten, "tinh": tinh, "loai": "TINH", "lat": lat, "lng": lng}))
+        _kiem(dp.post("/api/nut", json={"ten": ten, "tinh": tinh, "loai": "KHO", "lat": lat, "lng": lng}))
     nut = {n["ten"]: n["id"] for n in _kiem(dp.get("/api/nut?so_dong=100"))["du_lieu"]}
     da_co_gia: set[tuple[str, str]] = set()
     for ma, ten, diem, dau, cau, boc, luong in TUYEN:
@@ -176,8 +176,8 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                     continue
                 da_co_gia.add((lay, giao))
                 vao = {
-                    "tinh_lay": lay,
-                    "tinh_giao": giao,
+                    "kho_lay_id": nut[lay],
+                    "kho_giao_id": nut[giao],
                     "don_gia_kg": DON_GIA[giao] - (DON_GIA.get(lay, 0) // 2),
                     "cuoc_toi_thieu": 150000,
                     "hieu_luc_tu": (hom_nay - timedelta(days=60)).isoformat(),
@@ -197,6 +197,7 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                     "han_bao_hiem": han,
                     "dinh_muc_lit_100km": str(DINH_MUC_LIT),
                     "km_dong_ho": 100000,
+                    "kho_goc_id": nut["TP.HCM"],  # 0.6: vị trí ban đầu (BR-74)
                 },
             )
         )
@@ -213,6 +214,7 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                         "hang_gplx": "C",
                         "han_gplx": han,
                         "sdt": f"09120000{i:02d}",
+                        "kho_goc_id": nut["TP.HCM"],  # 0.6: vị trí ban đầu (BR-75)
                     },
                 )
             )
@@ -222,6 +224,12 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
 
 def doc_danh_muc(dp: TestClient) -> DanhMuc:
     nut = {n["ten"]: n["id"] for n in _kiem(dp.get("/api/nut?so_dong=100"))["du_lieu"]}
+    tuyen = {t["ma"]: t for t in _kiem(dp.get("/api/tuyen?so_dong=100"))["du_lieu"]}
+    # 0.6: mỗi tuyến có tuyến về (CSDL demo cũ chưa có thì tạo)
+    for ma, ten, *_ in TUYEN:
+        if ma in tuyen and tuyen[ma].get("tuyen_ve_id") is None and f"{ma}-V" not in tuyen:
+            ten_ve = " – ".join(reversed(ten.split(" – ")))
+            _kiem(dp.post(f"/api/tuyen/{tuyen[ma]['id']}/tuyen-ve", json={"ma": f"{ma}-V", "ten": ten_ve}))
     tuyen = {t["ma"]: t for t in _kiem(dp.get("/api/tuyen?so_dong=100"))["du_lieu"]}
     xe = [x for x in _kiem(dp.get("/api/xe?so_dong=100"))["du_lieu"] if x["bien_so"] in dict(XE)]
     tx = {t["ten_dang_nhap"]: t for t in _kiem(dp.get("/api/tai-xe?so_dong=100"))["du_lieu"]}
@@ -295,10 +303,11 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
                     "m3": str(max(1, kg // 300)),
                     "so_kien": max(1, kg // 100),
                     "nut_lay_id": dm.nut[lay],
-                    "dia_chi_lay": f"Kho {lay}",
                     "sdt_lay": f"0908{so[0]:06d}",
                     "nut_giao_id": dm.nut[giao],
-                    "dia_chi_giao": f"{so[0]} Đường số {so[0] % 9 + 1}, {giao}",
+                    # BR-112: khách mang hàng tới kho gửi, kho ghi giờ nhận
+                    "kho_nhan_hang_luc": (kh - timedelta(hours=20, minutes=5)).isoformat(),
+                    "nguoi_nhan_tai_kho": f"Thủ kho {lay}",
                     "nguoi_nhan": _ten_nhan(so[0]),
                     "sdt_nhan": f"0938{so[0]:06d}",
                     "han_giao": (kh + timedelta(hours=10)).isoformat(),
@@ -433,8 +442,21 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
 # ---------- Lịch các ngày ----------
 
 
+def ve_tp_hcm(m: dict, dm: DanhMuc, ngay: date) -> None:
+    """0.6 (BR-74, 75, 77): 01:55 mọi xe, tài xế demo ở TP.HCM. Cách tạm của dữ liệu demo: Điều phối chỉnh vị trí,
+    có lý do; story dữ liệu demo sau đợt 1 thay bằng chuyến về thật. Chuyến sớm nhất trong ngày lúc 02:00
+    (chạy lệnh lúc 7:00, chuyến T−5h), chuyến muộn của ngày trước đã xong."""
+    dong_ho.dat(luc(ngay, 115))
+    ly_do = "Dữ liệu demo: xe, tài xế về TP.HCM qua đêm"
+    for doi_tuong, ds in (("XE", dm.xe), ("TAI_XE", dm.tai_xe)):
+        for x in ds:
+            vao = {"doi_tuong": doi_tuong, "doi_tuong_id": x["id"], "nut_id": dm.nut["TP.HCM"], "ly_do": ly_do}
+            _kiem(m["dp"].post("/api/vi-tri/chinh", json=vao))
+
+
 def ngay_truoc(m: dict, dm: DanhMuc, ngay: date, i: int, so: list[int]) -> None:
     """Hai chuyến đã quyết toán mỗi ngày; xe, tài xế xoay vòng."""
+    ve_tp_hcm(m, dm, ngay)
     t01 = [
         ("TP.HCM", "Cần Thơ", 1800, "GIAO"),
         ("TP.HCM", "Vĩnh Long", 1200, "GIAO"),
@@ -448,6 +470,7 @@ def ngay_truoc(m: dict, dm: DanhMuc, ngay: date, i: int, so: list[int]) -> None:
 
 def hom_nay(m: dict, dm: DanhMuc, ngay: date, t: int, so: list[int]) -> None:
     """Đủ trạng thái quanh giờ chạy lệnh `t` (phút từ 0 giờ): đang chạy trễ / có sự cố, vừa xong, sắp đi."""
+    ve_tp_hcm(m, dm, ngay)
     C = KichBan
     chay(
         m,
@@ -532,7 +555,8 @@ def hom_nay(m: dict, dm: DanhMuc, ngay: date, t: int, so: list[int]) -> None:
         so,
     )
     chay(m, dm, ngay, C("T03", 3, 5, t + 120, [("TP.HCM", "Đồng Nai", 700, "GIAO")], "LAP"), so)
-    chay(m, dm, ngay, C("T02", 6, 3, t + 180, [], "HUY"), so)
+    # Chuyến về của X3, tài xế 3 sau T03 (0.6: đi từ Đồng Nai, nơi xe và người đang đứng), rồi hủy
+    chay(m, dm, ngay, C("T03-V", 2, 3, t + 180, [], "HUY"), so)
     # Đơn còn chờ ghép cho Điều phối thử ghép
     dong_ho.dat(luc(ngay, t - 30))
     for i, (lay, giao, kg) in enumerate(
@@ -553,10 +577,8 @@ def hom_nay(m: dict, dm: DanhMuc, ngay: date, t: int, so: list[int]) -> None:
                     "m3": "2",
                     "so_kien": 4,
                     "nut_lay_id": dm.nut[lay],
-                    "dia_chi_lay": f"Kho {lay}",
                     "sdt_lay": f"0908{so[0]:06d}",
                     "nut_giao_id": dm.nut[giao],
-                    "dia_chi_giao": f"{so[0]} Lê Lợi, {giao}",
                     "nguoi_nhan": _ten_nhan(i),
                     "sdt_nhan": f"0938{so[0]:06d}",
                     "han_giao": luc(ngay + timedelta(days=1), 18 * 60).isoformat(),
@@ -600,7 +622,10 @@ def ket_thuc_chuyen_treo(dp: TestClient, nay: date) -> int:
         gio_ket = min(datetime.fromisoformat(c["ket_thuc_du_kien"]), dau - timedelta(minutes=1))
         dong_ho.dat(max(gio_ket, datetime.fromisoformat(c["khoi_hanh_du_kien"])))
         ly_do = "Dữ liệu demo: kết thúc chuyến của ngày trước khi nạp ngày mới"
-        _kiem(dp.post(f"/api/chuyen/{c['id']}/ket-thuc-su-co", json={"ly_do": ly_do}))
+        hcm = next(n["id"] for n in _kiem(dp.get("/api/nut?so_dong=100"))["du_lieu"] if n["ten"] == "TP.HCM")
+        _kiem(dp.post(f"/api/chuyen/{c['id']}/ket-thuc-su-co", json={"ly_do": ly_do, "nut_dung_id": hcm}))
+        # Hàng đã lấy còn trên xe (BR-68, 69): dỡ ở kho TP.HCM, kho ký giữ
+        _kiem(dp.post("/api/vi-tri/do-hang", json={"xe_id": c["xe_id"], "nut_id": hcm}))
     return len(treo)
 
 

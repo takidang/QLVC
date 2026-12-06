@@ -3,9 +3,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.kieu import ChuBatBuoc
-
-Tinh = Annotated[ChuBatBuoc, Field(max_length=50)]
 DonGia = Annotated[int, Field(gt=0)]
 CuocToiThieu = Annotated[int, Field(ge=0)]
 
@@ -13,8 +10,8 @@ CuocToiThieu = Annotated[int, Field(ge=0)]
 class BangGiaVao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tinh_lay: Tinh
-    tinh_giao: Tinh
+    kho_lay_id: int
+    kho_giao_id: int
     don_gia_kg: DonGia
     cuoc_toi_thieu: CuocToiThieu
     hieu_luc_tu: date
@@ -23,8 +20,8 @@ class BangGiaVao(BaseModel):
 class BangGiaSua(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    tinh_lay: Tinh | None = None
-    tinh_giao: Tinh | None = None
+    kho_lay_id: int | None = None
+    kho_giao_id: int | None = None
     don_gia_kg: DonGia | None = None
     cuoc_toi_thieu: CuocToiThieu | None = None
     hieu_luc_tu: date | None = None
@@ -39,11 +36,11 @@ class BangGiaSua(BaseModel):
 
 
 class BangGiaRa(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
-    tinh_lay: str
-    tinh_giao: str
+    kho_lay_id: int
+    ten_kho_lay: str
+    kho_giao_id: int
+    ten_kho_giao: str
     don_gia_kg: int
     cuoc_toi_thieu: int
     hieu_luc_tu: date

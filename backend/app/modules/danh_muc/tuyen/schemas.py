@@ -46,6 +46,19 @@ class TuyenSua(BaseModel):
         return self
 
 
+class TuyenVeVao(BaseModel):
+    """Tạo tuyến về (D1-AC4): mã, tên; định mức bỏ trống thì chép từ tuyến đi."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ma: Annotated[ChuBatBuoc, Field(max_length=20)]
+    ten: Annotated[ChuBatBuoc, Field(max_length=100)]
+    dm_dau: Tien | None = None
+    dm_cau_duong: Tien | None = None
+    dm_boc_xep: Tien | None = None
+    dm_luong_tai_xe: Tien | None = None
+
+
 class NutTuyenRa(BaseModel):
     thu_tu: int
     nut_id: int
@@ -65,6 +78,7 @@ class TuyenRa(BaseModel):
     dm_boc_xep: int
     dm_luong_tai_xe: int
     trang_thai: str
+    tuyen_ve_id: int | None = None
     nut: list[NutTuyenRa]
     tong_phut: int
     tong_km: int

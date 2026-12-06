@@ -65,7 +65,7 @@ def sua(db: Session, don_id: int, vao: DonSua, nguoi: NguoiDung) -> dict:
         setattr(d, k, v)
     # BR-31 trên đơn sau khi sửa; hạn giao không đổi thì không bắt sau thời điểm sửa (quyết định 4)
     luc = bay_gio() if "han_giao" in thay else datetime.min.replace(tzinfo=UTC)
-    kiem_br31_don_hop_le(d.dia_chi_lay, d.dia_chi_giao, d.lay_tu, d.lay_den, d.han_giao, luc)
+    kiem_br31_don_hop_le(d.nut_lay_id, d.nut_giao_id, d.han_giao, luc)
 
     if khoa_chuyen:
         c, xe, tx = khoa_chuyen
@@ -73,7 +73,7 @@ def sua(db: Session, don_id: int, vao: DonSua, nguoi: NguoiDung) -> dict:
         ket_thuc, vp = chuyen.xet_ca_chuyen(db, c, xe, tx, cu, {d.id})
         if vp:
             raise LoiNghiepVu("VI_PHAM_SUA", "Sửa làm chuyến vi phạm quy tắc, chưa sửa", chi_tiet=vp)
-        c.ket_thuc_du_kien = ket_thuc
+        chuyen.dat_ket_thuc(c, ket_thuc, int(chuyen.cau_hinh.lay(db, "CFG-05")))
 
     # Cước tính lại từ bản sao đã chốt trên đơn, không đọc bảng giá hiện tại (BR-32, 33, 46…48)
     kl_tc = kl_tinh_cuoc(d.kg, kl_quy_doi(d.m3, d.he_so_quy_doi_chot))

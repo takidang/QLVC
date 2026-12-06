@@ -9,7 +9,9 @@ export type DiemCuaToi = {
   thu_tu: number
   nut: string
   viec: 'LAY' | 'GIAO'
-  eta: string
+  eta: string // giờ tới kho (mọi việc cùng kho chung giờ)
+  roi: string | null // giờ rời kho dự kiến
+  phut_dung: number
   don_id: number
   ma_don: string
   ten_khach: string
@@ -19,11 +21,8 @@ export type DiemCuaToi = {
   so_kien: number
   trang_thai_don: string
   da_lay: boolean // đã quét lấy trong chuyến này
-  dia_chi: string
   nguoi_lien_he: string | null
   sdt: string
-  lay_tu: string | null
-  lay_den: string | null
   han_giao: string
 }
 export type ChuyenCuaToiChiTiet = ChuyenCuaToi & {

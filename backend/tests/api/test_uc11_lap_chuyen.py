@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.main import app
 from app.models import Chuyen, LichSuTrangThai, NguoiDung, TaiXe, Tuyen, TuyenNut, Xe
 from app.models import Nut as NutModel
+from tests.conftest import dat_kho_goc
 
 # Ngày chạy ở tương lai (Thứ Ba) để không bị chặn "giờ đã qua"; số liệu tuyến, xe theo kịch bản mục 11
 KH = "2030-10-22T06:00:00+07:00"
@@ -67,6 +68,8 @@ def kb(db):
         "binh": tai_xe("Bình", "B"),
         "dung": tai_xe("Dũng", "C"),
     }
+    db.flush()
+    dat_kho_goc(db, nut[0].id)
     db.commit()
     return {k: v.id for k, v in ds.items()}
 
@@ -91,7 +94,8 @@ def test_uc11_ac6_lap_chuyen(client, dang_nhap_voi, db, kb):
     c = r.json()
     assert c["trang_thai"] == "LAP"
     assert c["ma_chuyen"] == "CH-301022-01"
-    assert datetime.fromisoformat(c["ket_thuc_du_kien"]) == datetime.fromisoformat("2030-10-22T11:30:00+07:00")
+    # 0.6 (BR-64, 76): người chạy tiếp được sau hoàn thành + CFG-05 = 06:00 + 270′ + 120′
+    assert datetime.fromisoformat(c["ket_thuc_du_kien"]) == datetime.fromisoformat("2030-10-22T12:30:00+07:00")
     assert (c["ma_tuyen"], c["bien_so"], c["ten_tai_xe"]) == ("T01", "51C-111.11", "An")
 
     chuyen = db.get(Chuyen, c["id"])
@@ -122,13 +126,16 @@ def test_uc11_ac7_vi_pham_bao_du(client, dang_nhap_voi, db, kb):
 
 def test_uc11_ac7_trung_lich_xe_va_tai_xe(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
-    assert lap(client, kb).status_code == 201  # [06:00, 11:30)
+    assert lap(client, kb).status_code == 201  # xe chiếm [06:00, 11:00), An chiếm [06:00, 12:30) (0.6, BR-76)
     r = lap(client, kb, tai_xe_id=kb["dung"], khoi_hanh_du_kien="2030-10-22T10:00:00+07:00")
     assert (r.status_code, r.json()["ma"]) == (422, "BR-16")  # TC-BR16-01
     r = lap(client, kb, xe_id=kb["x4"], khoi_hanh_du_kien="2030-10-22T11:00:00+07:00")
     assert (r.status_code, r.json()["ma"]) == (422, "BR-17")  # TC-BR17-01
-    assert lap(client, kb, khoi_hanh_du_kien="2030-10-22T11:30:00+07:00").status_code == 201  # biên nửa mở
-    assert dem(db) == 2
+    # 0.6: hết trùng lịch thì X1 đang ở Cần Thơ, không chạy T01 từ TP.HCM được (BR-74). Biên nửa mở của BR-16, 17
+    # kiểm ở story D1 (tuyến về)
+    r = lap(client, kb, tai_xe_id=kb["dung"], khoi_hanh_du_kien="2030-10-22T11:00:00+07:00")
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-74")
+    assert dem(db) == 1
 
 
 def test_uc11_ac7_chuyen_huy_khong_tinh(client, dang_nhap_voi, db, kb):
@@ -255,7 +262,11 @@ def test_uc11_ac11_phan_quyen(client, dang_nhap_voi, db, kb, vai_tro, lap_ma, kh
     dang_nhap_voi("DIEU_PHOI")
     co_san = lap(client, kb).json()["id"]  # chuyến có sẵn để thử xem chi tiết
     dang_nhap_voi(vai_tro)
-    assert lap(client, kb, khoi_hanh_du_kien="2030-10-23T06:00:00+07:00").status_code == lap_ma
+    # Xe, tài xế khác: X1, An đã ở Cần Thơ sau chuyến có sẵn (BR-74, 75)
+    assert (
+        lap(client, kb, khoi_hanh_du_kien="2030-10-23T06:00:00+07:00", xe_id=kb["x4"], tai_xe_id=kb["dung"]).status_code
+        == lap_ma
+    )
     p = {"tuyen_id": kb["t01"], "khoi_hanh": KH}
     assert client.get("/api/chuyen/xe-kha-dung", params=p).status_code == kha_dung_ma
     assert client.get("/api/chuyen/tai-xe-kha-dung", params=p).status_code == kha_dung_ma

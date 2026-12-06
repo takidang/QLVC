@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.modules.danh_muc.tuyen import service
-from app.modules.danh_muc.tuyen.schemas import TuyenRa, TuyenSua, TuyenVao
+from app.modules.danh_muc.tuyen.schemas import TuyenRa, TuyenSua, TuyenVao, TuyenVeVao
 from app.phan_trang import DanhSach, PhanTrang, phan_trang
 
 router = APIRouter(prefix="/api/tuyen", tags=["tuyen"], dependencies=[Depends(can_vai_tro("DIEU_PHOI"))])
@@ -32,6 +32,12 @@ def tao(vao: TuyenVao, db: Db):
 @router.get("/{tuyen_id}", response_model=TuyenRa)
 def chi_tiet(tuyen_id: int, db: Db):
     return service.lay(db, tuyen_id)
+
+
+@router.post("/{tuyen_id}/tuyen-ve", response_model=TuyenRa, status_code=201)
+def tao_tuyen_ve(tuyen_id: int, vao: TuyenVeVao, db: Db):
+    """D1-AC4: tạo tuyến về từ tuyến đi."""
+    return service.lay(db, service.tao_tuyen_ve(db, tuyen_id, vao))
 
 
 @router.patch("/{tuyen_id}", response_model=TuyenRa)
