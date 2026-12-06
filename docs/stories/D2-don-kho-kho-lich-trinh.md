@@ -1,6 +1,6 @@
 # D2: Đơn kho → kho, giá cặp kho, lịch trình theo kho, tải theo đoạn (đợt 1, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm · duyệt 05/12/2026, Kiệt: "duyệt" – 13 AC, 9 quyết định như đề xuất; trung chuyển giữ như đặc tả (không có tuyến nối thẳng thì từ chối, hướng phát triển)
+- **Trạng thái:** Hoàn thành 06/12/2026 – 13/13 AC đạt (PR #129 gộp `dev`; Tài review, thử AC13) · duyệt 05/12/2026, Kiệt: "duyệt" – 13 AC, 9 quyết định như đề xuất; trung chuyển giữ như đặc tả (không có tuyến nối thẳng thì từ chối, hướng phát triển)
 - **Tác nhân:** Điều phối (tạo, sửa đơn, ghép, chốt), Quản lý (bảng giá), Tài xế (xem lịch trình), Khách (tra cứu)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 2 (Đơn hàng, Lộ trình dừng, Tải theo đoạn, Tuyến nối thẳng), 2.1 (Cước, Phút dừng tại kho, Giờ tới kho, Giờ rời kho, Hoàn thành dự kiến, Tải khi rời kho k), 3 (CFG-08, 11, 18), 4: BR-01…06, 20, 31, 34, 48, 63, 67, 112; 12 kịch bản K1, K2, K3, K12; 13.3 (ảnh hưởng T11)
 - **Ca test:** `docs/ca-test-br-0.6.md` (bản Tài duyệt), 22 ca cột Story = D2

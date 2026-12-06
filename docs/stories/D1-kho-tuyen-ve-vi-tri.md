@@ -1,6 +1,6 @@
 # D1: Kho, tuyến về, vị trí xe và người (đợt 1, phần Kiệt, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm · duyệt 05/12/2026, Kiệt: "duyệt" – 14 AC, 8 quyết định như đề xuất. Bảng "Migration chung" báo Tài kiểm phần cột của Tài
+- **Trạng thái:** Hoàn thành 06/12/2026 – 14/14 AC đạt (PR #128 gộp `dev`; Tài review, thử AC14) · duyệt 05/12/2026, Kiệt: "duyệt" – 14 AC, 8 quyết định như đề xuất. Bảng "Migration chung" báo Tài kiểm phần cột của Tài
 - **Tác nhân:** Quản lý, Điều phối (danh mục, lập chuyến, chỉnh vị trí); Tài xế (bắt đầu, kết thúc chuyến điều xe)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 1 (A9, A11), 2 (Kho, Bãi, Tuyến về, Giờ khởi hành, Kho cuối chuyến, Nơi giữ hàng), 2.1 (Được chạy tiếp từ, Khoảng chiếm, Định mức của chuyến), 3 (CFG-05, 27), 4 nhóm I (BR-74…78), BR-16, 17, 22, 23, 26, 60, 64, 68, 71; 12 kịch bản K6, K9 (định mức), K10 (sự cố); 13.4 chia việc
 - **Quy tắc nghiệp vụ liên quan:** BR-74, 75, 76, 77, 78; sửa BR-16, 17, 22, 23, 26 (khung giờ, giờ rời bãi), 60, 64, 68, 71
