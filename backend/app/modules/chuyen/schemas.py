@@ -165,6 +165,32 @@ class SuCoRa(BaseModel):
     luc: datetime
 
 
+class DiemDungRa(BaseModel):
+    """Một kho có việc của chuyến đang chạy (D3): giờ tới dự kiến, giờ tới mới (BR-73), tới / rời thật (BR-98)."""
+
+    nut_id: int
+    nut: str
+    thu_tu: int
+    gio_du_kien: datetime
+    gio_toi_moi: datetime
+    toi_luc: datetime | None
+    roi_luc: datetime | None
+    tre_phut: int | None
+    tre: bool  # trễ quá CFG-09
+
+
+class TaiHienTai(BaseModel):
+    """BR-97: trên xe, giữ chỗ, còn nhận được (kg, m³), lúc số liệu đổi gần nhất."""
+
+    tren_xe_kg: Decimal
+    tren_xe_m3: Decimal
+    giu_cho_kg: Decimal
+    giu_cho_m3: Decimal
+    con_nhan_kg: Decimal
+    con_nhan_m3: Decimal
+    cap_nhat_luc: datetime | None
+
+
 class ChuyenChiTiet(ChuyenRa):
     """Tổng quan + thẻ Hàng (UC-13); cũng là kết quả của ghép, gỡ (api.md mục 3.1)."""
 
@@ -181,6 +207,8 @@ class ChuyenChiTiet(ChuyenRa):
     co: list[str] | None = None
     chong: list[str] | None = None
     ket_thuc_dang_chay: datetime | None = None
+    diem_dung: list[DiemDungRa] | None = None
+    tai_hien_tai: TaiHienTai | None = None
     ket_thuc_bat_thuong: bool | None = None
     ly_do_ket_thuc: str | None = None
     km_bat_dau: int | None = None

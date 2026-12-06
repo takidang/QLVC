@@ -1,6 +1,8 @@
 """Quét mã (UC-19 lấy, UC-20 giao): điện thoại gửi mã đơn, tọa độ, ảnh, chữ ký; giờ, quyền, trạng thái máy chủ quyết.
 
 Thứ tự theo so-do.md mục 9: không thuộc chuyến → 403, chuyến sai trạng thái → 409, đơn đã có kết quả → BR-45.
+0.6 (story D3): chỉ quét đơn của kho xe đang đứng (BR-38), giao trước nhận sau (BR-98), quét lấy cần ảnh và đúng số
+kiện (BR-39), đơn kho chưa ghi nhận hàng thì chọn lý do (BR-112).
 """
 
 import unicodedata
@@ -20,10 +22,12 @@ from app.models import (
     LyDo,
     NguoiDung,
     NhatKyTien,
+    Nut,
     PhaiThu,
     TaiXe,
     Tep,
 )
+from app.modules.chuyen import diem_dung
 from app.thoi_gian import bay_gio
 
 TEN_TRANG_THAI = {"DA_LAY": "đã lấy", "DA_GIAO": "đã giao", "THAT_BAI": "thất bại"}
@@ -44,6 +48,7 @@ LAP = {
     ("THAT_BAI", "GIAO_THAT_BAI"),
 }
 LY_DO_THEO_LOAI = {"KHONG_LAY": "LAY", "GIAO_THAT_BAI": "GIAO"}  # thất bại cần lý do đúng loại (BR-42)
+PHIA_LAY = ("LAY", "KHONG_LAY")
 Gps = tuple[Decimal, Decimal, Decimal | None]  # vĩ độ, kinh độ, độ chính xác (m)
 
 
@@ -57,6 +62,7 @@ def quet(
     ly_do_id: int | None,
     chu_ky: bytes | None = None,
     ten_nguoi_nhan: str | None = None,
+    so_kien: int | None = None,
 ) -> dict:
     ma = ma_don.strip().upper()
     tai_xe_id = db.scalar(select(TaiXe.id).where(TaiXe.nguoi_dung_id == nd.id))
@@ -92,8 +98,22 @@ def quet(
             ma_br, thong_diep, 409, chi_tiet=[{"ma": ma_br, "thong_diep": thong_diep, "trang_thai": d.trang_thai}]
         )
 
+    _o_kho(db, c, d, loai)
+
     ly_do = None
-    if loai in LY_DO_THEO_LOAI:
+    if loai == "LAY":
+        if not anh:
+            raise LoiNghiepVu("BR-39", "Quét lấy cần ít nhất 1 ảnh hàng", 422)
+        if so_kien != d.so_kien:
+            khai = "chưa nhập số kiện" if so_kien is None else f"đếm được {so_kien} kiện"
+            raise LoiNghiepVu(
+                "BR-39", f"Đơn {d.ma_don} có {d.so_kien} kiện, {khai}: báo không lấy được kèm lý do và ảnh", 422
+            )
+        if d.kho_nhan_hang_luc is None:  # BR-112: kho chưa ghi đã nhận hàng của khách
+            ly_do = db.get(LyDo, ly_do_id) if ly_do_id is not None else None
+            if ly_do is None or ly_do.ap_dung != "LAY_KHO":
+                raise LoiNghiepVu("BR-112", f"Kho chưa ghi đã nhận hàng đơn {d.ma_don}: chọn một lý do", 422)
+    elif loai in LY_DO_THEO_LOAI:
         ly_do = db.get(LyDo, ly_do_id) if ly_do_id is not None else None
         if ly_do is None or ly_do.ap_dung != LY_DO_THEO_LOAI[loai]:
             raise LoiNghiepVu("BR-42", f"Chọn lý do {VIEC[loai].removeprefix('báo ')} trong danh mục", 422)
@@ -108,8 +128,6 @@ def quet(
             raise LoiNghiepVu("ANH_SAI_LOAI", "Chữ ký phải là ảnh PNG", 400)
     else:
         chu_ky, ten_nguoi_nhan = None, None
-    if loai == "LAY":
-        anh = []  # Lấy hàng không cần ảnh: gửi kèm thì bỏ qua, không lưu (UC-19 quyết định 7)
     duoi = [luu_tru.kiem_anh(a) for a in anh]  # sai loại 400, quá 500 KB 413, trước khi ghi gì
 
     canh_bao = [] if gps else ["THIEU_GPS"]  # BR-43: vẫn cho quét
@@ -156,6 +174,26 @@ def quet(
             luu_tru.xoa(ten)
         raise
     return {"ma_don": d.ma_don, "trang_thai": sang, "canh_bao": canh_bao, "lap_lai": False}
+
+
+def _o_kho(db: Session, c: Chuyen, d: DonHang, loai: str) -> None:
+    """BR-38: xe phải đang đứng ở kho của việc (đã "Đã tới kho", chưa "Rời kho"). BR-98: ở kho, giao xong mới nhận."""
+    kho = (d.nut_giu_id or d.nut_lay_id) if loai in PHIA_LAY else d.nut_giao_id  # đơn ghép lại: kho giữ (BR-69)
+    p = diem_dung.dang_dung(db, c.id)
+    if p is None or p.nut_id != kho:
+        ten = db.scalar(select(Nut.ten).where(Nut.id == kho))
+        o = (
+            'chưa bấm "Đã tới kho"'
+            if p is None
+            else f"đang ở kho {db.scalar(select(Nut.ten).where(Nut.id == p.nut_id))}"
+        )
+        raise LoiNghiepVu("BR-38", f"Đơn {d.ma_don} {VIEC[loai]} ở kho {ten}; xe {o}", 422)
+    if loai == "LAY":
+        con = diem_dung.don_cho(db, c.id, kho)["GIAO"]
+        if con:
+            raise LoiNghiepVu(
+                "BR-98", f"Giao trước, nhận sau: còn {len(con)} đơn giao ở kho này ({', '.join(con)})", 422
+            )
 
 
 def _sinh_phai_thu(db: Session, d: DonHang, nd: NguoiDung) -> None:

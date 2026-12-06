@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, luc_tao
@@ -179,3 +179,25 @@ class DieuChinhViTri(Base):
     ly_do: Mapped[str] = mapped_column(String(300))
     nguoi_id: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
     luc: Mapped[datetime] = luc_tao()
+
+
+class DiemDungKho(Base):
+    """Một kho có việc trong lộ trình của chuyến (story D3): tạo lúc bắt đầu chuyến; tài xế bấm "Đã tới kho",
+    "Rời kho" (BR-98), giờ máy chủ. Trễ tính từ giờ tới (BR-73)."""
+
+    __tablename__ = "diem_dung"
+    __table_args__ = (UniqueConstraint("chuyen_id", "nut_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chuyen_id: Mapped[int] = mapped_column(ForeignKey("chuyen.id"))
+    nut_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
+    thu_tu: Mapped[int]  # thứ tự kho trên tuyến
+    gio_du_kien: Mapped[datetime]  # giờ tới theo lịch trình lúc bắt đầu chuyến
+    toi_luc: Mapped[datetime | None]
+    toi_lat: Mapped[Decimal | None] = mapped_column(ToaDo)
+    toi_lng: Mapped[Decimal | None] = mapped_column(ToaDo)
+    roi_luc: Mapped[datetime | None]
+    roi_lat: Mapped[Decimal | None] = mapped_column(ToaDo)
+    roi_lng: Mapped[Decimal | None] = mapped_column(ToaDo)
+    tre_phut: Mapped[int | None]  # toi_luc − gio_du_kien (BR-73)
+    khong_them_luc: Mapped[datetime | None]  # Điều phối bấm "Không thêm" (BR-80)

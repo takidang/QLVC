@@ -741,7 +741,7 @@ def _khung_cua(db: Session, c: Chuyen) -> KhungChuyen:
     return replace(_khung_chuyen(db, c), ket_thuc=c.ket_thuc_du_kien)
 
 
-def _don_dang_ghep(db: Session, chuyen_id: int) -> list[DonGhep]:
+def don_dang_ghep(db: Session, chuyen_id: int) -> list[DonGhep]:
     return [don_ghep(d) for d, *_ in _dong_don_cua_chuyen(db, chuyen_id)]
 
 
@@ -754,7 +754,7 @@ def _chuyen(db: Session, chuyen_id: int) -> Chuyen:
 
 def xe_kha_dung_chuyen(db: Session, chuyen_id: int) -> list[dict]:
     c = _chuyen(db, chuyen_id)
-    return _ds_xe(db, _khung_cua(db, c), c.id, _don_dang_ghep(db, c.id), ngu_canh(db, c).thu_tu)
+    return _ds_xe(db, _khung_cua(db, c), c.id, don_dang_ghep(db, c.id), ngu_canh(db, c).thu_tu)
 
 
 def tai_xe_kha_dung_chuyen(db: Session, chuyen_id: int, xe_id: int | None) -> list[dict]:
@@ -780,7 +780,7 @@ def phan_cong(db: Session, chuyen_id: int, xe_id: int, tai_xe_id: int) -> dict:
     k = _khung_cua(db, c)
     vp = (
         _xet_xe(db, k, [xe], c.id)[xe.id]
-        + xet_tai(_don_dang_ghep(db, c.id), ngu_canh(db, c, xe).thu_tu, xe.tai_trong_kg, xe.the_tich_m3)
+        + xet_tai(don_dang_ghep(db, c.id), ngu_canh(db, c, xe).thu_tu, xe.tai_trong_kg, xe.the_tich_m3)
         + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg, c.id)[tx.id]
         + _xet_noi(db, k, xe, tx, ten, c.id)
         + xet_hang_tren_xe(db, xe)

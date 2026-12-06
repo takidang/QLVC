@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { theoKho } from '../../lichTrinhTheoKho'
+import { gioKho, khoHienTai } from '../../khoDangDung'
 import { Link, useParams } from 'react-router-dom'
 import { LoiApi } from '../../api/goi'
 import ChonTep from '../../ChonTep'
@@ -9,6 +10,9 @@ import {
   chuyenCuaToiChiTiet,
   ghiKm,
   khoangGio,
+  layGps,
+  roiKho,
+  toiKho,
   ngayGio,
   thongBaoQuet,
   type ChuyenCuaToiChiTiet as ChiTiet,
@@ -93,6 +97,9 @@ export default function ChuyenCuaToiChiTiet() {
   // Còn điểm lấy chưa quét thì mới cần khối Lấy hàng (quét lấy); lấy hết rồi thì giao ở từng điểm
   const conLay = !!c?.lich_trinh.some((p) => p.viec === 'LAY' && p.trang_thai_don === 'DA_GHEP')
   const idDiem = (p: ChiTiet['lich_trinh'][number]) => `diem-${p.viec}-${p.don_id}`
+  // D3 (BR-38): chỉ giao / báo không được ở kho xe đang đứng; chuyến chưa có điểm dừng thì như cũ
+  const khoDang = c ? khoHienTai(c.diem_dung).dang : null
+  const oKho = (nut: string) => !c?.diem_dung.length || khoDang?.nut === nut
   // Cuộn tới một khối rồi nháy viền một lần (.vua-toi) để mắt bắt đúng thẻ; giảm chuyển động thì nhảy thẳng, không nháy
   const toi = (id: string) => {
     const el = document.getElementById(id)
@@ -171,7 +178,7 @@ export default function ChuyenCuaToiChiTiet() {
               <div className="ke">
                 <div className="luc">
                   <span>Việc kế tiếp · {keTiep.viec === 'LAY' ? 'Nhận hàng' : 'Giao hàng'}</span>
-                  <span>tới kho {gio(keTiep.eta)}</span>
+                  <span>tới kho {gio(gioKho(c.diem_dung, keTiep.nut, keTiep.eta, null).toi)}</span>
                 </div>
                 <strong>Kho {keTiep.nut}</strong>
                 <p>
@@ -208,7 +215,13 @@ export default function ChuyenCuaToiChiTiet() {
               ))}
             </div>
           )}
-          {c.trang_thai === 'DANG_CHAY' && conLay && <QuetLay onXong={xongQuet} />}
+          {c.trang_thai === 'DANG_CHAY' && c.diem_dung.length > 0 && (
+            <KhoiKho c={c} onXong={setC} />
+          )}
+          {/* D3 (BR-38): chỉ quét được khi xe đang đứng ở kho */}
+          {c.trang_thai === 'DANG_CHAY' && conLay && khoHienTai(c.diem_dung).dang && (
+            <QuetLay onXong={xongQuet} />
+          )}
 
           {c.trang_thai === 'DA_CHOT' && (
             <FormKm
@@ -223,73 +236,79 @@ export default function ChuyenCuaToiChiTiet() {
           {c.lich_trinh.length === 0 && <p className="trong">Chuyến chạy rỗng – không có đơn</p>}
           <ol className="lt lt-dt">
             {/* Story D2: mỗi kho một điểm dừng (dòng đầu kho), dưới là từng việc nhận / giao */}
-            {theoKho(c.lich_trinh).flatMap((k) => [
-              <li key={`kho-${k.viec[0].thu_tu}`} className="kho-dau">
-                <i aria-hidden="true" />
-                <div>
-                  <strong>
-                    {gio(k.viec[0].eta)} · Kho {k.nut}
-                  </strong>
-                  {k.viec[0].roi && (
-                    <small>
-                      dừng {k.viec[0].phut_dung}′ · rời {gio(k.viec[0].roi)} · {k.viec.length} việc
-                    </small>
-                  )}
-                </div>
-              </li>,
-              ...k.viec.map((p) => (
-                <li
-                  key={`${p.viec}-${p.don_id}`}
-                  id={idDiem(p)}
-                  className={
-                    xongDiem(p)
-                      ? 'xong'
-                      : nhan(p) === 'Thất bại'
-                        ? 'hong'
-                        : p === keTiep
-                          ? 'toi'
-                          : undefined
-                  }
-                >
+            {theoKho(c.lich_trinh).flatMap((k) => {
+              // Review #131: giờ theo điểm dừng (giờ thật / lùi theo trễ), khớp khối Kho
+              const g = gioKho(c.diem_dung, k.nut, k.viec[0].eta, k.viec[0].roi)
+              return [
+                <li key={`kho-${k.viec[0].thu_tu}`} className="kho-dau">
                   <i aria-hidden="true" />
-                  <div className="the">
-                    <div className="the-dau">
-                      <strong>{p.viec === 'LAY' ? 'Nhận hàng' : 'Giao hàng'}</strong>
-                      <span className="nhan xam">{nhan(p)}</span>
-                    </div>
-                    <div>
-                      <span className="bien-so">{p.ma_don}</span> · {p.ten_khach}
-                      {p.mo_ta && ` · ${p.mo_ta}`}
-                    </div>
-                    <div className="ghi-chu">
-                      {Number(p.kg).toLocaleString('vi-VN')} kg ·{' '}
-                      {Number(p.m3).toLocaleString('vi-VN')} m³ · {p.so_kien} kiện
-                    </div>
-                    <div>
-                      {p.nguoi_lien_he && `${p.nguoi_lien_he} · `}
-                      <a href={`tel:${p.sdt}`}>{p.sdt}</a>
-                      <NutChep chu={p.sdt} />
-                    </div>
-                    {p.viec === 'GIAO' && (
-                      <div className="ghi-chu">Hạn giao {ngayGio(p.han_giao)}</div>
+                  <div>
+                    <strong>
+                      {gio(g.toi)} · Kho {k.nut}
+                    </strong>
+                    {g.roi && (
+                      <small>
+                        dừng {k.viec[0].phut_dung}′ · rời {gio(g.roi)} · {k.viec.length} việc
+                      </small>
                     )}
-                    {c.trang_thai === 'DANG_CHAY' &&
-                      p.viec === 'LAY' &&
-                      p.trang_thai_don === 'DA_GHEP' && (
-                        <KhongLay maDon={p.ma_don} onXong={xongQuet} />
-                      )}
-                    {c.trang_thai === 'DANG_CHAY' &&
-                      p.viec === 'GIAO' &&
-                      p.trang_thai_don === 'DA_LAY' && (
-                        <div className="giao-nut">
-                          <GiaoHang maDon={p.ma_don} onXong={xongQuet} />
-                          <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
-                        </div>
-                      )}
                   </div>
-                </li>
-              )),
-            ])}
+                </li>,
+                ...k.viec.map((p) => (
+                  <li
+                    key={`${p.viec}-${p.don_id}`}
+                    id={idDiem(p)}
+                    className={
+                      xongDiem(p)
+                        ? 'xong'
+                        : nhan(p) === 'Thất bại'
+                          ? 'hong'
+                          : p === keTiep
+                            ? 'toi'
+                            : undefined
+                    }
+                  >
+                    <i aria-hidden="true" />
+                    <div className="the">
+                      <div className="the-dau">
+                        <strong>{p.viec === 'LAY' ? 'Nhận hàng' : 'Giao hàng'}</strong>
+                        <span className="nhan xam">{nhan(p)}</span>
+                      </div>
+                      <div>
+                        <span className="bien-so">{p.ma_don}</span> · {p.ten_khach}
+                        {p.mo_ta && ` · ${p.mo_ta}`}
+                      </div>
+                      <div className="ghi-chu">
+                        {Number(p.kg).toLocaleString('vi-VN')} kg ·{' '}
+                        {Number(p.m3).toLocaleString('vi-VN')} m³ · {p.so_kien} kiện
+                      </div>
+                      <div>
+                        {p.nguoi_lien_he && `${p.nguoi_lien_he} · `}
+                        <a href={`tel:${p.sdt}`}>{p.sdt}</a>
+                        <NutChep chu={p.sdt} />
+                      </div>
+                      {p.viec === 'GIAO' && (
+                        <div className="ghi-chu">Hạn giao {ngayGio(p.han_giao)}</div>
+                      )}
+                      {c.trang_thai === 'DANG_CHAY' &&
+                        oKho(k.nut) &&
+                        p.viec === 'LAY' &&
+                        p.trang_thai_don === 'DA_GHEP' && (
+                          <KhongLay maDon={p.ma_don} onXong={xongQuet} />
+                        )}
+                      {c.trang_thai === 'DANG_CHAY' &&
+                        oKho(k.nut) &&
+                        p.viec === 'GIAO' &&
+                        p.trang_thai_don === 'DA_LAY' && (
+                          <div className="giao-nut">
+                            <GiaoHang maDon={p.ma_don} onXong={xongQuet} />
+                            <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
+                          </div>
+                        )}
+                    </div>
+                  </li>
+                )),
+              ]
+            })}
           </ol>
 
           {/* Các khối cuối: cách đều, canh cùng mép với thẻ lịch trình (Kiệt góp ý G3) */}
@@ -325,6 +344,65 @@ export default function ChuyenCuaToiChiTiet() {
         </>
       )}
     </section>
+  )
+}
+
+const so = (x: string) => Number(x).toLocaleString('vi-VN')
+
+// Story D3: tới / rời kho (BR-98, giờ máy chủ, GPS nếu có), trễ (BR-73), tải hiện tại ba số (BR-97)
+function KhoiKho({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
+  const { dang, ke } = khoHienTai(c.diem_dung)
+  const [loi, setLoi] = useState<string[]>([])
+  const [dangGui, setDangGui] = useState(false)
+  const t = c.tai_hien_tai
+
+  async function bam() {
+    const gps = layGps() // xin vị trí ngay lúc bấm (Safari iPhone)
+    setLoi([])
+    setDangGui(true)
+    try {
+      onXong(dang ? await roiKho(c.id, await gps) : await toiKho(c.id, ke!.nut_id, await gps))
+    } catch (err) {
+      // Review #131: lỗi BR-98 đã liệt kê mã đơn trong câu chính, không lặp mỗi đơn một dòng
+      setLoi(err instanceof LoiApi ? [err.message] : dongLoi(err))
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  return (
+    <div className="the form-km">
+      <strong>
+        {dang ? `Đang ở kho ${dang.nut}` : ke ? `Kho kế tiếp: ${ke.nut}` : 'Đã rời kho cuối'}
+      </strong>
+      {dang && (
+        <p className="ghi-chu">
+          Tới {gio(dang.toi_luc!)}
+          {dang.tre_phut !== null && dang.tre_phut > 0 && ` · trễ ${dang.tre_phut}′`}
+          {dang.tre && ' (quá ngưỡng)'}. Giao trước, nhận sau; quét hoặc báo không được hết đơn của
+          kho rồi mới rời.
+        </p>
+      )}
+      {ke && <p className="ghi-chu">Dự kiến tới {gio(ke.gio_toi_moi)}</p>}
+      {t && (
+        <p className="ghi-chu">
+          Trên xe {so(t.tren_xe_kg)} kg · {so(t.tren_xe_m3)} m³ · Giữ chỗ {so(t.giu_cho_kg)} kg ·
+          Còn nhận {so(t.con_nhan_kg)} kg · {so(t.con_nhan_m3)} m³
+        </p>
+      )}
+      {loi.length > 0 && (
+        <ul role="alert" className="loi">
+          {loi.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {(dang || ke) && (
+        <button type="button" disabled={dangGui} onClick={bam}>
+          {dangGui ? 'Đang gửi…' : dang ? 'Rời kho' : `Đã tới kho ${ke!.nut}`}
+        </button>
+      )}
+    </div>
   )
 }
 

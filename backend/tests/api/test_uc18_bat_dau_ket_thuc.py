@@ -8,6 +8,7 @@ from app import luu_tru
 from app.auth.bao_mat import bam_mat_khau
 from app.models import (
     Chuyen,
+    DiemDungKho,
     DonHang,
     Ghep,
     KhachHang,
@@ -176,6 +177,14 @@ def test_uc18_ac1_bat_dau_hop_le(client, kb, db, thu_muc_tam):
     tep = db.scalars(select(Tep).where(Tep.chuyen_id == c.id)).all()
     assert [(t.loai, t.kich_thuoc) for t in tep] == [("ANH_KM_BAT_DAU", len(JPEG))]
     assert (thu_muc_tam / tep[0].duong_dan).read_bytes() == JPEG
+    # D3-AC1: bắt đầu chuyến tạo một điểm dừng cho mỗi kho có việc, chưa tới, chưa rời
+    dd = db.execute(
+        select(Nut.ten, DiemDungKho.toi_luc, DiemDungKho.roi_luc)
+        .join(Nut, Nut.id == DiemDungKho.nut_id)
+        .where(DiemDungKho.chuyen_id == c.id)
+        .order_by(DiemDungKho.thu_tu)
+    ).all()
+    assert dd == [("TP.HCM", None, None), ("Cần Thơ", None, None)]
     ls = db.scalars(select(LichSuTrangThai).where(LichSuTrangThai.doi_tuong_id == c.id)).all()
     assert [(x.doi_tuong, x.tu, x.sang, x.nguoi) for x in ls] == [
         ("CHUYEN", "DA_CHOT", "DANG_CHAY", kb["an"].nguoi_dung_id)

@@ -2,9 +2,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.chuyen.schemas import ChuyenRa
+from app.modules.chuyen.schemas import ChuyenRa, DiemDungRa, TaiHienTai
 
 
 class ChuyenCuaToi(ChuyenRa):
@@ -39,3 +39,15 @@ class DiemCuaToi(BaseModel):
 class ChuyenCuaToiChiTiet(ChuyenCuaToi):
     luong_tai_xe_chot: int | None  # BR-71: lương khoán đã chốt của chính tài xế
     lich_trinh: list[DiemCuaToi]
+    diem_dung: list[DiemDungRa] = []  # D3: kho có việc, tới / rời (BR-98), trễ (BR-73)
+    tai_hien_tai: TaiHienTai | None = None  # BR-97, khi chuyến đang chạy
+
+
+class ToiRoiKhoVao(BaseModel):
+    """BR-98: giờ do máy chủ ghi, gửi giờ (hay trường lạ) → 400. GPS nếu có, gửi đủ cả hai."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nut_id: int | None = None  # "Đã tới kho": kho đang tới, phải đúng kho kế tiếp trong lộ trình
+    lat: Decimal | None = Field(default=None, ge=-90, le=90)
+    lng: Decimal | None = Field(default=None, ge=-180, le=180)
