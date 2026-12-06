@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import luu_tru
 from app.domain.chuyen import TaiXeXet, XeXet, xet_tai_xe, xet_xe
-from app.domain.lich_trinh import lich_trinh
+from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, TaiXe, Tep, Xe
 from app.modules.chuyen import vi_tri
@@ -75,7 +75,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         )
     )
     nc = ngu_canh(db, c)
-    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, [don_ghep(d) for d in don.values()], nc.ts)
+    dg = tren_tuyen([don_ghep(d) for d in don.values()], nc.thu_tu)
+    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
 
     def ra_diem(i: int, p) -> dict:
         d = don[p.don.id]

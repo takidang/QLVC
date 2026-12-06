@@ -70,4 +70,4 @@ Khách mang hàng tới **kho gửi**, người nhận tới **kho nhận** lấ
 | D2-AC10 | API | `test_d2_ac10_ghi_kho_nhan_hang`, `test_d2_ac10_don_da_lay_khong_ghi`, `test_d2_ac10_phan_quyen` (KT, TX → 403), `test_d2_ac10_chot_van_duoc_khi_chua_ghi`, `test_d2_ac10_ghi_kho_nhan_hang_luc_tao`, `test_d2_ac10_tra_cuu_kho_da_nhan_hang` | ĐẠT | 05/12/2026 |
 | D2-AC11 | Logic | Toàn bộ `pytest tests` đạt sau khi viết lại các test cũ ở mục 3 (không xóa test để cho xanh) | ĐẠT | 05/12/2026 |
 | D2-AC12 | Dữ liệu | `test_demo_du_lieu` (11 test) nạp dữ liệu demo trên CSDL test trống; `test_demo_ac1_danh_muc` kiểm giá đều có cặp kho, có đơn đã và chưa ghi kho nhận hàng | ĐẠT | 05/12/2026 |
-| D2-AC13 | UI | Chưa chụp ảnh `docs/test-evidence/D2/` | CHƯA KIỂM | |
+| D2-AC13 | UI | Tài thử lúc review #129: 10 ảnh và dữ liệu thử ở `docs/test-evidence/D2/` (`du-lieu.md`, đều đạt) | Đạt | 06/12/2026 |

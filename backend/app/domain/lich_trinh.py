@@ -48,6 +48,12 @@ def phut_dung_kho(so_viec: int, ts: ThamSoDung) -> int:
     return ts.cfg08 + (so_viec - 1) * ts.cfg11
 
 
+def tren_tuyen(don: list[DonGhep], thu_tu: dict[int, int]) -> list[DonGhep]:
+    """Đơn có điểm lấy (hoặc nơi giữ) và điểm giao thuộc tuyến. Đơn đã dỡ ở kho ngoài tuyến (BR-68, 69) vẫn thuộc
+    chuyến nhưng không còn điểm dừng trên tuyến, bỏ khỏi lịch trình để không lỗi tra `thu_tu`."""
+    return [x for x in don if x.nut_lay in thu_tu and x.nut_giao in thu_tu]
+
+
 def lich_trinh(khoi_hanh: datetime, thu_tu: dict[int, int], phut: dict[int, int], don: list[DonGhep], ts: ThamSoDung):
     """BR-63: mỗi kho có việc là một điểm dừng; tại kho giao trước, nhận sau, trong nhóm hạn giao sớm trước rồi mã
     đơn. `thu_tu`, `phut`: kho của chuyến → thứ tự, phút tính từ kho đầu chuyến. Đơn phải thuộc tuyến (đã qua BR-03).
@@ -161,7 +167,7 @@ def xet_tai(
 ) -> list[dict]:
     """BR-01, 02 (0.6): kg thực, m³ trên xe khi rời từng kho ≤ tải trọng, thể tích; báo đoạn vượt đầu tiên.
     Đơn có kho không thuộc tuyến bỏ qua (đã báo BR-03)."""
-    doan = tai_theo_doan([x for x in don if x.nut_lay in thu_tu and x.nut_giao in thu_tu], thu_tu)
+    doan = tai_theo_doan(tren_tuyen(don, thu_tu), thu_tu)
     ten = ten_kho or {}
     vp = []
     for ma, vi_tri, gioi_han, don_vi, thung in (
@@ -178,7 +184,7 @@ def xet_tai(
 
 def tai_lon_nhat(don: list[DonGhep], thu_tu: dict[int, int]) -> tuple[Decimal, Decimal]:
     """Kg, m³ lớn nhất trên các đoạn (hiện ở thẻ Hàng, tính % đầy theo mục 2.1)."""
-    doan = tai_theo_doan([x for x in don if x.nut_lay in thu_tu and x.nut_giao in thu_tu], thu_tu)
+    doan = tai_theo_doan(tren_tuyen(don, thu_tu), thu_tu)
     return max((d[1] for d in doan), default=Decimal(0)), max((d[2] for d in doan), default=Decimal(0))
 
 

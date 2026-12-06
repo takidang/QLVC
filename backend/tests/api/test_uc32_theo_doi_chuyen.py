@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, SuCo, TaiXe, TamUng, Xe
 from app.modules.chuyen import theo_doi
-from tests.api.test_uc13_ghep_don import NGAY, kb, lap, luc, trang_thai  # noqa: F401 (kb là fixture)
+from tests.api.test_uc13_ghep_don import NGAY, iso, kb, lap, luc, trang_thai  # noqa: F401 (kb là fixture)
 from tests.api.test_uc15_chot_chuyen import chot, chuyen, lap_c01, sua
 
 
@@ -253,7 +253,11 @@ def test_uc32_ac8_giai_phong_lich(client, db, kb, dang_chay, monkeypatch):
         == 200
     )
     assert chuyen(db, c01).ket_thuc_du_kien == luc(8)
-    assert lap(client, kb, gio=9)  # cùng xe X1, tài xế An: trước đây C01 chiếm tới 13:30
+    # Cùng xe X1, tài xế An: trước đây C01 chiếm tới 13:30. BR-76 (review #128): An vẫn nghỉ 2 giờ từ 08:00
+    vao = {"tuyen_id": kb["t01"], "khoi_hanh_du_kien": iso(9, 59), "xe_id": kb["x1"], "tai_xe_id": kb["an"]}
+    r = client.post("/api/chuyen", json=vao)
+    assert [v["ma"] for v in r.json()["chi_tiet"]] == ["BR-17"]
+    assert lap(client, kb, gio=10)
     # Đơn thất bại do sự cố không có lượt quét giao thất bại nên không tính BR-37
     assert db.scalar(select(LuotQuet.id).where(LuotQuet.loai == "GIAO_THAT_BAI")) is None
 
