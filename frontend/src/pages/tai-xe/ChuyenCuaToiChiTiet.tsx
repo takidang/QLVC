@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { theoKho } from '../../lichTrinhTheoKho'
+import { khoHienTai } from '../../khoDangDung'
 import { Link, useParams } from 'react-router-dom'
 import { LoiApi } from '../../api/goi'
 import ChonTep from '../../ChonTep'
@@ -9,6 +10,9 @@ import {
   chuyenCuaToiChiTiet,
   ghiKm,
   khoangGio,
+  layGps,
+  roiKho,
+  toiKho,
   ngayGio,
   thongBaoQuet,
   type ChuyenCuaToiChiTiet as ChiTiet,
@@ -208,7 +212,13 @@ export default function ChuyenCuaToiChiTiet() {
               ))}
             </div>
           )}
-          {c.trang_thai === 'DANG_CHAY' && conLay && <QuetLay onXong={xongQuet} />}
+          {c.trang_thai === 'DANG_CHAY' && c.diem_dung.length > 0 && (
+            <KhoiKho c={c} onXong={setC} />
+          )}
+          {/* D3 (BR-38): chỉ quét được khi xe đang đứng ở kho */}
+          {c.trang_thai === 'DANG_CHAY' && conLay && khoHienTai(c.diem_dung).dang && (
+            <QuetLay onXong={xongQuet} />
+          )}
 
           {c.trang_thai === 'DA_CHOT' && (
             <FormKm
@@ -325,6 +335,64 @@ export default function ChuyenCuaToiChiTiet() {
         </>
       )}
     </section>
+  )
+}
+
+const so = (x: string) => Number(x).toLocaleString('vi-VN')
+
+// Story D3: tới / rời kho (BR-98, giờ máy chủ, GPS nếu có), trễ (BR-73), tải hiện tại ba số (BR-97)
+function KhoiKho({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
+  const { dang, ke } = khoHienTai(c.diem_dung)
+  const [loi, setLoi] = useState<string[]>([])
+  const [dangGui, setDangGui] = useState(false)
+  const t = c.tai_hien_tai
+
+  async function bam() {
+    const gps = layGps() // xin vị trí ngay lúc bấm (Safari iPhone)
+    setLoi([])
+    setDangGui(true)
+    try {
+      onXong(dang ? await roiKho(c.id, await gps) : await toiKho(c.id, ke!.nut_id, await gps))
+    } catch (err) {
+      setLoi(dongLoi(err))
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  return (
+    <div className="the form-km">
+      <strong>
+        {dang ? `Đang ở kho ${dang.nut}` : ke ? `Kho kế tiếp: ${ke.nut}` : 'Đã rời kho cuối'}
+      </strong>
+      {dang && (
+        <p className="ghi-chu">
+          Tới {gio(dang.toi_luc!)}
+          {dang.tre_phut !== null && dang.tre_phut > 0 && ` · trễ ${dang.tre_phut}′`}
+          {dang.tre && ' (quá ngưỡng)'}. Giao trước, nhận sau; quét hoặc báo không được hết đơn của
+          kho rồi mới rời.
+        </p>
+      )}
+      {ke && <p className="ghi-chu">Dự kiến tới {gio(ke.gio_toi_moi)}</p>}
+      {t && (
+        <p className="ghi-chu">
+          Trên xe {so(t.tren_xe_kg)} kg · {so(t.tren_xe_m3)} m³ · Giữ chỗ {so(t.giu_cho_kg)} kg ·
+          Còn nhận {so(t.con_nhan_kg)} kg · {so(t.con_nhan_m3)} m³
+        </p>
+      )}
+      {loi.length > 0 && (
+        <ul role="alert" className="loi">
+          {loi.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {(dang || ke) && (
+        <button type="button" disabled={dangGui} onClick={bam}>
+          {dangGui ? 'Đang gửi…' : dang ? 'Rời kho' : `Đã tới kho ${ke!.nut}`}
+        </button>
+      )}
+    </div>
   )
 }
 

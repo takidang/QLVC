@@ -446,6 +446,7 @@ Mỗi lần tài xế quét tạo một LUOT_QUET gắn vào lần ghép hiện 
 - loai của LUOT_QUET vẫn phân biệt KHONG_LAY và GIAO_THAT_BAI (để biết đã lấy hàng chưa), dù trạng thái đơn đều về THAT_BAI.
 - LY_DO.phia cho BR-37 biết lần thất bại có tính vào CFG-04 không.
 - TEP dùng chung: đúng một trong bốn khóa ngoại có giá trị. Tên file do server sinh.
+- DIEM_DUNG (D3): mỗi kho có việc của chuyến một dòng, tạo lúc bắt đầu chuyến; tài xế bấm "Đã tới kho" / "Rời kho" theo thứ tự lộ trình (BR-98), giờ máy chủ. Chỉ quét đơn của kho đang đứng (BR-38). Trễ tính từ giờ tới so với giờ tới dự kiến (BR-73). `LY_DO.ap_dung = LAY_KHO`: lý do quét lấy khi kho chưa ghi đã nhận hàng (BR-112).
 
 ```mermaid
 erDiagram
@@ -457,6 +458,23 @@ erDiagram
   CHI_PHI ||--o{ TEP : "chứng từ"
   SU_CO ||--o{ TEP : "ảnh"
   CHUYEN ||--o{ TEP : "ảnh đồng hồ km"
+  CHUYEN ||--o{ DIEM_DUNG : "dừng ở (D3)"
+  NUT ||--o{ DIEM_DUNG : "là kho"
+  DIEM_DUNG {
+    int id PK
+    int chuyen_id FK "UK cùng nut_id"
+    int nut_id FK
+    int thu_tu "thứ tự kho trên tuyến"
+    datetime gio_du_kien "giờ tới theo lịch trình lúc bắt đầu"
+    datetime toi_luc "Đã tới kho, giờ server"
+    decimal toi_lat
+    decimal toi_lng
+    datetime roi_luc "Rời kho, giờ server"
+    decimal roi_lat
+    decimal roi_lng
+    int tre_phut "BR-73"
+    datetime khong_them_luc "Điều phối bấm Không thêm, BR-80"
+  }
   LUOT_QUET {
     int id PK
     int ghep_id FK
@@ -473,7 +491,7 @@ erDiagram
   LY_DO {
     int id PK
     string ten
-    string ap_dung "LAY|GIAO"
+    string ap_dung "LAY|GIAO|LAY_KHO"
     string phia "KHACH|SU_CO_XE"
   }
   SU_CO {

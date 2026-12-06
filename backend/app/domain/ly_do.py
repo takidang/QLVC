@@ -17,3 +17,11 @@ LY_DO: tuple[tuple[str, str, str], ...] = (  # (tên, áp dụng, phía)
     ("Hàng hư hỏng", "GIAO", "SU_CO_XE"),  # lỗi bên vận chuyển, không tính ngưỡng thất bại của khách
     ("Xe hỏng / sự cố trên đường", "GIAO", "SU_CO_XE"),
 )
+
+# BR-112 (story D3): quét lấy đơn chưa ghi "kho đã nhận hàng" phải chọn một lý do. Không phải thất bại nên phía
+# không dùng cho BR-37. Migration `d3_diem_dung` nạp cùng danh sách này (id 13…15)
+LY_DO_LAY_KHO: tuple[tuple[str, str, str], ...] = (
+    ("Kho quên ghi", "LAY_KHO", "KHACH"),
+    ("Khách gửi sát giờ chạy", "LAY_KHO", "KHACH"),
+    ("Khác", "LAY_KHO", "KHACH"),
+)

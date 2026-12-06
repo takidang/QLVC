@@ -14,7 +14,7 @@ from app.modules.quet.schemas import LoaiQuet, QuetRa
 
 # Cùng tiền tố trang tài xế (api.md 3.2) nhưng tách module, không đụng toi/ (UC-17, 18)
 router = APIRouter(prefix="/api/toi", tags=["quet"])
-TRUONG = {"ma_don", "loai", "lat", "lng", "do_chinh_xac_m", "anh", "ly_do_id", "chu_ky", "ten_nguoi_nhan"}
+TRUONG = {"ma_don", "loai", "lat", "lng", "do_chinh_xac_m", "anh", "ly_do_id", "chu_ky", "ten_nguoi_nhan", "so_kien"}
 SO_ANH_TOI_DA = 5  # review PR #15: chặn gửi hàng loạt ảnh làm đầy ổ đĩa (security-rules)
 
 
@@ -39,6 +39,7 @@ def quet(
     ly_do_id: Annotated[int | None, Form()] = None,
     chu_ky: Annotated[UploadFile | None, File()] = None,  # UC-20: ảnh PNG người nhận ký (BR-41)
     ten_nguoi_nhan: Annotated[str | None, Form(max_length=100)] = None,
+    so_kien: Annotated[int | None, Form(ge=0, le=100_000)] = None,  # D3 (BR-39): số kiện đếm được khi quét lấy
 ):
     if (lat is None) != (lng is None):  # quyết định 5: gửi một nửa tọa độ là lỗi, không phải thiếu GPS
         raise LoiNghiepVu("DU_LIEU_KHONG_HOP_LE", "Cần gửi đủ cả vĩ độ và kinh độ", 400)
@@ -48,4 +49,4 @@ def quet(
     # Đọc tối đa giới hạn + 1 byte mỗi ảnh: đủ để biết ảnh quá lớn mà không nạp cả file lớn vào bộ nhớ
     du_lieu = [a.file.read(KICH_THUOC_TOI_DA + 1) for a in anh or []]
     ky = chu_ky.file.read(KICH_THUOC_TOI_DA + 1) if chu_ky else None
-    return service.quet(db, nd, ma_don, loai, gps, du_lieu, ly_do_id, ky, ten_nguoi_nhan)
+    return service.quet(db, nd, ma_don, loai, gps, du_lieu, ly_do_id, ky, ten_nguoi_nhan, so_kien)

@@ -357,15 +357,23 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
     toa_do = {ten: (lat, lng) for ten, _, lat, lng in NUT}
     bo = set()
     luc_cuoi = kh
+    dang_o = None  # kho xe đang đứng (D3: bấm "Đã tới kho" / "Rời kho", BR-98)
     for i, p in enumerate(lt):
         kq = ket[p["don_id"]][3]
-        if p["don_id"] in bo:
-            continue
         luc_quet = datetime.fromisoformat(p["eta_ke_hoach"]) + timedelta(minutes=kb.tre * (i + 1) // len(lt) + 2)
         if luc_quet > m["that"]:
             if kb.den == "DANG_CHAY":
                 break
             raise LoiNap(f"Kịch bản sai: chuyến {c['ma_chuyen']} quét lúc {luc_quet:%H:%M}, sau giờ chạy lệnh")
+        if p["nut"] != dang_o:  # sang kho mới: rời kho cũ, tới kho này (cả kho chỉ còn việc đã bỏ)
+            if dang_o is not None:
+                dong_ho.dat(luc_cuoi + timedelta(minutes=1))
+                _kiem(tx.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}))
+            dong_ho.dat(luc_quet - timedelta(minutes=1))
+            _kiem(tx.post(f"/api/toi/chuyen/{cid}/toi-kho", json={"nut_id": dm.nut[p["nut"]]}))
+            dang_o, luc_cuoi = p["nut"], luc_quet - timedelta(minutes=1)
+        if p["don_id"] in bo:
+            continue
         luc_cuoi = luc_quet
         dong_ho.dat(luc_cuoi)
         lat, lng = toa_do[p["nut"]]
@@ -376,7 +384,7 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
                 data |= {"loai": "KHONG_LAY", "ly_do_id": dm.ly_do["LAY_KHACH"]}
                 bo.add(p["don_id"])
             else:
-                data["loai"] = "LAY"
+                data |= {"loai": "LAY", "so_kien": max(1, ket[p["don_id"]][2] // 100)}  # đếm đủ kiện (BR-39)
         elif kq == "GIAO_THAT_BAI":
             data |= {"loai": "GIAO_THAT_BAI", "ly_do_id": dm.ly_do["GIAO_KHACH"]}
         else:
@@ -395,6 +403,9 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
             )
     if kb.den == "DANG_CHAY":
         return cid
+    if dang_o is not None:
+        dong_ho.dat(luc_cuoi + timedelta(minutes=1))
+        _kiem(tx.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}))
 
     km = km0 + dm.tuyen[kb.tuyen]["nut"][-1]["km_tu_diem_dau"] + KM_THEM
     dong_ho.dat(luc_cuoi + timedelta(minutes=20))

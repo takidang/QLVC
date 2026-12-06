@@ -10,7 +10,7 @@ from app.domain.chuyen import TaiXeXet, XeXet, xet_tai_xe, xet_xe
 from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, TaiXe, Tep, Xe
-from app.modules.chuyen import vi_tri
+from app.modules.chuyen import diem_dung, vi_tri
 from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, xet_bat_dau
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.modules.don.service import truy_van_don
@@ -107,6 +107,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         "so_don": len(don),
         "luong_tai_xe_chot": c.luong_tai_xe_chot,
         "lich_trinh": [ra_diem(i, p) for i, p in enumerate(diem, start=1)],
+        "diem_dung": diem_dung.ra_diem(db, c),
+        "tai_hien_tai": diem_dung.tai_hien_tai(db, c) if c.trang_thai == "DANG_CHAY" else None,
     }
 
 
@@ -195,7 +197,26 @@ def bat_dau(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) -> 
         raise LoiNghiepVu("BR-70", f"Km bắt đầu {km:,} nhỏ hơn km đã ghi của xe {xe.bien_so} ({san:,})")
 
     c.km_bat_dau, c.khoi_hanh_thuc_te = km, luc  # giờ máy chủ, không nhận giờ từ điện thoại
+    diem_dung.tao(db, c)  # D3: mỗi kho có việc một điểm dừng, cùng giao dịch
     _chuyen_trang_thai(db, c, nd, "DANG_CHAY", anh, duoi, "ANH_KM_BAT_DAU")
+
+
+def toi_kho(db: Session, nd: NguoiDung, chuyen_id: int, nut_id: int | None, gps: diem_dung.Gps) -> None:
+    """D3 (BR-98, 73): "Đã tới kho" ở kho kế tiếp trong lộ trình."""
+    c = _chuyen_cua_toi(db, nd, chuyen_id, khoa=True)  # bấm hai lần: lần sau đợi, thấy đã tới → 409
+    _can_trang_thai(c, "DANG_CHAY", "báo tới kho")
+    if nut_id is None:
+        raise LoiNghiepVu("DU_LIEU_KHONG_HOP_LE", "Chọn kho đang tới", 400)
+    diem_dung.toi_kho(db, c, nut_id, gps)
+    db.commit()
+
+
+def roi_kho(db: Session, nd: NguoiDung, chuyen_id: int, gps: diem_dung.Gps) -> None:
+    """D3 (BR-98): "Rời kho" khi mọi đơn của kho đã quét hoặc đã báo không lấy / giao được."""
+    c = _chuyen_cua_toi(db, nd, chuyen_id, khoa=True)  # lượt quét giữ khóa đọc chuyến: rời kho đợi quét xong
+    _can_trang_thai(c, "DANG_CHAY", "rời kho")
+    diem_dung.roi_kho(db, c, gps)
+    db.commit()
 
 
 def ket_thuc(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) -> None:

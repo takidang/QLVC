@@ -14,6 +14,7 @@ from app import luu_tru
 from app.domain.ly_do import LY_DO
 from app.main import app
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, TaiXe, Tep
+from app.modules.quet import service as quet_service
 from tests.api.test_uc17_xem_chuyen import kb, luc  # noqa: F401 (kb là fixture)
 
 JPG = b"\xff\xd8\xff\xe0" + b"0" * 100
@@ -27,7 +28,12 @@ def dang_nhap(client, ten="an"):
     assert r.status_code == 200
 
 
-def quet(client, ma="DH-0001", loai="LAY", gps=GPS, anh=(), **them):
+def quet(client, ma="DH-0001", loai="LAY", gps=GPS, anh=None, **them):
+    # D3 (BR-39): quét lấy cần ảnh và đúng số kiện (đơn trong kb đều 2 kiện); không ghi thì gửi sẵn
+    if loai == "LAY":
+        anh = (JPG,) if anh is None else anh
+        them.setdefault("so_kien", 2)
+    anh = anh or ()
     data = {"ma_don": ma, "loai": loai, **(gps or {}), **them}
     files = [("anh", (f"a{i}.jpg", b, "image/jpeg")) for i, b in enumerate(anh)]
     return client.post("/api/toi/quet", data=data, files=files or None)
@@ -48,9 +54,15 @@ def so_tep(db) -> int:
 
 @pytest.fixture
 def ch(db, kb, client, tmp_path, monkeypatch):
-    """C01 của An (Đ1, Đ2, Đ4) đang chạy; ảnh ghi vào thư mục tạm; client đăng nhập An."""
+    """C01 của An (Đ1, Đ2, Đ4) đang chạy; ảnh ghi vào thư mục tạm; client đăng nhập An.
+
+    D3: test UC-19, 20 kiểm luồng quét, không kiểm xe đang đứng ở kho nào (BR-38, 98 có test riêng ở
+    test_d3_toi_roi_kho.py, e2e chạy đủ tới / rời kho) nên tắt bước kiểm kho; đơn đã ghi kho nhận hàng (BR-112)."""
     monkeypatch.setattr(luu_tru, "THU_MUC", tmp_path)
+    monkeypatch.setattr(quet_service, "_o_kho", lambda *a: None)
     kb["c01"].trang_thai, kb["c01"].km_bat_dau = "DANG_CHAY", 50000
+    for ten in ("d1", "d2", "d4"):
+        kb[ten].kho_nhan_hang_luc = luc(5)
     db.commit()
     dang_nhap(client)
     return kb | {"thu_muc": tmp_path}
@@ -231,7 +243,7 @@ def test_uc19_ac7_khong_lay_don_da_lay(client, db, ch):
     assert (r.status_code, r.json()["ma"]) == (409, "BR-39")
     assert r.json()["chi_tiet"][0]["trang_thai"] == "DA_LAY"
     assert trang_thai(db, ch["d1"]) == "DA_LAY"
-    assert len(luot(db, ch["d1"])) == 1 and so_tep(db) == 0
+    assert len(luot(db, ch["d1"])) == 1 and so_tep(db) == 1  # chỉ ảnh của lượt quét lấy (D3, BR-39)
 
 
 def test_uc19_ac7_lay_don_that_bai(client, db, ch):
@@ -300,11 +312,12 @@ def test_uc19_ac9_truong_la(client, db, ch, them):
 
 
 def test_uc19_ac9_lay_gui_kem_anh_ly_do(client, db, ch):
-    r = quet(client, anh=[JPG], ly_do_id=LY_DO_LAY)  # quyết định 7: bỏ qua, không lưu
+    # 0.6 (D3, BR-39) thay quyết định 7: ảnh quét lấy được lưu; lý do gửi kèm khi kho đã ghi nhận hàng thì bỏ qua
+    r = quet(client, anh=[JPG], ly_do_id=LY_DO_LAY)
     assert (r.status_code, r.json()["trang_thai"]) == (200, "DA_LAY")
     (lq,) = luot(db, ch["d1"])
     assert lq.ly_do_id is None
-    assert so_tep(db) == 0 and list(ch["thu_muc"].iterdir()) == []
+    assert so_tep(db) == 1 and len(list(ch["thu_muc"].iterdir())) == 1
 
 
 # AC10 – danh mục lý do
@@ -315,7 +328,9 @@ def test_uc19_ac10_danh_muc_ly_do(client, dang_nhap_voi):
     assert {x["id"] for x in lay} == {1, 2, 3, 4, 5, 6}
     giao = client.get("/api/danh-muc/ly-do", params={"ap_dung": "GIAO"}).json()
     assert {x["ap_dung"] for x in giao} == {"GIAO"} and len(giao) == 6
-    assert len(client.get("/api/danh-muc/ly-do").json()) == 12
+    lay_kho = client.get("/api/danh-muc/ly-do", params={"ap_dung": "LAY_KHO"}).json()  # D3, BR-112
+    assert [x["ten"] for x in lay_kho] == ["Kho quên ghi", "Khách gửi sát giờ chạy", "Khác"]
+    assert len(client.get("/api/danh-muc/ly-do").json()) == 15
     assert client.get("/api/danh-muc/ly-do", params={"ap_dung": "XYZ"}).status_code == 400
 
 

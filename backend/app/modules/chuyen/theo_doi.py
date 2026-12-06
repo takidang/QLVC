@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, SuCo, TamUng, Xe
-from app.modules.chuyen import service
+from app.modules.chuyen import diem_dung, service
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.thoi_gian import bay_gio
 
@@ -72,7 +72,8 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
     xong = sum(1 for p in diem.values() if p["ket_qua"])
     tre = [p for p in diem.values() if p["tre_phut"] is not None]
     co = []
-    if any(p["tre_phut"] > nguong for p in tre):
+    # BR-73 (0.6): trễ tính từ giờ "Đã tới kho"; chuyến cũ chưa có điểm dừng thì theo giờ quét
+    if any(p["tre_phut"] > nguong for p in tre) or diem_dung.tre_qua_nguong(db, c.id, nguong):
         co.append("TRE")
     if db.scalar(select(func.count()).select_from(SuCo).where(SuCo.chuyen_id == c.id, SuCo.trang_thai == "MO")):
         co.append("SU_CO")
@@ -84,10 +85,12 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
         co.append("DUT_CHUOI")  # BR-78: chuyến trước bị hủy, sự cố, chỉnh vị trí làm lệch chỗ bắt đầu
 
     gan_nhat = max(tre, key=lambda p: p["thuc_te"], default=None)  # lượt quét gần nhất (BR-73)
-    # BR-73: kết thúc dự kiến khi đang chạy = kết thúc dự kiến + max(0, độ trễ lượt quét gần nhất)
+    tre_kho = diem_dung.tre_gan_nhat(db, c.id)
+    tre_moi = tre_kho if tre_kho is not None else (gan_nhat["tre_phut"] if gan_nhat else 0)
+    # BR-73: kết thúc dự kiến khi đang chạy = kết thúc dự kiến + max(0, độ trễ ở kho tới gần nhất)
     ket_thuc_dang_chay, chong = None, []
     if c.trang_thai == "DANG_CHAY":
-        ket_thuc_dang_chay = c.ket_thuc_du_kien + timedelta(minutes=max(0, gan_nhat["tre_phut"] if gan_nhat else 0))
+        ket_thuc_dang_chay = c.ket_thuc_du_kien + timedelta(minutes=max(0, tre_moi))
         chong = list(
             db.scalars(
                 select(Chuyen.ma_chuyen)
@@ -222,6 +225,8 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         "co": td["co"],
         "chong": td["chong"],
         "ket_thuc_dang_chay": td["ket_thuc_dang_chay"],
+        "diem_dung": diem_dung.ra_diem(db, c) or None,  # D3: có từ lúc bắt đầu chuyến (BR-73, 98)
+        "tai_hien_tai": diem_dung.tai_hien_tai(db, c) if c.trang_thai == "DANG_CHAY" else None,  # BR-97
         "ket_thuc_bat_thuong": c.ket_thuc_bat_thuong,
         "ly_do_ket_thuc": c.ly_do_ket_thuc,
         "km_bat_dau": c.km_bat_dau,
