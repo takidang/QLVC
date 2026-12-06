@@ -10,8 +10,9 @@ import pytest
 from sqlalchemy import select
 
 from app.loi import LoiNghiepVu
-from app.models import Bai, Chuyen, DonHang, Nut, TaiXe, Xe
+from app.models import Bai, Chuyen, DonHang, NguoiDung, Nut, TaiXe, Xe
 from app.modules.chuyen import service
+from app.modules.toi import service as toi_service
 from app.modules.toi.service import khung_bat_dau
 from app.thoi_gian import bay_gio
 from tests.api.test_uc13_ghep_don import ghep, iso, kb, lap, luc  # noqa: F401 (kb là fixture)
@@ -134,6 +135,17 @@ def test_d1_ac7_nguoi_cach_2_gio_xe_cach_30_phut(client, dang_nhap_voi, db, kb):
     assert lap_r(client, kb, gio=12, phut=30, tuyen="t01v").status_code == 201  # biên nửa mở
 
 
+def test_d1_ac7_ket_thuc_do_su_co_van_cach_2_gio(client, dang_nhap_voi, db, kb):
+    # Review #128: chuyến kết thúc do sự cố 10:30 ở Cần Thơ, lập chuyến kế của An vẫn phải cách 2 giờ (BR-76)
+    dang_nhap_voi("DIEU_PHOI")
+    c = db.get(Chuyen, lap(client, kb))
+    c.trang_thai, c.khoi_hanh_thuc_te, c.ket_thuc_thuc_te = "HOAN_THANH", luc(6), luc(10, 30)
+    c.ket_thuc_bat_thuong, c.nut_dung_id = True, nut(db, "Cần Thơ")
+    db.commit()
+    assert ma_loi(lap_r(client, kb, gio=12, phut=29, tuyen="t01v")) == ["BR-17"]
+    assert lap_r(client, kb, gio=12, phut=30, tuyen="t01v").status_code == 201
+
+
 def test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
     dat_goc(db, TaiXe, kb["dung"], "Cần Thơ")
@@ -143,8 +155,10 @@ def test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut(client, dang_nhap_voi, db, kb):
     assert lap_r(client, kb, gio=11, tai_xe="dung", tuyen="t01v").status_code == 201
 
 
-def test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that(db, kb):
-    # C01 xong thật 12:30 (trễ): T01-V của An bắt đầu 14:29 bị chặn, 14:30 được (BR-76 theo giờ thật)
+@pytest.mark.parametrize("su_co", [False, True])
+def test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that(db, kb, su_co):
+    # C01 xong thật 12:30 (trễ): T01-V của An bắt đầu 14:29 bị chặn, 14:30 được (BR-76 theo giờ thật).
+    # Review #128: kết thúc do sự cố cũng phải cách đủ (BR-76 không có ngoại lệ)
     an, x1 = db.get(TaiXe, kb["an"]), db.get(Xe, kb["x1"])
     tham = dict(xe_id=x1.id, tai_xe_id=an.id, dieu_phoi_id=1)
     c01 = Chuyen(
@@ -158,6 +172,8 @@ def test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that(db, kb):
         khoi_hanh_thuc_te=luc(6),
         ket_thuc_thuc_te=luc(12, 30),
         trang_thai="HOAN_THANH",
+        ket_thuc_bat_thuong=su_co,
+        nut_dung_id=nut(db, "Cần Thơ") if su_co else None,
         **tham,
     )
     c02 = Chuyen(
@@ -323,6 +339,28 @@ def test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe(client, dang_nhap_voi, db, kb)
     db.expire_all()
     d1 = db.get(DonHang, kb["d1"])
     assert (d1.xe_giu_id, d1.nut_giu_id) == (None, nut(db, "Cần Thơ"))
+
+
+def test_d1_ac11_do_hang_o_kho_ngoai_tuyen_van_mo_duoc_chuyen(client, dang_nhap_voi, db, kb):
+    # Review #128: xe sự cố được kéo về kho không thuộc tuyến (Bến Tre) rồi dỡ hàng. Mở lại chuyến không được 500
+    dang_nhap_voi("DIEU_PHOI")
+    c01 = lap(client, kb)
+    assert ghep(client, c01, kb["d1"]).status_code == 200
+    c = db.get(Chuyen, c01)
+    c.trang_thai, c.khoi_hanh_thuc_te = "DANG_CHAY", luc(6)
+    db.get(DonHang, kb["d1"]).trang_thai = "DA_LAY"
+    db.commit()
+    vao = {"ly_do": "Hỏng hộp số", "nut_dung_id": nut(db, "Vĩnh Long")}
+    assert client.post(f"/api/chuyen/{c01}/ket-thuc-su-co", json=vao).status_code == 200
+    bt = nut(db, "Bến Tre")
+    vao = {"doi_tuong": "XE", "doi_tuong_id": kb["x1"], "nut_id": bt, "ly_do": "Kéo về sửa"}
+    assert client.post("/api/vi-tri/chinh", json=vao).status_code == 201
+    assert client.post("/api/vi-tri/do-hang", json={"xe_id": kb["x1"], "nut_id": bt}).status_code == 200
+    r = client.get(f"/api/chuyen/{c01}")
+    assert r.status_code == 200, r.text
+    assert [d["ma_don"] for d in r.json()["don"]] == [db.get(DonHang, kb["d1"]).ma_don]  # đơn vẫn thuộc chuyến
+    tai_xe = db.get(NguoiDung, db.get(TaiXe, kb["an"]).nguoi_dung_id)
+    assert toi_service.chi_tiet(db, tai_xe, c01)["id"] == c01  # màn tài xế
 
 
 # AC12 – khung giờ bắt đầu (BR-26)

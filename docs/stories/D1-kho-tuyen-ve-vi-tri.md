@@ -84,11 +84,11 @@ Nút trên tuyến trở thành **kho** có địa chỉ; có một **bãi**; tu
 | D1-AC4 | API | `test_d1_ac4_tao_tuyen_ve`, `test_d1_ac4_phan_quyen` (2 vai trò) | Đạt | 05/12/2026 |
 | D1-AC5 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac5_*` (7 ca) | Đạt | 05/12/2026 |
 | D1-AC6 | API | `test_d1_ac6_xe_khong_o_kho_dau_bi_chan`, `test_d1_ac6_kiem_ca_chuyen_ke_tiep`, `test_d1_ac6_xe_o_bai_di_tu_bai` | Đạt | 05/12/2026 |
-| D1-AC7 | Logic | `test_d1_ac7_nguoi_cach_2_gio_xe_cach_30_phut`, `test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut`, `test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that` (số theo kịch bản chạy rỗng: hoàn thành 10:30) | Đạt | 05/12/2026 |
+| D1-AC7 | Logic | `test_d1_ac7_nguoi_cach_2_gio_xe_cach_30_phut`, `test_d1_ac7_doi_nguoi_thi_xe_chi_cho_30_phut`, `test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that` (số theo kịch bản chạy rỗng: hoàn thành 10:30); review #128: chuyến trước kết thúc do sự cố vẫn phải cách đủ (BR-76 không ngoại lệ) – `test_d1_ac7_ket_thuc_do_su_co_van_cach_2_gio`, `test_d1_ac7_luc_bat_dau_dung_gio_hoan_thanh_that[True]` | Đạt | 06/12/2026 |
 | D1-AC8 | API | `test_d1_ac8_chuyen_dieu_xe`, `test_d1_ac8_du_lieu_sai` (3 ca), `test_d1_ac8_dieu_xe_tu_bai_tai_xe_o_kho_gan_bai` | Đạt (ghép → 409, xem lệch đặc tả) | 05/12/2026 |
 | D1-AC9 | API | `test_d1_ac9_chinh_vi_tri`, `test_d1_ac9_phan_quyen` (2 vai trò) | Đạt | 05/12/2026 |
 | D1-AC10 | API | `test_d1_ac10_huy_chuyen_truoc_thi_chuyen_sau_dut_chuoi` | Đạt | 05/12/2026 |
-| D1-AC11 | API | `test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe` | Đạt | 05/12/2026 |
+| D1-AC11 | API | `test_d1_ac11_su_co_chon_noi_dung_hang_tren_xe`; review #128: dỡ ở kho ngoài tuyến, mở lại chuyến (Điều phối, tài xế) không lỗi 500 – `test_d1_ac11_do_hang_o_kho_ngoai_tuyen_van_mo_duoc_chuyen` | Đạt | 06/12/2026 |
 | D1-AC12 | API | `test_d1_ac12_khung_gio_bat_dau`, UC-18 `test_uc18_ac2_*` | Đạt | 05/12/2026 |
 | D1-AC13 | Logic | `tests/unit/test_d1_vi_tri.py::test_d1_ac13_*` (6 ca, số K9), `test_d1_ac13_kho_cuoi_luc_chot` | Đạt | 05/12/2026 |
-| D1-AC14 | UI | Đủ các màn; máy chủ có `test_d1_ac14_kha_dung_hien_vi_tri_va_ly_do`, `test_d1_phan_quyen_api_moi`. Chưa chụp ảnh `docs/test-evidence/D1/`, chưa có Kiệt xác nhận | CHƯA KIỂM | |
+| D1-AC14 | UI | Tài thử lúc review #128: 14 ảnh và dữ liệu thử ở `docs/test-evidence/D1/` (`du-lieu.md`, 9 bước đều đạt); máy chủ có `test_d1_ac14_kha_dung_hien_vi_tri_va_ly_do`, `test_d1_phan_quyen_api_moi` | Đạt | 06/12/2026 |

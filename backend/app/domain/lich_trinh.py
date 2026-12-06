@@ -34,6 +34,12 @@ def phut_dung(diem: DiemDung, cfg08: int) -> int:
     return cfg08
 
 
+def tren_tuyen(don: list[DonGhep], thu_tu: dict[int, int]) -> list[DonGhep]:
+    """Đơn có điểm lấy (hoặc nơi giữ) và điểm giao thuộc tuyến. Đơn đã dỡ ở kho ngoài tuyến (BR-68, 69) vẫn thuộc
+    chuyến nhưng không còn điểm dừng trên tuyến, bỏ khỏi lịch trình để không lỗi tra `thu_tu`."""
+    return [x for x in don if x.nut_lay in thu_tu and x.nut_giao in thu_tu]
+
+
 def lich_trinh(khoi_hanh: datetime, thu_tu: dict[int, int], phut: dict[int, int], don: list[DonGhep], cfg08: int):
     """BR-63. `thu_tu`, `phut`: nút của tuyến → thứ tự, phút từ điểm đầu. Đơn phải thuộc tuyến (đã qua BR-03)."""
 

@@ -22,6 +22,7 @@ from app.domain.lich_trinh import (
     ket_thuc_du_kien,
     lai_du_kien,
     lich_trinh,
+    tren_tuyen,
     ty_le_lap_day,
     xet_ghep,
     xet_tai,
@@ -135,8 +136,7 @@ def _lich(
     """Chuyến khác HUY của các xe / tài xế này, chạm tới các tuần mà chuyến mới chạm (đủ cho BR-16…19).
 
     `bo`: id chuyến đang xét lại (ghép đơn), không so với chính nó. Khoảng chiếm (BR-64, 76): bắt đầu từ lúc rời bãi;
-    hết ở hoàn thành + CFG-27 với xe, + CFG-05 với người; đã chạy xong thì theo giờ thật; kết thúc do sự cố thì hết ở
-    giờ kết thúc thật (BR-68)."""
+    hết ở hoàn thành + CFG-27 với xe, + CFG-05 với người; đã chạy xong (kể cả kết thúc do sự cố) thì theo giờ thật."""
     dau = k.khoi_hanh.astimezone(GIO_VN).date()
     tu = datetime.combine(dau - timedelta(days=dau.weekday()), time(), GIO_VN)
     cuoi = max(k.ket_thuc, k.khoi_hanh + timedelta(minutes=k.phut_lai)).astimezone(GIO_VN).date()
@@ -163,9 +163,7 @@ def _lich(
             phut = pk.get(c.nut_cuoi_id, max(pk.values(), default=0)) - pk.get(c.nut_dau_id, 0)
         phut += phut_bai if vi_tri.cong_duong_bai(c) else 0
         xong = vi_tri.hoan_thanh(c)
-        if c.ket_thuc_bat_thuong and c.ket_thuc_thuc_te is not None:
-            het = c.ket_thuc_thuc_te
-        elif c.ket_thuc_thuc_te is not None:
+        if c.ket_thuc_thuc_te is not None:
             het = c.ket_thuc_thuc_te + timedelta(minutes=k.cfg27 if cho_xe else k.cfg05)
         else:
             het = xong + timedelta(minutes=k.cfg27) if cho_xe else c.ket_thuc_du_kien
@@ -305,8 +303,7 @@ def _xet_noi(db: Session, k: KhungChuyen, xe: Xe | None, tx: TaiXe | None, ten: 
 
 def xet_bat_dau(db: Session, c: Chuyen, xe: Xe, tx: TaiXe, ten: str, luc: datetime) -> list[dict]:
     """Lúc tài xế bấm bắt đầu (BR-26): xe và người đang đứng ở kho đầu (BR-74, 75), và đã qua khoảng cách sau chuyến
-    trước tính theo giờ hoàn thành **thật** – xe CFG-27, người CFG-05 (BR-76). Chuyến kết thúc do sự cố không tính
-    khoảng cách (BR-68)."""
+    trước tính theo giờ hoàn thành **thật** – xe CFG-27, người CFG-05 (BR-76), kể cả chuyến kết thúc do sự cố."""
     k = _khung_chuyen(db, c)
     dau, cuoi = _dau_cuoi(k, c)
     vp = vi_tri.xet_noi_chuyen(db, "BR-74", "XE", xe.id, f"Xe {xe.bien_so}", luc, dau, cuoi, c.id, kiem_sau=False)
@@ -320,7 +317,7 @@ def xet_bat_dau(db: Session, c: Chuyen, xe: Xe, tx: TaiXe, ten: str, luc: dateti
         for t in vi_tri.chuyen_cua(db, doi_tuong, id_, c.id):
             if vi_tri.bat_dau(t, phut_bai) >= luc or t.trang_thai == "DANG_CHAY":
                 continue  # chuyến sau, hoặc đang chạy (đã chặn riêng ở BR-26)
-            duoc = vi_tri.hoan_thanh(t) + timedelta(minutes=0 if t.ket_thuc_bat_thuong else phut)
+            duoc = vi_tri.hoan_thanh(t) + timedelta(minutes=phut)
             if luc < duoc:
                 gio = duoc.astimezone(GIO_VN).strftime("%H:%M %d/%m")
                 vp.append({"ma": ma, "thong_diep": f"{ai} xong chuyến {t.ma_chuyen}, chạy tiếp được từ {gio}"})
@@ -536,7 +533,8 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     nc = ngu_canh(db, c)
     dong = _dong_don_cua_chuyen(db, chuyen_id)
     don = [d for d, *_ in dong]
-    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, [don_ghep(d) for d in don], nc.cfg08)
+    dg = tren_tuyen([don_ghep(d) for d in don], nc.thu_tu)
+    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.cfg08)
     kg, m3 = sum((d.kg for d in don), Decimal(0)), sum((d.m3 for d in don), Decimal(0))
     t = nc.tuyen
     # Khi LAP lấy định mức, lương từ tuyến; từ khi chốt lấy số đã chốt (BR-71)
