@@ -76,7 +76,9 @@ export type DiemDung = {
   viec: 'LAY' | 'GIAO'
   don_id: number
   ma_don: string
-  eta: string
+  eta: string // giờ tới kho (0.6: mọi việc cùng kho chung giờ)
+  roi?: string | null // giờ rời kho dự kiến
+  phut_dung?: number
   eta_ke_hoach?: string | null
   thuc_te?: string | null
   ket_qua?: string | null
@@ -93,6 +95,7 @@ export type ChuyenChiTiet = Chuyen & {
   canh_bao_lai_am: boolean
   chay_rong: boolean
   don: Don[]
+  chua_ghi_kho_nhan?: string[] // BR-112: mã đơn chưa ghi kho đã nhận hàng (chốt vẫn được)
   // UC-32: chỉ có ở GET chi tiết (không có trong kết quả ghép / gỡ / chốt)
   co?: string[] | null
   chong?: string[] | null

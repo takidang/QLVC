@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, Numeric, String, func
+from sqlalchemy import ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -123,24 +123,16 @@ class BangGia(Base):
     __tablename__ = "bang_gia"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    tinh_lay: Mapped[str] = mapped_column(String(50))
-    tinh_giao: Mapped[str] = mapped_column(String(50))
+    # 0.6 (BR-48): giá theo cặp kho gửi – kho nhận
+    kho_lay_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
+    kho_giao_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
     don_gia_kg: Mapped[int]
     cuoc_toi_thieu: Mapped[int]
     hieu_luc_tu: Mapped[date]
-    # 0.6: giá theo cặp kho (BR-48, phần của Tài); trống ở dữ liệu 0.5
-    kho_lay_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))
-    kho_giao_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))
 
 
-# Một cặp tỉnh (không phân biệt hoa thường) chỉ có một mức giá mỗi ngày hiệu lực (UC-07-AC2)
-Index(
-    "uq_bang_gia_cap_tinh_ngay",
-    func.lower(BangGia.tinh_lay),
-    func.lower(BangGia.tinh_giao),
-    BangGia.hieu_luc_tu,
-    unique=True,
-)
+# Một cặp kho chỉ có một mức giá mỗi ngày hiệu lực (UC-07-AC2)
+Index("uq_bang_gia_cap_kho_ngay", BangGia.kho_lay_id, BangGia.kho_giao_id, BangGia.hieu_luc_tu, unique=True)
 
 
 class CauHinh(Base):

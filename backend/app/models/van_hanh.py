@@ -23,28 +23,18 @@ class DonHang(Base):
     m3: Mapped[Decimal] = mapped_column(Numeric(8, 2))
     so_kien: Mapped[int]
 
-    nut_lay_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
-    dia_chi_lay: Mapped[str] = mapped_column(String(300))
-    lat_lay: Mapped[Decimal | None] = mapped_column(ToaDo)
-    lng_lay: Mapped[Decimal | None] = mapped_column(ToaDo)
-    nguoi_lien_he_lay: Mapped[str | None] = mapped_column(String(100))
+    # 0.6 (story D2): đơn kho → kho; khách mang hàng tới kho gửi, người nhận tới kho nhận lấy hàng
+    nut_lay_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))  # kho gửi
+    nguoi_lien_he_lay: Mapped[str | None] = mapped_column(String(100))  # người gửi
     sdt_lay: Mapped[str] = mapped_column(String(15))
-    lay_tu: Mapped[datetime | None]  # null = cả ngày (BR-05)
-    lay_den: Mapped[datetime | None]
 
-    nut_giao_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))
-    dia_chi_giao: Mapped[str] = mapped_column(String(300))
-    lat_giao: Mapped[Decimal | None] = mapped_column(ToaDo)
-    lng_giao: Mapped[Decimal | None] = mapped_column(ToaDo)
+    nut_giao_id: Mapped[int] = mapped_column(ForeignKey("nut.id"))  # kho nhận
     nguoi_nhan: Mapped[str] = mapped_column(String(100))
     sdt_nhan: Mapped[str] = mapped_column(String(15))
-    han_giao: Mapped[datetime]
+    han_giao: Mapped[datetime]  # hạn xe tới kho nhận
 
-    # Nơi giữ hàng khi ghép lại đơn đã lấy (BR-69)
+    # Nơi giữ hàng khi ghép lại đơn đã lấy (BR-69): kho đã ký giữ
     nut_giu_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))
-    dia_chi_giu: Mapped[str | None] = mapped_column(String(300))
-    lat_giu: Mapped[Decimal | None] = mapped_column(ToaDo)
-    lng_giu: Mapped[Decimal | None] = mapped_column(ToaDo)
 
     # Bản sao giá chốt lúc tạo đơn (BR-32)
     don_gia_chot: Mapped[int]

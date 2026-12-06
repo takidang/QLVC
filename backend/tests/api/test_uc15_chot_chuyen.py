@@ -62,9 +62,9 @@ def test_uc15_ac1_ac2_chot_c01(client, dang_nhap_voi, db, kb):
         for g in db.scalars(select(Ghep).where(Ghep.chuyen_id == c01))
     }
     assert eta == {
-        kb["d1"]: (luc(6), luc(12, 10)),
-        kb["d4"]: (luc(6, 20), luc(9)),
-        kb["d2"]: (luc(7, 40), luc(11, 50)),
+        kb["d1"]: (luc(6), luc(11, 35)),  # 0.6 (D2): ETA = giờ tới kho, mọi việc cùng kho chung giờ
+        kb["d4"]: (luc(6), luc(8, 45)),
+        kb["d2"]: (luc(7, 25), luc(11, 35)),
     }
     assert db.get(DonHang, kb["d1"]).trang_thai == "DA_GHEP"  # đơn không đổi trạng thái khi chốt
 
@@ -143,12 +143,12 @@ def test_uc15_ac5_xe_tai_xe_ngung(client, dang_nhap_voi, db, kb, model, khoa, ma
 def test_uc15_ac6_han_giao_doi_sau_khi_ghep(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
     c01 = lap_c01(client, kb, "d1", "d2", "d4")
-    sua(db, DonHang, kb["d2"], han_giao=luc(11, 49))  # ETA giao Đ2 là 11:50
+    sua(db, DonHang, kb["d2"], han_giao=luc(11, 34))  # 0.6: tới Cần Thơ 11:35
     r = chot(client, c01)
     assert r.status_code == 422
     assert [(v["ma"], v["don_id"]) for v in r.json()["chi_tiet"]] == [("BR-06", kb["d2"])]
 
-    sua(db, DonHang, kb["d2"], han_giao=luc(11, 50))  # biên: đúng bằng ETA
+    sua(db, DonHang, kb["d2"], han_giao=luc(11, 35))  # biên: đúng bằng ETA
     assert chot(client, c01).status_code == 200
 
 

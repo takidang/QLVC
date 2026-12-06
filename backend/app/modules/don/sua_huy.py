@@ -65,7 +65,7 @@ def sua(db: Session, don_id: int, vao: DonSua, nguoi: NguoiDung) -> dict:
         setattr(d, k, v)
     # BR-31 trên đơn sau khi sửa; hạn giao không đổi thì không bắt sau thời điểm sửa (quyết định 4)
     luc = bay_gio() if "han_giao" in thay else datetime.min.replace(tzinfo=UTC)
-    kiem_br31_don_hop_le(d.dia_chi_lay, d.dia_chi_giao, d.lay_tu, d.lay_den, d.han_giao, luc)
+    kiem_br31_don_hop_le(d.nut_lay_id, d.nut_giao_id, d.han_giao, luc)
 
     if khoa_chuyen:
         c, xe, tx = khoa_chuyen

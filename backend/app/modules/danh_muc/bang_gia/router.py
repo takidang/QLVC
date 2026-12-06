@@ -13,28 +13,35 @@ router = APIRouter(prefix="/api/bang-gia", tags=["bang-gia"], dependencies=[Depe
 Db = Annotated[Session, Depends(get_db)]
 
 
-def _ra(bg, dang_ap_dung: set[int]) -> BangGiaRa:
-    return BangGiaRa.model_validate(bg).model_copy(update={"dang_ap_dung": bg.id in dang_ap_dung})
-
-
-# Đường dẫn cố định đặt trước đường dẫn có {id} (api.md mục 1)
-@router.get("/ten-tinh", response_model=list[str])
-def ten_tinh(db: Db):
-    return service.ten_tinh_da_dung(db)
+def _ra(db: Session, ds: list) -> list[BangGiaRa]:
+    ap_dung, ten = service.id_dang_ap_dung(db), service.ten_kho(db, ds)
+    return [
+        BangGiaRa(
+            id=bg.id,
+            kho_lay_id=bg.kho_lay_id,
+            ten_kho_lay=ten[bg.kho_lay_id],
+            kho_giao_id=bg.kho_giao_id,
+            ten_kho_giao=ten[bg.kho_giao_id],
+            don_gia_kg=bg.don_gia_kg,
+            cuoc_toi_thieu=bg.cuoc_toi_thieu,
+            hieu_luc_tu=bg.hieu_luc_tu,
+            dang_ap_dung=bg.id in ap_dung,
+        )
+        for bg in ds
+    ]
 
 
 @router.get("", response_model=DanhSach[BangGiaRa])
 def danh_sach(db: Db, pt: Annotated[PhanTrang, Depends(phan_trang)], tim: str | None = None):
     du_lieu, tong = service.danh_sach(db, pt, tim)
-    ap_dung = service.id_dang_ap_dung(db)
-    return {"du_lieu": [_ra(bg, ap_dung) for bg in du_lieu], "tong": tong}
+    return {"du_lieu": _ra(db, du_lieu), "tong": tong}
 
 
 @router.post("", response_model=BangGiaRa, status_code=201)
 def tao(vao: BangGiaVao, db: Db):
-    return _ra(service.tao(db, vao), service.id_dang_ap_dung(db))
+    return _ra(db, [service.tao(db, vao)])[0]
 
 
 @router.patch("/{bg_id}", response_model=BangGiaRa)
 def sua(bg_id: int, vao: BangGiaSua, db: Db):
-    return _ra(service.sua(db, bg_id, vao), service.id_dang_ap_dung(db))
+    return _ra(db, [service.sua(db, bg_id, vao)])[0]

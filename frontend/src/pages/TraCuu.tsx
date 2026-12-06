@@ -170,6 +170,12 @@ export default function TraCuu() {
                 </li>
               ))}
             </ol>
+            {/* BR-112: kho gửi đã nhận hàng của khách (không có tên người nhận tại kho) */}
+            {kq.kho_nhan_hang && kq.kho_nhan_hang_luc && (
+              <p className="ghi-chu">
+                Kho {kq.kho_nhan_hang} đã nhận hàng lúc {luc(kq.kho_nhan_hang_luc)}
+              </p>
+            )}
           </section>
         )}
       </div>

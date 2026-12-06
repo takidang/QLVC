@@ -233,8 +233,8 @@ Phần trung tâm của đề tài. CHUYEN ở giữa; DON_HANG nối vào CHUYE
 - Các cột _chot của DON_HANG (đơn giá, cước tối thiểu, hệ số quy đổi, bước làm tròn) là bản sao lúc tạo đơn cho BR-32; BR-33 tính lại cước chỉ từ các cột này.
 - Các cột _chot của CHUYEN là định mức và lương chép từ TUYEN lúc chốt (BR-71).
 - GHEP.eta_lay_ke_hoach, eta_giao_ke_hoach: ETA kế hoạch lưu lúc chốt (BR-71); độ trễ = giờ quét − ETA kế hoạch (BR-73), cũng là dữ liệu cho AI (UC-30).
-- nut_giu_id, dia_chi_giu: nơi giữ hàng khi ghép lại đơn đã lấy (BR-69); khi có, thay điểm lấy trong BR-03, 04, 63.
-- lat/lng điểm lấy, điểm giao vẫn giữ (Điều phối chấm trên bản đồ) dù BR-44 đã bỏ, để làm lại cảnh báo vị trí sau này.
+- nut_giu_id: kho giữ hàng khi ghép lại đơn đã lấy (BR-69); khi có, thay kho gửi trong BR-03, 04, 63.
+- D2 (0.6): đơn kho → kho, bỏ địa chỉ, tọa độ, khung giờ lấy và địa chỉ giữ hàng; BANG_GIA theo cặp kho (bỏ cặp tỉnh). kho_nhan_hang_luc, nguoi_nhan_tai_kho: kho gửi đã nhận hàng của khách (BR-112).
 
 ```mermaid
 erDiagram
@@ -349,10 +349,8 @@ erDiagram
   }
   BANG_GIA {
     int id PK
-    string tinh_lay
-    string tinh_giao
-    int kho_lay_id FK "D1"
-    int kho_giao_id FK "D1"
+    int kho_lay_id FK "D2: bắt buộc, cặp kho"
+    int kho_giao_id FK
     int don_gia_kg
     int cuoc_toi_thieu
     date hieu_luc_tu
@@ -365,29 +363,18 @@ erDiagram
     decimal kg
     decimal m3
     int so_kien
-    int nut_lay_id FK
-    string dia_chi_lay
-    decimal lat_lay
-    decimal lng_lay
+    int nut_lay_id FK "kho gửi"
     string nguoi_lien_he_lay
     string sdt_lay
-    datetime lay_tu "null = cả ngày"
-    datetime lay_den
-    int nut_giao_id FK
-    string dia_chi_giao
-    decimal lat_giao
-    decimal lng_giao
+    int nut_giao_id FK "kho nhận"
     string nguoi_nhan
     string sdt_nhan
     datetime han_giao
     int nut_giu_id FK "BR-69"
     int xe_giu_id FK "BR-68, hàng còn trên xe sau sự cố"
-    datetime kho_nhan_hang_luc
+    datetime kho_nhan_hang_luc "BR-112"
     string nguoi_nhan_tai_kho
     string chieu_tra
-    string dia_chi_giu
-    decimal lat_giu
-    decimal lng_giu
     int don_gia_chot "BR-32"
     int cuoc_toi_thieu_chot
     int he_so_quy_doi_chot

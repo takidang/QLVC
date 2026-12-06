@@ -59,23 +59,20 @@ def ghep_lai(db: Session, don_id: int, vao: GhepLaiVao, nguoi: NguoiDung) -> dic
         raise LoiNghiepVu(
             "BR-37", f"Đơn {d.ma_don} đã {so} lần giao thất bại vì phía khách (ngưỡng {nguong}), chỉ còn trả hàng"
         )
-    co_noi_giu = vao.nut_giu_id is not None or vao.dia_chi_giu is not None
     ly_do = "Ghép lại"
     if da_lay(db, d.id):
-        if vao.nut_giu_id is None or vao.dia_chi_giu is None:
-            raise LoiNghiepVu("BR-69", f"Đơn {d.ma_don} đã lấy hàng: cần chọn nút và địa chỉ nơi giữ hàng")
+        if vao.nut_giu_id is None:
+            raise LoiNghiepVu("BR-69", f"Đơn {d.ma_don} đã lấy hàng: cần chọn kho đang giữ hàng")
         nut = db.get(Nut, vao.nut_giu_id)
         if nut is None:
-            raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy nút {vao.nut_giu_id}", 404)
-        # Nơi giữ thay điểm lấy khi ghép (BR-69); hàng đã ở kho nên bỏ khung giờ lấy hẹn với khách
-        d.nut_giu_id, d.dia_chi_giu, d.lat_giu, d.lng_giu = nut.id, vao.dia_chi_giu, vao.lat_giu, vao.lng_giu
-        d.lay_tu = d.lay_den = None
-        ly_do = f"Ghép lại, giữ hàng tại {nut.ten}"
-    elif co_noi_giu:
+            raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy kho {vao.nut_giu_id}", 404)
+        d.nut_giu_id = nut.id  # kho giữ thay kho gửi khi ghép (BR-69)
+        ly_do = f"Ghép lại, giữ hàng tại kho {nut.ten}"
+    elif vao.nut_giu_id is not None:
         raise LoiNghiepVu("BR-69", f"Đơn {d.ma_don} chưa lấy hàng, không có nơi giữ hàng")
     if vao.han_giao is not None:
         d.han_giao = vao.han_giao
-        kiem_br31_don_hop_le(d.dia_chi_lay, d.dia_chi_giao, d.lay_tu, d.lay_den, d.han_giao, bay_gio())
+        kiem_br31_don_hop_le(d.nut_lay_id, d.nut_giao_id, d.han_giao, bay_gio())
     _doi_trang_thai(db, [d], "CHO_GHEP", nguoi, ly_do)  # cước giữ nguyên (BR-69)
     db.commit()
     return service.lay(db, d.id)

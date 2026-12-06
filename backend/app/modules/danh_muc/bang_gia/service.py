@@ -1,47 +1,50 @@
-import unicodedata
 from datetime import date
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.loi import LoiNghiepVu
-from app.models import BangGia
+from app.models import BangGia, Nut
 from app.modules.danh_muc.bang_gia.schemas import BangGiaSua, BangGiaVao
 from app.phan_trang import PhanTrang
 from app.thoi_gian import hom_nay_vn
 
-CAP = (func.lower(BangGia.tinh_lay), func.lower(BangGia.tinh_giao))
+CAP = (BangGia.kho_lay_id, BangGia.kho_giao_id)
+KhoLay, KhoGiao = aliased(Nut), aliased(Nut)
 
 
-def _chuan(tinh: str) -> str:
-    return unicodedata.normalize("NFC", tinh).strip().lower()
-
-
-def tra_gia(db: Session, tinh_lay: str, tinh_giao: str, ngay: date) -> BangGia | None:
-    """BR-48: mức giá của cặp tỉnh đang có hiệu lực tại ngày đó (hiệu lực mới nhất ≤ ngày). Không có → None."""
+def tra_gia(db: Session, kho_lay_id: int, kho_giao_id: int, ngay: date) -> BangGia | None:
+    """BR-48: mức giá của cặp kho đang có hiệu lực tại ngày đó (hiệu lực mới nhất ≤ ngày). Không có → None."""
     return db.scalar(
         select(BangGia)
-        .where(
-            func.lower(BangGia.tinh_lay) == _chuan(tinh_lay),
-            func.lower(BangGia.tinh_giao) == _chuan(tinh_giao),
-            BangGia.hieu_luc_tu <= ngay,
-        )
+        .where(BangGia.kho_lay_id == kho_lay_id, BangGia.kho_giao_id == kho_giao_id, BangGia.hieu_luc_tu <= ngay)
         .order_by(BangGia.hieu_luc_tu.desc())
         .limit(1)
     )
 
 
+def _kho(db: Session, kho_id: int) -> Nut:
+    kho = db.get(Nut, kho_id)
+    if kho is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy kho {kho_id}", 404)
+    return kho
+
+
 def _luu(db: Session, bg: BangGia) -> BangGia:
-    # Trùng cặp tỉnh + ngày hiệu lực bắt bằng unique ở CSDL: hai người thêm cùng lúc chỉ một người thành công
+    with db.no_autoflush:  # kiểm kho trước khi ghi: kho sai báo 404, không để khóa ngoại báo 500
+        lay_, giao = _kho(db, bg.kho_lay_id), _kho(db, bg.kho_giao_id)
+    if lay_.id == giao.id:
+        raise LoiNghiepVu("BR-48", "Kho lấy và kho giao phải khác nhau")
+    # Trùng cặp kho + ngày hiệu lực bắt bằng unique ở CSDL: hai người thêm cùng lúc chỉ một người thành công
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
         raise LoiNghiepVu(
             "BANG_GIA_TRUNG",
-            f"Đã có giá {bg.tinh_lay} → {bg.tinh_giao} hiệu lực từ {bg.hieu_luc_tu:%d/%m/%Y}",
+            f"Đã có giá kho {lay_.ten} → kho {giao.ten} hiệu lực từ {bg.hieu_luc_tu:%d/%m/%Y}",
             409,
         ) from None
     return bg
@@ -68,7 +71,7 @@ def sua(db: Session, bg_id: int, vao: BangGiaSua) -> BangGia:
 
 
 def id_dang_ap_dung(db: Session) -> set[int]:
-    """Mỗi cặp tỉnh một mức đang áp dụng hôm nay (giờ Việt Nam)."""
+    """Mỗi cặp kho một mức đang áp dụng hôm nay (giờ Việt Nam)."""
     q = (
         select(BangGia.id)
         .where(BangGia.hieu_luc_tu <= hom_nay_vn())
@@ -78,19 +81,17 @@ def id_dang_ap_dung(db: Session) -> set[int]:
     return set(db.scalars(q))
 
 
+def ten_kho(db: Session, ds: list[BangGia]) -> dict[int, str]:
+    ids = {x for bg in ds for x in (bg.kho_lay_id, bg.kho_giao_id)}
+    return dict(db.execute(select(Nut.id, Nut.ten).where(Nut.id.in_(ids))).all()) if ids else {}
+
+
 def danh_sach(db: Session, pt: PhanTrang, tim: str | None) -> tuple[list[BangGia], int]:
-    loc = select(BangGia)
+    loc = select(BangGia).join(KhoLay, KhoLay.id == BangGia.kho_lay_id).join(KhoGiao, KhoGiao.id == BangGia.kho_giao_id)
     if tim and (tim := tim.strip()):
-        loc = loc.where(
-            or_(BangGia.tinh_lay.icontains(tim, autoescape=True), BangGia.tinh_giao.icontains(tim, autoescape=True))
-        )
+        loc = loc.where(or_(KhoLay.ten.icontains(tim, autoescape=True), KhoGiao.ten.icontains(tim, autoescape=True)))
     tong = db.scalar(select(func.count()).select_from(loc.subquery()))
-    bg = db.scalars(loc.order_by(*CAP, BangGia.hieu_luc_tu.desc()).offset(pt.bo_qua).limit(pt.so_dong)).all()
+    bg = db.scalars(
+        loc.order_by(KhoLay.ten, KhoGiao.ten, BangGia.hieu_luc_tu.desc()).offset(pt.bo_qua).limit(pt.so_dong)
+    ).all()
     return list(bg), tong
-
-
-def ten_tinh_da_dung(db: Session) -> list[str]:
-    """Gợi ý tên tỉnh trên giao diện để tránh gõ lệch (quyết định UC-07 số 1)."""
-    lay_ = select(BangGia.tinh_lay.label("t"))
-    giao = select(BangGia.tinh_giao.label("t"))
-    return sorted(set(db.scalars(lay_.union(giao))), key=str.lower)

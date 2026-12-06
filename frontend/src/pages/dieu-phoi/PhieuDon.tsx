@@ -62,26 +62,24 @@ export default function PhieuDon() {
             {qr && <img src={qr} alt={`Mã QR đơn ${d.ma_don}`} width={132} height={132} />}
           </div>
           <div className="vd-den">
-            <small>Giao đến</small>
-            <b>{d.tinh_giao}</b>
+            <small>Kho nhận</small>
+            <b>Kho {d.ten_kho_giao}</b>
           </div>
           <div className="vd-hai">
             <section>
-              <small>Lấy hàng · {d.tinh_lay}</small>
-              <p>{d.dia_chi_lay}</p>
+              <small>Kho gửi</small>
+              <p>
+                <strong>Kho {d.ten_kho_lay}</strong>
+              </p>
+              {d.nguoi_lien_he_lay && <p>{d.nguoi_lien_he_lay}</p>}
               <p>SĐT {d.sdt_lay}</p>
-              {d.lay_tu && d.lay_den && (
-                <p>
-                  Khung lấy {lucVN(d.lay_tu)} – {lucVN(d.lay_den)}
-                </p>
-              )}
+              {d.kho_nhan_hang_luc && <p>Kho nhận hàng {lucVN(d.kho_nhan_hang_luc)}</p>}
             </section>
             <section>
-              <small>Người nhận</small>
+              <small>Người nhận · nhận tại kho {d.ten_kho_giao}</small>
               <p>
                 <strong>{d.nguoi_nhan}</strong>
               </p>
-              <p>{d.dia_chi_giao}</p>
               <p>SĐT {d.sdt_nhan}</p>
             </section>
           </div>

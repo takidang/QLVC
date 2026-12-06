@@ -1,7 +1,6 @@
 import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -19,9 +18,11 @@ from app.domain.chuyen import (
 )
 from app.domain.lich_trinh import (
     DonGhep,
+    ThamSoDung,
     ket_thuc_du_kien,
     lai_du_kien,
     lich_trinh,
+    tai_lon_nhat,
     tren_tuyen,
     ty_le_lap_day,
     xet_ghep,
@@ -196,11 +197,13 @@ def xe_kha_dung(db: Session, tuyen_id: int, khoi_hanh: datetime) -> list[dict]:
     return _ds_xe(db, _khung(db, tuyen_id, khoi_hanh))
 
 
-def _ds_xe(db: Session, k: KhungChuyen, bo: int | None = None, don: list[DonGhep] = ()) -> list[dict]:
+def _ds_xe(
+    db: Session, k: KhungChuyen, bo: int | None = None, don: list[DonGhep] = (), thu_tu: dict[int, int] | None = None
+) -> list[dict]:
     ds = list(db.scalars(select(Xe).order_by(Xe.bien_so)))
     vp = _xet_xe(db, k, ds, bo)
     for x in ds:  # chuyến đã có đơn: xe mới phải chở đủ hàng (BR-01, 02 theo BR-67)
-        vp[x.id] += xet_tai(list(don), x.tai_trong_kg, x.the_tich_m3)
+        vp[x.id] += xet_tai(list(don), thu_tu or {}, x.tai_trong_kg, x.the_tich_m3)
         # BR-74: chuyến mới lấy kho đầu theo nơi xe đứng; chuyến đã lập giữ kho đầu của nó
         kx, loi = _khung_theo_vi_tri(db, k, x) if _chua_co_dau(k) else (k, [])
         vp[x.id] += loi or _xet_noi(db, kx, x, None, bo=bo)
@@ -469,12 +472,23 @@ class NguCanh:
     thu_tu: dict[int, int]
     phut: dict[int, int]
     ten_nut: dict[int, str]
-    cfg08: int
+    ts: ThamSoDung
     cfg05: int
 
     @property
     def phut_tuyen(self) -> int:
         return max(self.phut.values(), default=0)
+
+    @property
+    def ten_kho(self) -> dict[int, str]:
+        return {n: f"kho {t}" for n, t in self.ten_nut.items()}
+
+
+def tham_so_dung(db: Session) -> ThamSoDung:
+    """CFG-08, 11, 18 và mốc lái liên tục (phần cuối CFG-07, giờ) cho lịch trình (mục 2.1, BR-20, 63)."""
+    lien_tuc = int(cau_hinh.lay(db, "CFG-07").split("/")[-1]) * 60
+    so = [int(cau_hinh.lay(db, m)) for m in ("CFG-08", "CFG-11", "CFG-18")]
+    return ThamSoDung(*so, lien_tuc=lien_tuc)
 
 
 def ngu_canh(db: Session, chuyen: Chuyen, xe: Xe | None = None) -> NguCanh:
@@ -485,7 +499,7 @@ def ngu_canh(db: Session, chuyen: Chuyen, xe: Xe | None = None) -> NguCanh:
     ).all()
     if chuyen.tuyen_id is None:  # chuyến điều xe: không lịch trình, không đơn (BR-77)
         ten = {n.id: n.ten for n in db.scalars(select(Nut).where(Nut.id.in_([chuyen.nut_dau_id, chuyen.nut_cuoi_id])))}
-        return NguCanh(chuyen, None, xe or db.get(Xe, chuyen.xe_id), {}, {}, ten, int(cau_hinh.lay(db, "CFG-08")), 0)
+        return NguCanh(chuyen, None, xe or db.get(Xe, chuyen.xe_id), {}, {}, ten, tham_so_dung(db), 0)
     # 0.6: chuyến chạy từ kho đầu (vị trí xe, BR-74) → ETA tính từ kho đó; kho trước kho đầu không thuộc chuyến
     goc = {n: (t, p) for n, t, p, _ in nut}
     t0, p0 = goc.get(chuyen.nut_dau_id, (min((t for t, _ in goc.values()), default=0), 0))
@@ -497,7 +511,7 @@ def ngu_canh(db: Session, chuyen: Chuyen, xe: Xe | None = None) -> NguCanh:
         {n: t for n, t, _, _ in nut},
         {n: p - p0 for n, _, p, _ in nut},
         {n: ten for n, _, _, ten in nut},
-        int(cau_hinh.lay(db, "CFG-08")),
+        tham_so_dung(db),
         int(cau_hinh.lay(db, "CFG-05")),
     )
 
@@ -509,10 +523,8 @@ def dat_ket_thuc(c: Chuyen, ket_thuc: datetime, cfg05: int) -> None:
 
 
 def don_ghep(d: DonHang) -> DonGhep:
-    # Đơn ghép lại sau khi đã lấy hàng: điểm lấy là nơi giữ hàng (BR-69)
-    return DonGhep(
-        d.id, d.ma_don, d.kg, d.m3, d.nut_giu_id or d.nut_lay_id, d.nut_giao_id, d.lay_tu, d.lay_den, d.han_giao
-    )
+    # Đơn ghép lại sau khi đã lấy hàng: xe nhận hàng ở kho đang giữ (BR-69)
+    return DonGhep(d.id, d.ma_don, d.kg, d.m3, d.nut_giu_id or d.nut_lay_id, d.nut_giao_id, d.han_giao)
 
 
 def _dong_don_cua_chuyen(db: Session, chuyen_id: int) -> list:
@@ -534,8 +546,8 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     dong = _dong_don_cua_chuyen(db, chuyen_id)
     don = [d for d, *_ in dong]
     dg = tren_tuyen([don_ghep(d) for d in don], nc.thu_tu)
-    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.cfg08)
-    kg, m3 = sum((d.kg for d in don), Decimal(0)), sum((d.m3 for d in don), Decimal(0))
+    diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
+    kg, m3 = tai_lon_nhat(dg, nc.thu_tu)  # tải lớn nhất theo đoạn (BR-01, 02)
     t = nc.tuyen
     # Khi LAP lấy định mức, lương từ tuyến; từ khi chốt lấy số đã chốt (BR-71)
     if c.dm_dau_chot is not None:
@@ -557,6 +569,8 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
                 "don_id": d.don.id,
                 "ma_don": d.don.ma_don,
                 "eta": d.eta,
+                "roi": d.roi,
+                "phut_dung": d.phut_dung,
                 "lat": toa_do[d.nut][0],  # bản đồ chi tiết chuyến; nút chưa có tọa độ thì None
                 "lng": toa_do[d.nut][1],
             }
@@ -565,6 +579,10 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         "lai_du_kien": lai,
         "canh_bao_lai_am": lai < 0,  # chỉ cảnh báo khi ghép; xác nhận ở lúc chốt (quyết định UC-13 số 6)
         "chay_rong": c.chay_rong,
+        # BR-112: đơn chưa ghi kho đã nhận hàng → cảnh báo khi chốt, không chặn
+        "chua_ghi_kho_nhan": [d.ma_don for d in don if d.kho_nhan_hang_luc is None and d.trang_thai == "DA_GHEP"]
+        if c.trang_thai in ("LAP", "DA_CHOT")
+        else [],
         "don": [ra_don(d) for d in dong],
     }
 
@@ -631,11 +649,12 @@ def xet_ca_chuyen(
         nc.thu_tu,
         nc.phut,
         c.khoi_hanh_du_kien,
-        nc.cfg08,
+        nc.ts,
         xe.tai_trong_kg,
         xe.the_tich_m3,
+        nc.ten_kho,
     )
-    ket_thuc = ket_thuc_du_kien(c.khoi_hanh_du_kien, nc.phut_tuyen, diem, nc.cfg08, nc.cfg05)
+    ket_thuc = ket_thuc_du_kien(c.khoi_hanh_du_kien, nc.phut_tuyen, diem, nc.cfg05)
     # Kết thúc dự kiến lùi: kiểm lại giấy tờ theo ngày kết thúc mới, trùng lịch theo khoảng chiếm mới (BR-67)
     k = replace(_khung_chuyen(db, c), ket_thuc=ket_thuc)
     ten = db.get(NguoiDung, tx.nguoi_dung_id).ho_ten
@@ -683,9 +702,10 @@ def go_da_khoa(
         nc.thu_tu,
         nc.phut,
         c.khoi_hanh_du_kien,
-        nc.cfg08,
+        nc.ts,
         xe.tai_trong_kg,
         xe.the_tich_m3,
+        nc.ten_kho,
     )
     if vp:
         raise LoiNghiepVu(ma_loi, "Gỡ đơn làm đơn khác vi phạm quy tắc, chưa gỡ đơn nào", chi_tiet=vp)
@@ -694,7 +714,7 @@ def go_da_khoa(
         update(Ghep).where(Ghep.chuyen_id == c.id, Ghep.don_hang_id.in_(ids), Ghep.hieu_luc).values(hieu_luc=False)
     )
     _doi_trang_thai(db, [d for d in cu if d.id in ids], "CHO_GHEP", nguoi, ly_do)
-    dat_ket_thuc(c, ket_thuc_du_kien(c.khoi_hanh_du_kien, nc.phut_tuyen, diem, nc.cfg08, nc.cfg05), nc.cfg05)
+    dat_ket_thuc(c, ket_thuc_du_kien(c.khoi_hanh_du_kien, nc.phut_tuyen, diem, nc.cfg05), nc.cfg05)
 
 
 def don_phu_hop(db: Session, chuyen_id: int) -> list[dict]:
@@ -734,7 +754,7 @@ def _chuyen(db: Session, chuyen_id: int) -> Chuyen:
 
 def xe_kha_dung_chuyen(db: Session, chuyen_id: int) -> list[dict]:
     c = _chuyen(db, chuyen_id)
-    return _ds_xe(db, _khung_cua(db, c), c.id, _don_dang_ghep(db, c.id))
+    return _ds_xe(db, _khung_cua(db, c), c.id, _don_dang_ghep(db, c.id), ngu_canh(db, c).thu_tu)
 
 
 def tai_xe_kha_dung_chuyen(db: Session, chuyen_id: int, xe_id: int | None) -> list[dict]:
@@ -760,7 +780,7 @@ def phan_cong(db: Session, chuyen_id: int, xe_id: int, tai_xe_id: int) -> dict:
     k = _khung_cua(db, c)
     vp = (
         _xet_xe(db, k, [xe], c.id)[xe.id]
-        + xet_tai(_don_dang_ghep(db, c.id), xe.tai_trong_kg, xe.the_tich_m3)
+        + xet_tai(_don_dang_ghep(db, c.id), ngu_canh(db, c, xe).thu_tu, xe.tai_trong_kg, xe.the_tich_m3)
         + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg, c.id)[tx.id]
         + _xet_noi(db, k, xe, tx, ten, c.id)
         + xet_hang_tren_xe(db, xe)
@@ -805,9 +825,10 @@ def chot(
         nc.thu_tu,
         nc.phut,
         c.khoi_hanh_du_kien,
-        nc.cfg08,
+        nc.ts,
         xe.tai_trong_kg,
         xe.the_tich_m3,
+        nc.ten_kho,
     )
     k = replace(_khung_chuyen(db, c), ket_thuc=c.ket_thuc_du_kien)
     ten = db.get(NguoiDung, tx.nguoi_dung_id).ho_ten

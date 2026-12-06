@@ -4,6 +4,7 @@ import {
   danhSachDon,
   donCanXuLy,
   ghepLaiDon,
+  ghiKhoNhanHang,
   huyDon,
   suaDon,
   taoDon,
@@ -152,7 +153,7 @@ export default function DonDanhSach() {
           <thead>
             <tr>
               <th>Mã đơn · Khách</th>
-              <th>Lấy → giao</th>
+              <th>Kho gửi → kho nhận</th>
               <th className="so">Hàng</th>
               <th>Hạn giao</th>
               <th className="so">Cước (đ)</th>
@@ -172,7 +173,10 @@ export default function DonDanhSach() {
                   <small>{d.ten_khach}</small>
                 </td>
                 <td className="tuyen">
-                  {d.tinh_lay} → {d.tinh_giao}
+                  {d.ten_kho_lay} → {d.ten_kho_giao}
+                  {SUA_DUOC.includes(d.trang_thai) && !d.kho_nhan_hang_luc && (
+                    <small>kho chưa ghi nhận hàng</small>
+                  )}
                 </td>
                 <td className="so">
                   {Number(d.kg).toLocaleString('vi-VN')} kg
@@ -292,16 +296,14 @@ const FORM_TRONG = {
   m3: '',
   so_kien: '1',
   nut_lay_id: '',
-  dia_chi_lay: '',
   nguoi_lien_he_lay: '',
   sdt_lay: '',
-  lay_tu: '',
-  lay_den: '',
   nut_giao_id: '',
-  dia_chi_giao: '',
   nguoi_nhan: '',
   sdt_nhan: '',
   han_giao: '',
+  kho_nhan_hang_luc: '', // BR-112: ghi riêng, không gửi kèm khi sửa đơn
+  nguoi_nhan_tai_kho: '',
 }
 type Form = typeof FORM_TRONG
 
@@ -312,19 +314,18 @@ const tuDon = (d: Don): Form => ({
   m3: String(Number(d.m3)),
   so_kien: String(d.so_kien),
   nut_lay_id: String(d.nut_lay_id),
-  dia_chi_lay: d.dia_chi_lay,
   nguoi_lien_he_lay: d.nguoi_lien_he_lay ?? '',
   sdt_lay: d.sdt_lay,
-  lay_tu: oGio(d.lay_tu),
-  lay_den: oGio(d.lay_den),
   nut_giao_id: String(d.nut_giao_id),
-  dia_chi_giao: d.dia_chi_giao,
   nguoi_nhan: d.nguoi_nhan,
   sdt_nhan: d.sdt_nhan,
   han_giao: oGio(d.han_giao),
+  kho_nhan_hang_luc: oGio(d.kho_nhan_hang_luc),
+  nguoi_nhan_tai_kho: d.nguoi_nhan_tai_kho ?? '',
 })
+const TRUONG_KHO_NHAN: (keyof Form)[] = ['kho_nhan_hang_luc', 'nguoi_nhan_tai_kho']
 
-// Tạo đơn (UC-08); có `goc` thì là sửa đơn (UC-10): khách, nút khóa, chỉ gửi trường đã đổi,
+// Tạo đơn (UC-08); có `goc` thì là sửa đơn (UC-10): khách, kho khóa, chỉ gửi trường đã đổi,
 // cước máy chủ tính lại từ giá đã chốt trên đơn nên không hiện báo giá theo giá hiện tại
 function FormTaoDon({
   goc,
@@ -356,10 +357,10 @@ function FormTaoDon({
       .catch(() => setLoiChung(['Không tải được danh sách khách']))
     danhSachNut({ so_dong: 100 })
       .then((r) => setDsNut(r.du_lieu))
-      .catch(() => setLoiChung(['Không tải được danh sách nút']))
+      .catch(() => setLoiChung(['Không tải được danh sách kho']))
   }, [])
 
-  // Cước tạm tính: đủ nút lấy, nút giao, kg, m³ thì hỏi máy chủ (BR-46…48); kết quả cũ về muộn thì bỏ
+  // Cước tạm tính: đủ kho gửi, kho nhận, kg, m³ thì hỏi máy chủ (BR-46…48); kết quả cũ về muộn thì bỏ
   const { nut_lay_id, nut_giao_id, kg, m3 } = f
   const khoaGia = [nut_lay_id, nut_giao_id, kg, m3].join('|')
   const duDeTinh = !goc && !!nut_lay_id && !!nut_giao_id && Number(kg) > 0 && Number(m3) > 0
@@ -391,6 +392,12 @@ function FormTaoDon({
     setLoiTruong({})
     setLoiChung([])
     setDangGui(true)
+    const khoNhan = f.kho_nhan_hang_luc
+      ? {
+          kho_nhan_hang_luc: coMuiGio(f.kho_nhan_hang_luc)!,
+          nguoi_nhan_tai_kho: f.nguoi_nhan_tai_kho,
+        }
+      : null
     const vao = {
       ...f,
       khach_hang_id: Number(f.khach_hang_id),
@@ -399,18 +406,29 @@ function FormTaoDon({
       nut_giao_id: Number(f.nut_giao_id),
       mo_ta: f.mo_ta.trim() || null,
       nguoi_lien_he_lay: f.nguoi_lien_he_lay.trim() || null,
-      lay_tu: coMuiGio(f.lay_tu),
-      lay_den: coMuiGio(f.lay_den),
       han_giao: coMuiGio(f.han_giao)!,
+      kho_nhan_hang_luc: khoNhan?.kho_nhan_hang_luc ?? null,
+      nguoi_nhan_tai_kho: khoNhan?.nguoi_nhan_tai_kho ?? null,
     }
     try {
       if (!goc) return onLuu(await taoDon(vao))
       const cu = tuDon(goc)
+      const khoa: (keyof Form)[] = [
+        'khach_hang_id',
+        'nut_lay_id',
+        'nut_giao_id',
+        ...TRUONG_KHO_NHAN,
+      ]
       const doi = (Object.keys(f) as (keyof Form)[]).filter(
-        (k) => k !== 'khach_hang_id' && k !== 'nut_lay_id' && k !== 'nut_giao_id' && f[k] !== cu[k],
+        (k) => !khoa.includes(k) && f[k] !== cu[k],
       )
-      if (!doi.length) return onDong()
-      onLuu(await suaDon(goc.id, Object.fromEntries(doi.map((k) => [k, vao[k]]))))
+      // BR-112: kho nhận hàng ghi qua lệnh riêng (đơn đã ghép vẫn ghi được)
+      const doiKho = khoNhan && TRUONG_KHO_NHAN.some((k) => f[k] !== cu[k])
+      if (!doi.length && !doiKho) return onDong()
+      let d = goc
+      if (doiKho) d = await ghiKhoNhanHang(goc.id, khoNhan)
+      if (doi.length) d = await suaDon(goc.id, Object.fromEntries(doi.map((k) => [k, vao[k]])))
+      onLuu(d)
     } catch (err) {
       const theoTruong = loiTheoTruong(err)
       setLoiTruong(theoTruong)
@@ -436,16 +454,19 @@ function FormTaoDon({
       {loiTruong[k] && <span className="loi">{loiTruong[k]}</span>}
     </label>
   )
-  const chonNut = (k: 'nut_lay_id' | 'nut_giao_id', nhan: string) => (
+  // 0.6: đơn kho → kho; kho ngừng không nhận đơn mới (BR-60) nên không có trong danh sách khi tạo
+  const chonKho = (k: 'nut_lay_id' | 'nut_giao_id', nhan: string) => (
     <label>
       {nhan}
       <select value={f[k]} onChange={sua(k)} required disabled={!!goc}>
-        <option value="">– Chọn nút –</option>
-        {dsNut.map((n) => (
-          <option key={n.id} value={n.id}>
-            {n.ten} ({n.tinh})
-          </option>
-        ))}
+        <option value="">– Chọn kho –</option>
+        {dsNut
+          .filter((n) => goc || n.trang_thai !== 'NGUNG')
+          .map((n) => (
+            <option key={n.id} value={n.id}>
+              Kho {n.ten} ({n.tinh})
+            </option>
+          ))}
       </select>
     </label>
   )
@@ -486,30 +507,43 @@ function FormTaoDon({
           {o('so_kien', 'Số kiện', { type: 'number', min: 1, required: true })}
         </div>
 
-        <h3>Điểm lấy</h3>
+        <h3>Gửi</h3>
+        <p className="ghi-chu">Khách mang hàng tới kho gửi; người nhận tới kho nhận lấy hàng.</p>
         <div className="hai-cot">
-          {chonNut('nut_lay_id', 'Nút lấy')}
-          {o('dia_chi_lay', 'Địa chỉ lấy', { required: true })}
-          {o('nguoi_lien_he_lay', 'Người liên hệ')}
-          {o('sdt_lay', 'SĐT lấy', { required: true })}
-          {o('lay_tu', 'Lấy từ (không bắt buộc)', { type: 'datetime-local' })}
-          {o('lay_den', 'Lấy đến', { type: 'datetime-local' })}
+          {chonKho('nut_lay_id', 'Kho gửi')}
+          {o('nguoi_lien_he_lay', 'Người gửi')}
+          {o('sdt_lay', 'SĐT người gửi', { required: true })}
         </div>
 
-        <h3>Điểm giao</h3>
+        <h3>Nhận</h3>
         <div className="hai-cot">
-          {chonNut('nut_giao_id', 'Nút giao')}
-          {o('dia_chi_giao', 'Địa chỉ giao', { required: true })}
+          {chonKho('nut_giao_id', 'Kho nhận')}
           {o('nguoi_nhan', 'Người nhận', { required: true })}
           {o('sdt_nhan', 'SĐT nhận', { required: true })}
           {o('han_giao', 'Hạn giao', { type: 'datetime-local', required: true })}
+        </div>
+
+        <h3>Kho đã nhận hàng</h3>
+        <p className="ghi-chu">
+          Ghi khi kho gửi đã nhận hàng của khách (BR-112). Khách chưa mang tới thì bỏ trống, ghi sau
+          bằng Sửa đơn.
+        </p>
+        <div className="hai-cot">
+          {o('kho_nhan_hang_luc', 'Kho nhận lúc', {
+            type: 'datetime-local',
+            required: !!f.nguoi_nhan_tai_kho,
+          })}
+          {o('nguoi_nhan_tai_kho', 'Người nhận tại kho', {
+            required: !!f.kho_nhan_hang_luc,
+            maxLength: 100,
+          })}
         </div>
 
         <div className="canh-bao">
           {goc ? (
             <>
               Cước hiện tại <strong>{dong(goc.cuoc_tinh)} đ</strong>. Đổi kg, m³ thì cước tính lại
-              theo giá đã chốt khi tạo đơn (BR-33). Đổi khách hoặc điểm: hủy đơn và tạo đơn mới.
+              theo giá đã chốt khi tạo đơn (BR-33). Đổi khách hoặc kho: hủy đơn và tạo đơn mới.
             </>
           ) : baoGia ? (
             <>
@@ -520,7 +554,7 @@ function FormTaoDon({
           ) : loiGia ? (
             <span className="loi">{loiGia}</span>
           ) : (
-            'Chọn nút lấy, nút giao và nhập kg, m³ để xem cước.'
+            'Chọn kho gửi, kho nhận và nhập kg, m³ để xem cước.'
           )}
         </div>
 
@@ -671,7 +705,7 @@ function DonThatBaiCanXuLy({
             <thead>
               <tr>
                 <th>Mã đơn</th>
-                <th>Lấy → giao</th>
+                <th>Kho gửi → kho nhận</th>
                 <th>Lý do gần nhất</th>
                 <th>Hàng</th>
                 <th className="so">Giao thất bại (phía khách)</th>
@@ -685,7 +719,7 @@ function DonThatBaiCanXuLy({
                   <tr key={d.id}>
                     <td className="ma-don">{d.ma_don}</td>
                     <td className="tuyen">
-                      {d.tinh_lay} → {d.tinh_giao}
+                      {d.ten_kho_lay} → {d.ten_kho_giao}
                     </td>
                     <td>{d.ly_do_cuoi ?? '–'}</td>
                     <td>
@@ -755,7 +789,6 @@ function FormGhepLai({
 }) {
   const [dsNut, setDsNut] = useState<Nut[]>([])
   const [nutGiu, setNutGiu] = useState('')
-  const [diaChi, setDiaChi] = useState('')
   const [han, setHan] = useState('')
   const [loi, setLoi] = useState<string[]>([])
   const [dangGui, setDangGui] = useState(false)
@@ -764,7 +797,7 @@ function FormGhepLai({
     if (!d.da_lay) return
     danhSachNut({ so_dong: 100 })
       .then((r) => setDsNut(r.du_lieu))
-      .catch(() => setLoi(['Không tải được danh sách nút']))
+      .catch(() => setLoi(['Không tải được danh sách kho']))
   }, [d.da_lay])
 
   async function gui(e: FormEvent) {
@@ -775,7 +808,7 @@ function FormGhepLai({
       onXong(
         await ghepLaiDon(d.id, {
           ...(han ? { han_giao: coMuiGio(han)! } : {}),
-          ...(d.da_lay ? { nut_giu_id: Number(nutGiu), dia_chi_giu: diaChi.trim() } : {}),
+          ...(d.da_lay ? { nut_giu_id: Number(nutGiu) } : {}),
         }),
       )
     } catch (err) {
@@ -800,26 +833,17 @@ function FormGhepLai({
         </p>
         {d.da_lay && (
           <>
-            <p>Hàng đã lấy: chọn nơi đang giữ hàng, chuyến sau lấy hàng tại đây (BR-69).</p>
+            <p>Hàng đã lấy: chọn kho đang giữ hàng, chuyến sau nhận hàng tại kho này (BR-69).</p>
             <label>
-              Nút giữ hàng
+              Kho giữ hàng
               <select value={nutGiu} onChange={(e) => setNutGiu(e.target.value)} required>
-                <option value="">– Chọn nút –</option>
+                <option value="">– Chọn kho –</option>
                 {dsNut.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.ten} ({n.tinh})
+                    Kho {n.ten} ({n.tinh})
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              Địa chỉ giữ hàng
-              <input
-                value={diaChi}
-                maxLength={300}
-                required
-                onChange={(e) => setDiaChi(e.target.value)}
-              />
             </label>
           </>
         )}

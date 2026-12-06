@@ -105,7 +105,9 @@ class DiemRa(BaseModel):
     viec: Literal["LAY", "GIAO"]
     don_id: int
     ma_don: str
-    eta: datetime
+    eta: datetime  # giờ tới kho (mọi việc cùng kho chung giờ tới, BR-63)
+    roi: datetime | None = None  # giờ rời kho
+    phut_dung: int = 0  # CFG-08 + (n − 1) × CFG-11
     # UC-32: so ETA kế hoạch (lưu lúc chốt) với giờ quét thực tế
     eta_ke_hoach: datetime | None = None
     thuc_te: datetime | None = None
@@ -173,6 +175,7 @@ class ChuyenChiTiet(ChuyenRa):
     lai_du_kien: int
     canh_bao_lai_am: bool
     chay_rong: bool
+    chua_ghi_kho_nhan: list[str] = []  # BR-112: mã đơn chưa ghi kho đã nhận hàng (cảnh báo khi chốt)
     don: list[DonRa]
     # UC-32 (chỉ có ở GET /api/chuyen/{id})
     co: list[str] | None = None

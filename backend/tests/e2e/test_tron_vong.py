@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app import luu_tru
 from app.auth.bao_mat import bam_mat_khau
 from app.main import app
-from app.models import BangGia, KhachHang, NguoiDung, TaiXe
+from app.models import BangGia, KhachHang, NguoiDung, Nut, TaiXe
 from app.thoi_gian import GIO_VN
 from tests.api.test_uc13_ghep_don import kb  # noqa: F401 (kb là fixture)
 from tests.api.test_uc19_quet_lay import GPS, JPG, LY_DO_GIAO, PNG
@@ -46,7 +46,12 @@ def vong(db, kb, tao_nguoi_dung, tmp_path, monkeypatch):
     monkeypatch.setattr(luu_tru, "THU_MUC", tmp_path)
     hom_qua = datetime.now(GIO_VN).date() - timedelta(days=30)  # ngày theo giờ VN, không theo giờ máy (CI chạy UTC)
     for lay, giao, gia in (("TP.HCM", "Cần Thơ", 1500), ("TP.HCM", "Tiền Giang", 1000)):
-        db.add(BangGia(tinh_lay=lay, tinh_giao=giao, don_gia_kg=gia, cuoc_toi_thieu=50000, hieu_luc_tu=hom_qua))
+        kho = {t: db.scalar(select(Nut.id).where(Nut.ten == t)) for t in (lay, giao)}
+        db.add(
+            BangGia(
+                kho_lay_id=kho[lay], kho_giao_id=kho[giao], don_gia_kg=gia, cuoc_toi_thieu=50000, hieu_luc_tu=hom_qua
+            )
+        )
     for tx in (kb["an"], kb["dung"]):  # tài xế của kb chưa có mật khẩu
         nd = db.get(NguoiDung, db.get(TaiXe, tx).nguoi_dung_id)
         nd.mat_khau_bam = bam_mat_khau(MK)
@@ -78,10 +83,8 @@ def tao_don(dp, v, giao, kg, m3, han) -> dict:
                 "m3": m3,
                 "so_kien": 4,
                 "nut_lay_id": v["nut"]["TP.HCM"],
-                "dia_chi_lay": "12 Nguyễn Huệ, Q.1",
                 "sdt_lay": "0901116789",
                 "nut_giao_id": v["nut"][giao],
-                "dia_chi_giao": f"5 Đường số 1, {giao}",
                 "nguoi_nhan": "Chị Lan",
                 "sdt_nhan": "0907778888",
                 "han_giao": han.isoformat(),

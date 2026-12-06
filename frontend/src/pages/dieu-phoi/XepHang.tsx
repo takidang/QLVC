@@ -403,8 +403,8 @@ export default function XepHang({
         {dangLap && dangChon && (
           <div className="xh-chon">
             <span>
-              <strong>{dangChon.ma_don}</strong> · {dangChon.tinh_lay} → {dangChon.tinh_giao} ·{' '}
-              {so(Number(dangChon.kg))} kg · {so(Number(dangChon.m3))} m³
+              <strong>{dangChon.ma_don}</strong> · {dangChon.ten_kho_lay} → {dangChon.ten_kho_giao}{' '}
+              · {so(Number(dangChon.kg))} kg · {so(Number(dangChon.m3))} m³
             </span>
             <button
               className="phu"
@@ -436,7 +436,7 @@ export default function XepHang({
                 <div>
                   <strong>{d.ma_don}</strong>
                   <span>
-                    {d.tinh_lay} → {d.tinh_giao}
+                    {d.ten_kho_lay} → {d.ten_kho_giao}
                   </span>
                   <small>
                     {so(Number(d.kg))} kg · {so(Number(d.m3))} m³ · {d.so_kien} kiện
@@ -478,7 +478,7 @@ export default function XepHang({
                 <div>
                   <strong>{d.ma_don}</strong>
                   <span>
-                    {d.tinh_lay} → {d.tinh_giao}
+                    {d.ten_kho_lay} → {d.ten_kho_giao}
                   </span>
                   <small>
                     {so(Number(d.kg))} kg · {so(Number(d.m3))} m³ · {d.so_kien} kiện · hạn{' '}

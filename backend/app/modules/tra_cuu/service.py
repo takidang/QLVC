@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.loi import LoiNghiepVu
-from app.models import DonHang, LichSuTrangThai
+from app.models import DonHang, LichSuTrangThai, Nut
 
 SO_LAN_SAI = 10
 CUA_SO_GIAY = 60
@@ -52,4 +52,12 @@ def tra_cuu(db: Session, ip: str, ma_don: str, sdt_4_so_cuoi: str) -> dict:
         .order_by(LichSuTrangThai.luc, LichSuTrangThai.id)
     ).all()
     moc = [{"trang_thai": "CHO_GHEP", "luc": d.tao_luc}] + [{"trang_thai": s, "luc": luc} for s, luc in ls]
-    return {"ma_don": d.ma_don, "trang_thai": d.trang_thai, "moc": moc}
+    # BR-112: kho gửi đã nhận hàng lúc nào; không trả tên người nhận tại kho
+    kho = db.get(Nut, d.nut_lay_id).ten if d.kho_nhan_hang_luc else None
+    return {
+        "ma_don": d.ma_don,
+        "trang_thai": d.trang_thai,
+        "moc": moc,
+        "kho_nhan_hang": kho,
+        "kho_nhan_hang_luc": d.kho_nhan_hang_luc,
+    }
