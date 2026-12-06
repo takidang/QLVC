@@ -36,6 +36,7 @@ import { NoteCanhBao } from '../../NoteCanhBao'
 import { useXacNhan } from '../../xacNhanKho'
 import { CanhBaoTheoDoi, DongThoiGian, KhoiSuCo, KhoiTien } from './TheoDoiChuyen'
 import XepHang from './XepHang'
+import KhoiThemDon from './ThemDon'
 import { theoKho } from '../../lichTrinhTheoKho'
 import KhoiXe from './KhoiXe'
 import { xemTaiXe, type TaiXe } from '../../api/taiXe'
@@ -649,6 +650,9 @@ export default function ChuyenChiTiet() {
               )}
             </section>
           </div>
+
+          {/* Story D3: điểm dừng, tải hiện tại, thêm đơn khi xe đang ở kho */}
+          {c.trang_thai === 'DANG_CHAY' && <KhoiThemDon c={c} onDoi={setC} />}
 
           <XepHang
             c={c}
