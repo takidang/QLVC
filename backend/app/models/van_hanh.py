@@ -90,7 +90,31 @@ class Chuyen(Base):
     ly_do_ket_thuc: Mapped[str | None] = mapped_column(String(300))
     dieu_phoi_id: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
     trang_thai: Mapped[str] = mapped_column(String(20), default="LAP")  # ST-T
+    # D4 PR B: Điều phối sửa giờ lái thật (BR-83, phút, lý do ghi lịch sử); tài xế trả lời sau chuyến (BR-85)
+    phut_lai_sua: Mapped[int | None]
+    tiep_tuc: Mapped[str | None] = mapped_column(String(10))  # CHAY_TIEP|NGHI
+    tiep_tuc_luc: Mapped[datetime | None]
     tao_luc: Mapped[datetime] = luc_tao()
+
+
+class TuChoiChuyen(Base):
+    """BR-87: tài xế từ chối chuyến được xếp (có lý do); Điều phối ghi hộ được ("qua điện thoại"). Điều phối xác nhận
+    kèm tài xế thay (CHAP_NHAN) hoặc bác (BAC). Mỗi chuyến một lần từ chối đang chờ."""
+
+    __tablename__ = "tu_choi_chuyen"
+    __table_args__ = (Index("uq_tu_choi_dang_cho", "chuyen_id", unique=True, postgresql_where=text("ket_qua IS NULL")),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chuyen_id: Mapped[int] = mapped_column(ForeignKey("chuyen.id"))
+    tai_xe_id: Mapped[int] = mapped_column(ForeignKey("tai_xe.id"))
+    ly_do: Mapped[str] = mapped_column(String(300))
+    qua_dien_thoai: Mapped[bool] = mapped_column(default=False, server_default="false")
+    nguoi_ghi: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
+    luc: Mapped[datetime] = luc_tao()
+    ket_qua: Mapped[str | None] = mapped_column(String(10))  # CHAP_NHAN|BAC
+    xu_ly_luc: Mapped[datetime | None]
+    nguoi_xu_ly: Mapped[int | None] = mapped_column(ForeignKey("nguoi_dung.id"))
+    tai_xe_thay_id: Mapped[int | None] = mapped_column(ForeignKey("tai_xe.id"))
 
 
 class Ghep(Base):

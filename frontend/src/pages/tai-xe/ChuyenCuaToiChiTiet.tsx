@@ -13,6 +13,7 @@ import {
   layGps,
   roiKho,
   toiKho,
+  tuChoi,
   ngayGio,
   thongBaoQuet,
   type ChuyenCuaToiChiTiet as ChiTiet,
@@ -224,6 +225,8 @@ export default function ChuyenCuaToiChiTiet() {
             <QuetLay onXong={xongQuet} />
           )}
 
+          {/* Story D4 PR B (BR-87): từ chối chuyến chưa chạy, có lý do, chờ Điều phối xác nhận */}
+          {c.trang_thai === 'DA_CHOT' && <TuChoiChuyen c={c} onXong={setC} />}
           {c.trang_thai === 'DA_CHOT' && (
             <FormKm
               key={c.trang_thai}
@@ -351,6 +354,56 @@ export default function ChuyenCuaToiChiTiet() {
 const so = (x: string) => Number(x).toLocaleString('vi-VN')
 
 // Story D3: tới / rời kho (BR-98, giờ máy chủ, GPS nếu có), trễ (BR-73), tải hiện tại ba số (BR-97)
+function TuChoiChuyen({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
+  const [lyDo, setLyDo] = useState<string | null>(null) // null: chưa mở ô lý do
+  const [loi, setLoi] = useState('')
+  const [dangGui, setDangGui] = useState(false)
+  if (c.tu_choi_cho)
+    return <p className="ghi-chu">Bạn đã báo từ chối chuyến này, đang chờ Điều phối xác nhận.</p>
+  if (lyDo === null)
+    return (
+      <p>
+        <button className="phu" onClick={() => setLyDo('')}>
+          Từ chối chuyến
+        </button>
+      </p>
+    )
+
+  async function gui(e: FormEvent) {
+    e.preventDefault()
+    setDangGui(true)
+    try {
+      await tuChoi(c.id, lyDo!)
+      onXong(await chuyenCuaToiChiTiet(c.id))
+      setLyDo(null)
+    } catch (e) {
+      setLoi(e instanceof LoiApi ? e.message : 'Không gửi được, thử lại')
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  return (
+    <form className="the" onSubmit={gui}>
+      <label>
+        Lý do từ chối (ốm, mệt…)
+        <input required maxLength={300} value={lyDo} onChange={(e) => setLyDo(e.target.value)} />
+      </label>
+      {loi && (
+        <p role="alert" className="loi">
+          {loi}
+        </p>
+      )}
+      <div className="nut">
+        <button type="button" className="phu" onClick={() => setLyDo(null)}>
+          Thôi
+        </button>
+        <button disabled={dangGui || !lyDo.trim()}>Gửi từ chối</button>
+      </div>
+    </form>
+  )
+}
+
 function KhoiKho({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
   const { dang, ke } = khoHienTai(c.diem_dung)
   const [loi, setLoi] = useState<string[]>([])

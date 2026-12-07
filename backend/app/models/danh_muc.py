@@ -40,6 +40,7 @@ class TaiXe(Base):
     sdt: Mapped[str] = mapped_column(String(15))
     trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")
     kho_goc_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # vị trí ban đầu (BR-75); trống = ở bãi
+    san_sang_luc: Mapped[datetime | None]  # D4 BR-85: lần cuối bấm "Sẵn sàng nhận chuyến" (hết nghỉ)
 
 
 class Xe(Base):

@@ -21,6 +21,7 @@ from app.models import (
     SuCo,
     TaiXe,
     TamUng,
+    TuChoiChuyen,
 )
 from app.modules.canh_bao import service as canh_bao
 from app.modules.chuyen import diem_dung, them_don
@@ -182,7 +183,7 @@ def _dieu_phoi(db: Session, nay: datetime) -> list[dict]:
                 luc_tb.get(d["id"], d["tao_luc"]),
             )
         )
-    return ra + _them_don(db)
+    return ra + _them_don(db) + _tu_choi(db)
 
 
 def _them_don(db: Session) -> list[dict]:
@@ -229,6 +230,31 @@ def _them_don(db: Session) -> list[dict]:
                 "DON",
                 ls.doi_tuong_id,
                 ls.luc,
+            )
+        )
+    return ra
+
+
+def _tu_choi(db: Session) -> list[dict]:
+    """Story D4 PR B (BR-87): tài xế từ chối chuyến, chờ Điều phối xác nhận kèm người thay hoặc bác."""
+    ra = []
+    for t, ma, ten in db.execute(
+        select(TuChoiChuyen, Chuyen.ma_chuyen, NguoiDung.ho_ten)
+        .join(Chuyen, Chuyen.id == TuChoiChuyen.chuyen_id)
+        .join(TaiXe, TaiXe.id == TuChoiChuyen.tai_xe_id)
+        .join(NguoiDung, NguoiDung.id == TaiXe.nguoi_dung_id)
+        .where(TuChoiChuyen.ket_qua.is_(None), Chuyen.trang_thai.in_(("LAP", "DA_CHOT")))
+        .order_by(TuChoiChuyen.id)
+    ):
+        ra.append(
+            _tb(
+                "TU_CHOI_CHUYEN",
+                KHAN,
+                f"{ten} từ chối chuyến {ma}, cần chọn người thay",
+                t.ly_do,
+                "CHUYEN",
+                t.chuyen_id,
+                t.luc,
             )
         )
     return ra

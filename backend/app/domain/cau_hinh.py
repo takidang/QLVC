@@ -48,6 +48,7 @@ THAM_SO: dict[str, ThamSo] = {
         "Dừng từ ngần này phút thì ngắt lái liên tục; cũng là phút nghỉ khi lái quá giờ", "phút", "15", _so_nguyen(1)
     ),
     "CFG-19": ThamSo("Nghỉ liền tối thiểu giữa hai đợt làm việc", "giờ", "12", _so_nguyen(1)),  # BR-84
+    "CFG-20": ThamSo("Hạn tài xế trả lời chạy tiếp / nghỉ sau khi xong chuyến", "phút", "30", _so_nguyen(1)),  # BR-85
     "CFG-26": ThamSo("Xe trống dưới thì gợi ý không ghé thêm", "%", "5", _so_nguyen(0)),  # BR-82
     "CFG-27": ThamSo("Cách giữa hai chuyến của xe", "phút", "30", _so_nguyen(0)),
     "CFG-28": ThamSo("Cảnh báo giờ làm việc trong 24 giờ quá", "giờ", "12", _so_nguyen(1)),  # BR-111

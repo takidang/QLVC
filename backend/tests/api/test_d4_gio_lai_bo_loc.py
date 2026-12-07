@@ -25,6 +25,10 @@ def iso(t: datetime) -> str:
 
 @pytest.fixture
 def kb(db):
+    return dung_kb(db)
+
+
+def dung_kb(db):
     """T01 TP.HCM → Cần Thơ 270′, T01-V chiều về. X1, X4 ở TP.HCM; X2 ở Cần Thơ. An, Hòa (C) ở Cần Thơ; Bình (C),
     Phúc (B) ở TP.HCM."""
     hcm, ct = Nut(ten="TP.HCM", tinh="TP.HCM", loai="TINH"), Nut(ten="Cần Thơ", tinh="Cần Thơ", loai="TINH")

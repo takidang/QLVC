@@ -143,7 +143,19 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     # D3 PR B: CFG-12 (chờ Điều phối 10′, BR-80), CFG-26 (trống dưới 5% thì không nên ghé, BR-82)
     # D4: CFG-19 (nghỉ 12 giờ giữa hai đợt, BR-84), CFG-28…32 (giờ làm việc, quen tuyến, đợt 14 giờ)
     d4 = ["CFG-28", "CFG-29", "CFG-30", "CFG-31", "CFG-32"]
-    assert list(ds) == [*cu, "CFG-11", "CFG-12", "CFG-18", "CFG-19", "CFG-26", "CFG-27", *d4, "CFG-33", "CFG-34"]
+    assert list(ds) == [
+        *cu,
+        "CFG-11",
+        "CFG-12",
+        "CFG-18",
+        "CFG-19",
+        "CFG-20",
+        "CFG-26",
+        "CFG-27",
+        *d4,
+        "CFG-33",
+        "CFG-34",
+    ]
     assert [ds[m]["gia_tri"] for m in ("CFG-19", *d4)] == ["12", "12", "48", "90", "14", "24"]
     assert (ds["CFG-12"]["gia_tri"], ds["CFG-26"]["gia_tri"]) == ("10", "5")
     assert (ds["CFG-11"]["gia_tri"], ds["CFG-18"]["gia_tri"]) == ("5", "15")

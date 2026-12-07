@@ -27,6 +27,7 @@ import {
   type YeuToDuDoanTre,
 } from '../../api/chuyen'
 import { ChonKhaDung, type KhaDung } from './ChuyenDanhSach'
+import { GioLaiThat, HangChieuVe, TuChoi } from './NhanNghi'
 import { hoiCanhBao, tenTaiXe } from './taiXeCanhBao'
 import { TEN_TRANG_THAI_DON, type Don } from '../../api/don'
 import { kemMaBr, LoiApi } from '../../api/goi'
@@ -572,6 +573,10 @@ export default function ChuyenChiTiet() {
                 }}
               />
             )}
+            {/* Story D4 PR B: từ chối chuyến (BR-87), hàng chờ chiều về (BR-101), sửa giờ lái thật (BR-83) */}
+            <TuChoi key={`tc-${c.tu_choi?.luc ?? ''}`} c={c} onLuu={setC} />
+            <HangChieuVe c={c} />
+            <GioLaiThat c={c} onLuu={setC} />
           </section>
 
           {/* Hàng 1: bản đồ lớn và lịch trình dọc */}
