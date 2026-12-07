@@ -1,6 +1,6 @@
 # D3: Tới/rời kho, quét theo kho, tải hiện tại, thêm đơn khi xe ở kho (đợt 2, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm – PR A (AC1–AC9) gộp `dev` 06/12 (#131); PR B (AC10–AC16) nhánh `kiet/d3-them-don`, AC10–AC15 đạt, AC16 chờ thử giao diện. Duyệt 06/12/2026, Kiệt: "duyệt" – 9 quyết định và 16 AC như đề xuất
+- **Trạng thái:** Đang làm – PR A (AC1–AC9) gộp `dev` 06/12 (#131); PR B (AC10–AC16) nhánh `kiet/d3-them-don`, AC10–AC16 đạt (AC16 Tài thử tay lúc review #133, 07/12). Duyệt 06/12/2026, Kiệt: "duyệt" – 9 quyết định và 16 AC như đề xuất
 - **Tác nhân:** Tài xế (tới kho, rời kho, quét), Điều phối (xem tải, thêm đơn, "Không thêm", gỡ đơn thêm), Quản lý (như Điều phối)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 3 (CFG-09, 12, 26), 4 Nhóm I: BR-38, 39, 73, 79…82, 97…99, 112 (phần quét lấy); kịch bản K4, K5
 - **Ca test:** `docs/ca-test-br-0.6.md`, 18 ca cột Story = D3 (TC6-BR112-02, BR38-01, BR39-01, BR97-01, BR98-01, 02, BR73-01, BR79-01, 02, BR80-01, 02, BR81-01, BR82-01, BR99-01, 02, 03)
@@ -90,3 +90,4 @@ Test cũ phải sửa: `tests/api/test_uc19_quet_lay.py`, `test_uc20_*` (quét c
 | D3-AC13 | Logic + API | `test_d3_ac13_kho_phia_truoc_chua_co` (TC6-BR81-01: rời TP.HCM 4.500, đơn Long An → CT 500 ✔ thêm điểm dừng Long An, 600 → 422) | Đạt | 06/12/2026 |
 | D3-AC14 | Logic + API | `test_d3_ac14_canh_bao_tre_han` (TC6-BR82-01: Đ10 VL → CT +20′, tới CT 12:00 không cảnh báo; 12:01 cảnh báo Đ2, không lý do 422 `BR-82`, có lý do ✔ ghi lịch sử), `test_d3_ac14_thu_tu_va_khong_nen_ghe` (sắp sát hạn → không thêm điểm dừng → cước cao; trống 4% → "không nên ghé") | Đạt | 06/12/2026 |
 | D3-AC15 | API | `test_d3_ac15_bo_kho_chua_ghe` (TC6-BR99-01: bỏ Long An, đơn về `CHO_GHEP`, điểm dừng bỏ, thông báo `DON_BO_KHO`), `test_d3_ac15_hai_dieu_phoi_cung_them` (TC6-BR99-02), `test_d3_ac15_go_don_them` (TC6-BR99-03: `DA_GHEP` ✔, `DA_LAY` và đơn gốc 422), `test_d3_ac15_giua_hai_kho_va_vai_tro` (giữa hai kho 422 `BR-99`; tài xế, Kế toán 403) | Đạt | 06/12/2026 |
+| D3-AC16 | UI | Tài thử lúc review #133: 9 ảnh và dữ liệu thử ở `docs/test-evidence/D3/` (`du-lieu.md`, 9/9 đạt); sửa theo review: khối "Kho và thêm đơn" tự tải gợi ý mỗi 15 giây, bảng gợi ý không ngắt dòng | Đạt | 07/12/2026 |
