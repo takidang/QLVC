@@ -71,6 +71,14 @@ class LyDoLech(BaseModel):
     so_tien: int  # ảnh hưởng tới lãi so với dự kiến: âm làm giảm lãi
 
 
+class DoanhThuGhiSauRa(BaseModel):
+    don_hang_id: int
+    ma_don: str
+    so_tien: int
+    ngay_giao: datetime
+    nguoi: str
+
+
 class BangQuyetToan(BaseModel):
     chuyen_id: int
     ma_chuyen: str
@@ -105,6 +113,8 @@ class BangQuyetToan(BaseModel):
     xu_ly_goi_y: XuLyChenhLech
     lai: int
     lai_du_kien: int
+    doanh_thu_ghi_sau: list[DoanhThuGhiSauRa] = []  # D6 BR-113
+    lai_hien_thi: int  # lãi đã khóa + Σ ghi sau
     ly_do_lech: list[LyDoLech]
     xu_ly_chenh_lech: XuLyChenhLech | None  # có khi đã quyết toán
     hinh_thuc: HinhThuc | None

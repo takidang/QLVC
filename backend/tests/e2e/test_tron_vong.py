@@ -107,8 +107,10 @@ def trang_thai_chuyen(dp, cid) -> str:
 
 def quet(tx, ma, loai, **them):
     files = [("anh", ("a.jpg", JPG, "image/jpeg"))]
-    if loai == "GIAO":
+    if loai in ("GIAO", "GIAO_THAT_BAI"):
         files.append(("chu_ky", ("ky.png", PNG, "image/png")))
+    if loai == "GIAO_THAT_BAI":  # D6 BR-88: dỡ tại kho, người của kho ký giữ
+        them = {"tinh_trang_hang": "Thùng móp, hàng bể", "ten_nguoi_ky_giu": "Thủ kho Cần Thơ", **them}
     return tx.post("/api/toi/quet", data={"ma_don": ma, "loai": loai, **GPS, **them}, files=files)
 
 

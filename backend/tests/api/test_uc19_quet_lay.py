@@ -327,10 +327,10 @@ def test_uc19_ac10_danh_muc_ly_do(client, dang_nhap_voi):
     assert [(x["ten"], x["ap_dung"], x["phia"]) for x in lay] == [x for x in LY_DO if x[1] == "LAY"]
     assert {x["id"] for x in lay} == {1, 2, 3, 4, 5, 6}
     giao = client.get("/api/danh-muc/ly-do", params={"ap_dung": "GIAO"}).json()
-    assert {x["ap_dung"] for x in giao} == {"GIAO"} and len(giao) == 6
+    assert {x["ap_dung"] for x in giao} == {"GIAO"} and len(giao) == 8  # D6 thêm 2 lý do VAN_CHUYEN
     lay_kho = client.get("/api/danh-muc/ly-do", params={"ap_dung": "LAY_KHO"}).json()  # D3, BR-112
     assert [x["ten"] for x in lay_kho] == ["Kho quên ghi", "Khách gửi sát giờ chạy", "Khác"]
-    assert len(client.get("/api/danh-muc/ly-do").json()) == 15
+    assert len(client.get("/api/danh-muc/ly-do").json()) == 17
     assert client.get("/api/danh-muc/ly-do", params={"ap_dung": "XYZ"}).status_code == 400
 
 
@@ -372,6 +372,8 @@ def test_uc19_ac12_migration_khop_danh_muc():
     spec = importlib.util.spec_from_file_location("mig_ly_do", tep)
     mig = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mig)
-    assert tuple(mig.LY_DO) == LY_DO
+    # D6 (BR-42): migration d6 đổi "Hàng hư hỏng" sang phía VAN_CHUYEN
+    doi = {("Hàng hư hỏng", "GIAO"): "VAN_CHUYEN"}
+    assert tuple((t, a, doi.get((t, a), p)) for t, a, p in mig.LY_DO) == LY_DO
     assert len(LY_DO) == 12 and sum(a == "LAY" for _, a, _ in LY_DO) == 6
-    assert {p for *_, p in LY_DO} == {"KHACH", "SU_CO_XE"}
+    assert {p for *_, p in LY_DO} == {"KHACH", "SU_CO_XE", "VAN_CHUYEN"}

@@ -14,7 +14,7 @@ LY_DO: tuple[tuple[str, str, str], ...] = (  # (tên, áp dụng, phía)
     ("Người nhận từ chối nhận", "GIAO", "KHACH"),
     ("Sai địa chỉ giao", "GIAO", "KHACH"),
     ("Lý do khác", "GIAO", "KHACH"),
-    ("Hàng hư hỏng", "GIAO", "SU_CO_XE"),  # lỗi bên vận chuyển, không tính ngưỡng thất bại của khách
+    ("Hàng hư hỏng", "GIAO", "VAN_CHUYEN"),  # D6 BR-42: lỗi vận chuyển, BR-37 có đếm (migration d6 đổi phía)
     ("Xe hỏng / sự cố trên đường", "GIAO", "SU_CO_XE"),
 )
 
@@ -24,4 +24,11 @@ LY_DO_LAY_KHO: tuple[tuple[str, str, str], ...] = (
     ("Kho quên ghi", "LAY_KHO", "KHACH"),
     ("Khách gửi sát giờ chạy", "LAY_KHO", "KHACH"),
     ("Khác", "LAY_KHO", "KHACH"),
+)
+
+# D6 (BR-42): lý do phía vận chuyển khi kho nhận từ chối (hàng thiếu, sai do chở). Migration `d6_hang_that_bai` nạp
+# cùng danh sách này (id 16, 17)
+LY_DO_VAN_CHUYEN: tuple[tuple[str, str, str], ...] = (
+    ("Thiếu kiện so với phiếu", "GIAO", "VAN_CHUYEN"),
+    ("Giao sai hàng", "GIAO", "VAN_CHUYEN"),
 )

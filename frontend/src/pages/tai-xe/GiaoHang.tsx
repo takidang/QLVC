@@ -150,7 +150,7 @@ export function GiaoHang({ maDon, onXong }: { maDon: string; onXong: (kq: KetQua
 
 // Ô ký bằng ngón tay: canvas có sẵn của trình duyệt, xuất PNG khi gửi (UC-20 quyết định 4, không thêm thư viện).
 // Báo lên form canvas đã có nét ký, hoặc null khi xóa
-function KyTen({ onKy }: { onKy: (oKy: HTMLCanvasElement | null) => void }) {
+export function KyTen({ onKy }: { onKy: (oKy: HTMLCanvasElement | null) => void }) {
   const oKy = useRef<HTMLCanvasElement>(null)
   const dangVe = useRef(false)
   // Hiệu ứng Pixel: cờ khung đã ký và tia quét xóa ngắn trên ô ký (chỉ phần nhìn)

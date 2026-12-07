@@ -140,6 +140,8 @@ export function quetMa(vao: {
   chu_ky?: Blob // UC-20: ảnh PNG người nhận ký (BR-41)
   ten_nguoi_nhan?: string
   so_kien?: number // D3 (BR-39): số kiện đếm được khi quét lấy
+  tinh_trang_hang?: string // D6 (BR-88): giao không được, dỡ tại kho, người của kho ký giữ (chữ ký ở chu_ky)
+  ten_nguoi_ky_giu?: string
 }) {
   const form = new FormData()
   form.append('ma_don', vao.ma_don)
@@ -154,6 +156,8 @@ export function quetMa(vao: {
   if (vao.chu_ky) form.append('chu_ky', vao.chu_ky, 'chu-ky.png')
   if (vao.ten_nguoi_nhan !== undefined) form.append('ten_nguoi_nhan', vao.ten_nguoi_nhan)
   if (vao.so_kien !== undefined) form.append('so_kien', String(vao.so_kien))
+  if (vao.tinh_trang_hang !== undefined) form.append('tinh_trang_hang', vao.tinh_trang_hang)
+  if (vao.ten_nguoi_ky_giu !== undefined) form.append('ten_nguoi_ky_giu', vao.ten_nguoi_ky_giu)
   return goi<Omit<KetQuaQuet, 'loai'>>('/api/toi/quet', { method: 'POST', body: form }).then(
     (kq): KetQuaQuet => ({ ...kq, loai: vao.loai }),
   )

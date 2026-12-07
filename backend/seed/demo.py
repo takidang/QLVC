@@ -427,6 +427,9 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
                 data |= {"loai": "LAY", "so_kien": max(1, ket[p["don_id"]][2] // 100)}  # đếm đủ kiện (BR-39)
         elif kq == "GIAO_THAT_BAI":
             data |= {"loai": "GIAO_THAT_BAI", "ly_do_id": dm.ly_do["GIAO_KHACH"]}
+            # D6 BR-88: dỡ tại kho, người của kho ký giữ
+            data |= {"tinh_trang_hang": "Hàng nguyên, người nhận vắng", "ten_nguoi_ky_giu": "Thủ kho"}
+            files.append(("chu_ky", ("ky.png", PNG, "image/png")))
         else:
             data |= {"loai": "GIAO", "ten_nguoi_nhan": _ten_nhan(p["don_id"])}
             files.append(("chu_ky", ("ky.png", PNG, "image/png")))

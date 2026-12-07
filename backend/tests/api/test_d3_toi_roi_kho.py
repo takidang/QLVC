@@ -384,7 +384,7 @@ def trang_thai(db, don) -> str:
 
 
 def bao_giao_khong_duoc(client, ma):
-    files = [("anh", ("a.jpg", JPG, "image/jpeg"))]
-    return client.post(
-        "/api/toi/quet", data={"ma_don": ma, "loai": "GIAO_THAT_BAI", "ly_do_id": LY_DO_GIAO}, files=files
-    )
+    files = [("anh", ("a.jpg", JPG, "image/jpeg")), ("chu_ky", ("k.png", PNG, "image/png"))]
+    data = {"ma_don": ma, "loai": "GIAO_THAT_BAI", "ly_do_id": LY_DO_GIAO}
+    data |= {"tinh_trang_hang": "Thùng móp, hàng bể", "ten_nguoi_ky_giu": "Thủ kho Cần Thơ"}  # D6 BR-88
+    return client.post("/api/toi/quet", data=data, files=files)

@@ -49,7 +49,9 @@ class DonHang(Base):
     # 0.6 (phần của Tài và việc chung)
     kho_nhan_hang_luc: Mapped[datetime | None]  # BR-112
     nguoi_nhan_tai_kho: Mapped[str | None] = mapped_column(String(100))
-    chieu_tra: Mapped[bool] = mapped_column(default=False)  # BR-90
+    chieu_tra: Mapped[bool] = mapped_column(default=False)  # BR-90: đơn đổi chiều chở về kho gửi
+    nut_giao_goc_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # D6: kho nhận ban đầu của đơn trả
+    so_lan_kho_tu_choi: Mapped[int] = mapped_column(default=0, server_default="0")  # D6 BR-37, 89: kho vẫn từ chối
     xe_giu_id: Mapped[int | None] = mapped_column(ForeignKey("xe.id"))  # hàng trên xe sự cố (BR-68, 69)
     tao_luc: Mapped[datetime] = luc_tao()
 
@@ -136,7 +138,7 @@ class Ghep(Base):
     chuyen_id: Mapped[int] = mapped_column(ForeignKey("chuyen.id"))
     don_hang_id: Mapped[int] = mapped_column(ForeignKey("don_hang.id"))
     hieu_luc: Mapped[bool] = mapped_column(default=True)
-    ket_qua: Mapped[str | None] = mapped_column(String(20))  # DA_GIAO|THAT_BAI
+    ket_qua: Mapped[str | None] = mapped_column(String(20))  # DA_GIAO|THAT_BAI|TRA_HANG (D6 đơn trả)
     giao_tre: Mapped[bool] = mapped_column(default=False)  # BR-72
     eta_lay_ke_hoach: Mapped[datetime | None]  # BR-71, lưu lúc chốt
     eta_giao_ke_hoach: Mapped[datetime | None]
@@ -157,6 +159,23 @@ class LuotQuet(Base):
     thieu_gps: Mapped[bool] = mapped_column(default=False)  # BR-43
     ly_do_id: Mapped[int | None] = mapped_column(ForeignKey("ly_do.id"))
     ten_nguoi_nhan: Mapped[str | None] = mapped_column(String(100))
+    # D6 BR-88: giao không được thì dỡ tại kho, người của kho ký giữ (chữ ký là TEP CHU_KY)
+    tinh_trang_hang: Mapped[str | None] = mapped_column(String(300))
+    ten_nguoi_ky_giu: Mapped[str | None] = mapped_column(String(100))
+
+
+class DoanhThuGhiSau(Base):
+    """D6 BR-113: đơn giao được sau khi chuyến hưởng doanh thu đã quyết toán. Chỉ thêm, không sửa số đã khóa."""
+
+    __tablename__ = "doanh_thu_ghi_sau"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    don_hang_id: Mapped[int] = mapped_column(ForeignKey("don_hang.id"), unique=True)
+    chuyen_id: Mapped[int] = mapped_column(ForeignKey("chuyen.id"))
+    so_tien: Mapped[int]
+    ngay_giao: Mapped[datetime]
+    nguoi: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
+    luc: Mapped[datetime] = luc_tao()
 
 
 class SuCo(Base):

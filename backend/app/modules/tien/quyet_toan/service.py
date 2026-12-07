@@ -15,6 +15,7 @@ from app.loi import LoiNghiepVu
 from app.models import (
     ChiPhi,
     Chuyen,
+    DoanhThuGhiSau,
     DonHang,
     Ghep,
     KhachHang,
@@ -156,7 +157,11 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None, luong_px_tay: in
     ten_tai_xe = db.scalar(
         select(NguoiDung.ho_ten).join(TaiXe, TaiXe.nguoi_dung_id == NguoiDung.id).where(TaiXe.id == c.tai_xe_id)
     )
+    ghi_sau = ghi_sau_cua(db, c.id)
+    da_ghi_sau = {g["don_hang_id"] for g in ghi_sau}
     don_giao, don_that_bai = _don(db, c.id, "DA_GIAO"), _don(db, c.id, "THAT_BAI")
+    # D6 BR-113: đơn kho nhận lại sau khi khóa sổ là doanh thu ghi sau, không đổi số đã khóa (BR-29)
+    don_giao = [d for d in don_giao if d["id"] not in da_ghi_sau]
     doanh_thu = sum(d["cuoc"] for d in don_giao)  # BR-50: chỉ đơn giao thành công trên chuyến này
 
     khoan = list(db.scalars(select(ChiPhi).where(ChiPhi.chuyen_id == c.id).order_by(ChiPhi.id)))
@@ -244,7 +249,29 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None, luong_px_tay: in
         "lai": lai,
         "lai_du_kien": lai_du_kien,
         "ly_do_lech": ly_do_lech,
+        "doanh_thu_ghi_sau": ghi_sau,
+        "lai_hien_thi": lai + sum(g["so_tien"] for g in ghi_sau),  # BR-113: lãi đã khóa + Σ ghi sau
     }
+
+
+def ghi_sau_cua(db: Session, chuyen_id: int) -> list[dict]:
+    dong = db.execute(
+        select(DoanhThuGhiSau, DonHang.ma_don, NguoiDung.ho_ten)
+        .join(DonHang, DonHang.id == DoanhThuGhiSau.don_hang_id)
+        .join(NguoiDung, NguoiDung.id == DoanhThuGhiSau.nguoi)
+        .where(DoanhThuGhiSau.chuyen_id == chuyen_id)
+        .order_by(DoanhThuGhiSau.id)
+    )
+    return [
+        {
+            "don_hang_id": g.don_hang_id,
+            "ma_don": ma,
+            "so_tien": g.so_tien,
+            "ngay_giao": g.ngay_giao,
+            "nguoi": ten,
+        }
+        for g, ma, ten in dong
+    ]
 
 
 def bang(db: Session, chuyen_id: int) -> dict:

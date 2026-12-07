@@ -60,6 +60,15 @@ export type BangQuyetToan = {
   xu_ly_goi_y: XuLy
   lai: number
   lai_du_kien: number
+  // D6 BR-113: đơn kho nhận lại sau khi khóa sổ; lãi hiển thị = lãi đã khóa + Σ ghi sau
+  doanh_thu_ghi_sau: {
+    don_hang_id: number
+    ma_don: string
+    so_tien: number
+    ngay_giao: string
+    nguoi: string
+  }[]
+  lai_hien_thi: number
   ly_do_lech: { mo_ta: string; so_tien: number }[]
   xu_ly_chenh_lech: XuLy | null
   hinh_thuc: HinhThuc | null

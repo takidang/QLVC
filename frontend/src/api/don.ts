@@ -28,6 +28,10 @@ export type Don = {
   trang_thai: string
   tao_luc: string
   trang_thai_chuyen?: string | null // chỉ có ở danh sách: chuyến của đơn đang ghép (BR-33, 34)
+  nut_giu_id?: number | null // kho đang giữ hàng (BR-69, 88)
+  chieu_tra?: boolean // D6 BR-90: đơn trả, lấy ở kho giữ, giao về kho gửi
+  nut_giao_goc_id?: number | null
+  so_lan_kho_tu_choi?: number
 }
 
 export const TEN_TRANG_THAI_DON: Record<string, string> = {
@@ -100,8 +104,24 @@ export type DonThatBai = Don & {
   nguong: number
   ly_do_cuoi: string | null
   cho_chuyen_xong: boolean
+  o_kho_nhan: boolean // D6 BR-89: hàng đang ở kho nhận
+  tren_xe_su_co: boolean // BR-69: phải dỡ ở kho trước
 }
 export const donCanXuLy = () => goi<DonThatBai[]>('/api/don/can-xu-ly')
 export const ghepLaiDon = (id: number, vao: { han_giao?: string; nut_giu_id?: number }) =>
   guiJson<Don>(`/api/don/${id}/ghep-lai`, 'POST', vao)
 export const traHangDon = (id: number) => guiJson<Don>(`/api/don/${id}/tra-hang`, 'POST', {})
+// D6 BR-89: hàng ở kho nhận, Điều phối ghi kho nhận lại (ảnh biên nhận hoặc chữ ký, tên người nhận) → Đã giao
+export function khoNhanLai(
+  id: number,
+  vao: { ten_nguoi_nhan: string; anh: Blob[]; chu_ky: Blob | null },
+) {
+  const form = new FormData()
+  form.append('ten_nguoi_nhan', vao.ten_nguoi_nhan)
+  vao.anh.forEach((a, i) => form.append('anh', a, `bien-nhan-${i + 1}.jpg`))
+  if (vao.chu_ky) form.append('chu_ky', vao.chu_ky, 'chu-ky.png')
+  return goi<Don>(`/api/don/${id}/kho-nhan-lai`, { method: 'POST', body: form })
+}
+// D6 BR-37, 89: kho vẫn từ chối, đếm một lần
+export const khoVanTuChoi = (id: number, ly_do: string) =>
+  guiJson<Don>(`/api/don/${id}/kho-van-tu-choi`, 'POST', { ly_do })

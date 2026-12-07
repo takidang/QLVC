@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.lich_trinh import DonGhep, tai_lon_nhat, ty_le_lap_day
 from app.loi import LoiNghiepVu
-from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DonHang, Ghep, QuyetToan, Tuyen, TuyenNut, Xe
+from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DoanhThuGhiSau, DonHang, Ghep, QuyetToan, Tuyen, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
 
 SO_THANG_TOI_DA = 12
@@ -42,7 +42,30 @@ def _cong(dong: dict, qt: QuyetToan) -> None:
 
 
 def _dong_trong(**khoa) -> dict:
-    return khoa | {"so_chuyen": 0, **dict.fromkeys(COT, 0), "lai_chuyen": 0, "chi_phi_co_dinh": 0, "lai": 0}
+    return khoa | {
+        "so_chuyen": 0,
+        **dict.fromkeys(COT, 0),
+        "doanh_thu_ghi_sau": 0,
+        "lai_chuyen": 0,
+        "chi_phi_co_dinh": 0,
+        "lai": 0,
+    }
+
+
+def _ghi_sau(db: Session, a: int, b: int) -> list:
+    """D6 BR-113: doanh thu ghi sau thuộc tháng giao được (giờ VN), tháng của chuyến đã khóa không đổi."""
+    return db.execute(
+        select(DoanhThuGhiSau.so_tien, DoanhThuGhiSau.ngay_giao, Chuyen.xe_id, Xe.bien_so)
+        .join(Chuyen, Chuyen.id == DoanhThuGhiSau.chuyen_id)
+        .join(Xe, Xe.id == Chuyen.xe_id)
+        .where(DoanhThuGhiSau.ngay_giao >= _dau_thang(a), DoanhThuGhiSau.ngay_giao < _dau_thang(b + 1))
+    ).all()
+
+
+def _cong_ghi_sau(dong: dict, so_tien: int) -> None:
+    dong["doanh_thu"] += so_tien
+    dong["doanh_thu_ghi_sau"] += so_tien
+    dong["lai_chuyen"] += so_tien
 
 
 def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
@@ -109,6 +132,8 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         dong: dict = {}
         for c, qt, bien_so, _ in ds:
             _cong(dong.setdefault(c.xe_id, _dong_trong(xe_id=c.xe_id, bien_so=bien_so)), qt)
+        for so_tien, _, xe_id, bien_so in _ghi_sau(db, a, b):
+            _cong_ghi_sau(dong.setdefault(xe_id, _dong_trong(xe_id=xe_id, bien_so=bien_so)), so_tien)
         for xe_id, bien_so, _, so_tien in co_dinh:  # xe không chạy mà có chi phí cố định vẫn có dòng (lỗ)
             dong.setdefault(xe_id, _dong_trong(xe_id=xe_id, bien_so=bien_so))["chi_phi_co_dinh"] += so_tien
         du_lieu = sorted(dong.values(), key=lambda x: x["bien_so"])
@@ -116,6 +141,8 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         dong = {t: _dong_trong(thang=t) for t in cac_thang}  # đủ mọi tháng, kể cả tháng trống (để vẽ biểu đồ)
         for c, qt, _, _ in ds:
             _cong(dong[thang_cua(c)], qt)
+        for so_tien, ngay_giao, _, _ in _ghi_sau(db, a, b):
+            _cong_ghi_sau(dong[ngay_giao.astimezone(GIO_VN).strftime("%Y-%m")], so_tien)
         for _, _, thang, so_tien in co_dinh:
             dong[thang]["chi_phi_co_dinh"] += so_tien
         du_lieu = list(dong.values())
@@ -123,7 +150,7 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
     tong = _dong_trong()
     for d in du_lieu:
         d["lai"] = d["lai_chuyen"] - d["chi_phi_co_dinh"]
-        for k in ("so_chuyen", *COT, "lai_chuyen", "chi_phi_co_dinh", "lai"):
+        for k in ("so_chuyen", *COT, "doanh_thu_ghi_sau", "lai_chuyen", "chi_phi_co_dinh", "lai"):
             tong[k] += d[k]
     return ket | {"du_lieu": du_lieu, "tong": tong}
 

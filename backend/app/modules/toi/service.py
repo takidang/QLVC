@@ -244,7 +244,7 @@ def ket_thuc(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) ->
         .where(Ghep.chuyen_id == c.id, Ghep.hieu_luc)
         .order_by(DonHang.ma_don)
     ).all()
-    con = [ma for _, ma, tt in ghep if tt not in ("DA_GIAO", "THAT_BAI")]
+    con = [ma for _, ma, tt in ghep if tt not in ("DA_GIAO", "THAT_BAI", "TRA_HANG")]  # BR-28: xe phải trống
     if con:
         raise LoiNghiepVu(
             "BR-28",

@@ -27,7 +27,10 @@ def tb(db, client, dang_nhap_voi, kb):
         db.flush()
         for loai, ld in luot:
             db.add(LuotQuet(ghep_id=g.id, tai_xe_id=kb["an"], loai=loai, ly_do_id=ly_do[ld].id if ld else None))
-        db.get(DonHang, kb[don]).trang_thai = "THAT_BAI"
+        d = db.get(DonHang, kb[don])
+        d.trang_thai = "THAT_BAI"
+        if any(loai == "GIAO_THAT_BAI" for loai, _ in luot):
+            d.nut_giu_id = d.nut_giao_id  # D6 BR-88: giao không được thì dỡ tại kho nhận
         return g
 
     that_bai_sau_chuyen("d1", ("LAY", None), ("GIAO_THAT_BAI", "vang"))
@@ -71,11 +74,21 @@ def test_uc22_ac1_ghep_lai_don_da_lay(client, db, kb, tb):
 
 # AC2 – nơi giữ hàng
 def test_uc22_ac2_thieu_noi_giu_hang(client, db, kb, tb):
+    db.get(DonHang, kb["d1"]).nut_giu_id = None  # dữ liệu trước 0.6: giao thất bại chưa ghi kho giữ
+    db.commit()
     r = ghep_lai(client, kb["d1"])  # TC-BR69-02
     assert (r.status_code, r.json()["ma"]) == (422, "BR-69")
     assert trang_thai(db, kb["d1"]) == "THAT_BAI"
     r = ghep_lai(client, kb["d1"], nut_giu_id=999999)  # 0.6: chỉ cần kho, kho phải có thật
     assert (r.status_code, r.json()["ma"]) == (404, "KHONG_TIM_THAY")
+
+
+def test_d6_ghep_lai_dung_kho_da_ky_giu(client, db, kb, tb):
+    # D6 BR-88: kho giữ đã ghi lúc dỡ; không gửi cũng dùng kho đó, gửi kho khác thì 422
+    r = ghep_lai(client, kb["d1"], **noi_giu(db, ten="Tiền Giang"))
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-69")
+    assert ghep_lai(client, kb["d1"]).status_code == 200
+    assert don(db, kb["d1"]).nut_giu_id == db.scalar(select(Nut.id).where(Nut.ten == "Cần Thơ"))
 
 
 def test_uc22_ac2_don_chua_lay_khong_co_noi_giu(client, db, kb, tb):
@@ -110,6 +123,7 @@ def test_uc22_ac3_that_bai_khi_lay_khong_tinh(client, db, kb, tb):
 
 # AC4 – ghép vào chuyến mới: lấy tại nơi giữ hàng
 def test_uc22_ac4_lich_trinh_lay_tai_noi_giu(client, db, kb, tb):
+    sua(db, DonHang, kb["d1"], nut_giu_id=None)  # hàng sự cố đã dỡ ở Vĩnh Long, Điều phối chọn kho giữ
     assert ghep_lai(client, kb["d1"], **noi_giu(db, "Vĩnh Long", han=luc(14, ngay=23))).status_code == 200
     sua(db, DonHang, kb["d1"], han_giao=luc(14))  # để ghép được vào chuyến ngày 22 trong kịch bản
     c02 = lap(client, kb, gio=8, xe="x4", tai_xe="dung")
@@ -129,7 +143,9 @@ def test_uc22_ac5_han_giao_moi(client, db, kb, tb, monkeypatch):
 
 # AC6 – trả hàng
 def test_uc22_ac6_tra_hang(client, db, kb, tb):
-    assert tra_hang(client, kb["d1"]).json()["trang_thai"] == "TRA_HANG"  # TC-BR36-02
+    # D6 BR-90: đơn trả đổi chiều, chờ ghép chuyến về (trước 0.6: TRA_HANG ngay, xử lý ngoài hệ thống)
+    r = tra_hang(client, kb["d1"])  # TC-BR36-02
+    assert (r.json()["trang_thai"], r.json()["chieu_tra"]) == ("CHO_GHEP", True)
     r = tra_hang(client, kb["d4"])  # TC-BR36-03
     assert (r.status_code, r.json()["ma"]) == (422, "BR-36")
     assert trang_thai(db, kb["d4"]) == "THAT_BAI"
@@ -215,7 +231,7 @@ def test_uc22_ac11_phan_quyen(client, dang_nhap_voi, db, kb, tb, vai_tro, ma):
     assert tra_hang(client, kb["d1"]).status_code == ma
     assert ghep_lai(client, kb["d4"]).status_code == ma
     assert (trang_thai(db, kb["d1"]), trang_thai(db, kb["d4"])) == (
-        ("TRA_HANG", "CHO_GHEP") if ma == 200 else ("THAT_BAI", "THAT_BAI")
+        ("CHO_GHEP", "CHO_GHEP") if ma == 200 else ("THAT_BAI", "THAT_BAI")
     )
 
 

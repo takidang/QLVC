@@ -6,6 +6,7 @@ import ChonTep from '../../ChonTep'
 import { TiaLaserPixel } from '../../HieuUngPixel'
 import { dangHieuUngPixel } from '../../nen'
 import { nenAnh } from '../../nenAnh'
+import { KyTen } from './GiaoHang'
 
 export const LOI_MANG = 'Không gửi được, kiểm tra mạng rồi thử lại'
 export const SO_ANH_TOI_DA = 5 // máy chủ chặn > 5 ảnh (review PR #15)
@@ -180,7 +181,8 @@ export function Camera(p: {
   )
 }
 
-// UC-19 luồng 1b / UC-20 luồng 3a: không lấy / giao được – lý do trong danh mục + ít nhất 1 ảnh (BR-42) → THAT_BAI
+// UC-19 luồng 1b / UC-20 luồng 3a: không lấy / giao được – lý do trong danh mục + ít nhất 1 ảnh (BR-42) → THAT_BAI.
+// D6 (BR-88): giao không được thì dỡ hàng tại kho, ghi tình trạng hàng, người của kho ký giữ
 export function KhongLay({
   maDon,
   viec = 'LAY',
@@ -195,8 +197,12 @@ export function KhongLay({
   const [dsLyDo, setDsLyDo] = useState<LyDo[]>([])
   const [lyDoId, setLyDoId] = useState('')
   const [anh, setAnh] = useState<File[]>([])
+  const [tinhTrang, setTinhTrang] = useState('')
+  const [nguoiKy, setNguoiKy] = useState('')
+  const [oKy, setOKy] = useState<HTMLCanvasElement | null>(null)
   const [dangGui, setDangGui] = useState(false)
   const [loi, setLoi] = useState('')
+  const doTaiKho = viec === 'GIAO'
 
   useEffect(() => {
     if (!mo || dsLyDo.length) return
@@ -209,11 +215,17 @@ export function KhongLay({
     e.preventDefault()
     if (!lyDoId || !anh.length) return setLoi('Chọn lý do và chụp ít nhất 1 ảnh (BR-42)')
     if (anh.length > SO_ANH_TOI_DA) return setLoi(`Tối đa ${SO_ANH_TOI_DA} ảnh`)
+    if (doTaiKho && (!tinhTrang.trim() || !nguoiKy.trim() || !oKy))
+      return setLoi('Dỡ hàng tại kho: ghi tình trạng hàng, tên và chữ ký người của kho (BR-88)')
     const gps = layGps() // xin vị trí ngay lúc bấm, trước khi nén ảnh (Safari)
     setLoi('')
     setDangGui(true)
     try {
       const daNen = await Promise.all(anh.map(nenAnh))
+      const kyGiu = doTaiKho
+        ? await new Promise<Blob | null>((xong) => oKy!.toBlob(xong, 'image/png'))
+        : null
+      if (doTaiKho && !kyGiu) throw new Error('Không đọc được chữ ký, vui lòng ký lại')
       onXong(
         await quetMa({
           ma_don: maDon,
@@ -221,6 +233,13 @@ export function KhongLay({
           gps: await gps,
           anh: daNen,
           ly_do_id: Number(lyDoId),
+          ...(doTaiKho
+            ? {
+                tinh_trang_hang: tinhTrang.trim(),
+                ten_nguoi_ky_giu: nguoiKy.trim(),
+                chu_ky: kyGiu!,
+              }
+            : {}),
         }),
       )
     } catch (err) {
@@ -257,6 +276,31 @@ export function KhongLay({
         required
         onChange={(e) => setAnh([...(e.target.files ?? [])])}
       />
+      {doTaiKho && (
+        <>
+          <p className="ghi-chu">Dỡ hàng ngay tại kho này, người của kho ký giữ (BR-88).</p>
+          <label>
+            Tình trạng hàng
+            <textarea
+              required
+              maxLength={300}
+              value={tinhTrang}
+              placeholder="VD: thùng móp, thiếu 1 kiện"
+              onChange={(e) => setTinhTrang(e.target.value)}
+            />
+          </label>
+          <label>
+            Tên người của kho ký giữ
+            <input
+              required
+              maxLength={100}
+              value={nguoiKy}
+              onChange={(e) => setNguoiKy(e.target.value)}
+            />
+          </label>
+          <KyTen onKy={setOKy} />
+        </>
+      )}
       {loi && (
         <p role="alert" className="loi">
           {loi}
