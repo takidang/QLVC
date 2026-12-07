@@ -147,6 +147,7 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
         *cu,
         "CFG-11",
         "CFG-12",
+        "CFG-15",  # D5: mốc tuyến gần 4 giờ (BR-103)
         "CFG-18",
         "CFG-19",
         "CFG-20",
@@ -158,6 +159,7 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     ]
     assert [ds[m]["gia_tri"] for m in ("CFG-19", *d4)] == ["12", "12", "48", "90", "14", "24"]
     assert (ds["CFG-12"]["gia_tri"], ds["CFG-26"]["gia_tri"]) == ("10", "5")
+    assert ds["CFG-15"]["gia_tri"] == "4"
     assert (ds["CFG-11"]["gia_tri"], ds["CFG-18"]["gia_tri"]) == ("5", "15")
     assert (ds["CFG-05"]["gia_tri"], ds["CFG-27"]["gia_tri"], ds["CFG-33"]["gia_tri"]) == ("120", "30", "30")
     assert (ds["CFG-01"]["gia_tri"], ds["CFG-01"]["don_vi"]) == ("333", "kg/m³")

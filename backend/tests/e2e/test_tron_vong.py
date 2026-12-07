@@ -155,6 +155,9 @@ def test_e2e_tron_vong(vong):
     cid = c["id"]
     assert trang_thai_chuyen(dp, cid) == "LAP", "bước 2: chuyến LAP"
 
+    # D5: chuyến 4 giờ 30 trên mốc tuyến gần phải có phụ xe (BR-103)
+    kiem(dp.put(f"/api/chuyen/{cid}/phu-xe", json={"phu_xe_id": kb["px_dung"]}), 200, "bước 2: gán phụ xe")
+
     # Bước 3 – ghép 2 đơn
     kiem(dp.post(f"/api/chuyen/{cid}/ghep", json={"don_ids": [a["id"], b["id"]]}), 200, "bước 3: ghép")
     assert trang_thai_don(dp, a["id"]) == trang_thai_don(dp, b["id"]) == "DA_GHEP", "bước 3: đơn đã ghép"

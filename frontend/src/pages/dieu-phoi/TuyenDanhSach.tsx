@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import type { NguoiDung } from '../../api/auth'
 import { LoiApi, loiTheoTruong } from '../../api/goi'
 import { DangTaiPixel } from '../../HieuUngPixel'
 import { phongCachDaLuu } from '../../nen'
@@ -277,7 +279,10 @@ function FormTuyen({
     dm_cau_duong: String(tuyen?.dm_cau_duong ?? ''),
     dm_boc_xep: String(tuyen?.dm_boc_xep ?? ''),
     dm_luong_tai_xe: String(tuyen?.dm_luong_tai_xe ?? ''),
+    dm_luong_phu_xe: String(tuyen?.dm_luong_phu_xe ?? '0'),
   })
+  // D5 BR-106: lương phụ xe do công ty quy định, chỉ Quản lý nhập (máy chủ trả 403 với Điều phối)
+  const quanLy = useOutletContext<NguoiDung | undefined>()?.vai_tro === 'QUAN_LY'
   const [dongNut, setDongNut] = useState<DongNut[]>(
     tuyen
       ? tuyen.nut.map((n) => ({
@@ -321,6 +326,7 @@ function FormTuyen({
       dm_cau_duong: Number(f.dm_cau_duong),
       dm_boc_xep: Number(f.dm_boc_xep),
       dm_luong_tai_xe: Number(f.dm_luong_tai_xe),
+      ...(quanLy ? { dm_luong_phu_xe: Number(f.dm_luong_phu_xe) } : {}),
     }
     try {
       // Chỉ gửi danh sách nút khi có đổi: tuyến đã có chuyến thì không đổi nút được (409)
@@ -356,7 +362,7 @@ function FormTuyen({
         value={f[k]}
         onChange={(e) => setF({ ...f, [k]: e.target.value })}
         required
-        disabled={k === 'ma' && !!tuyen}
+        disabled={(k === 'ma' && !!tuyen) || (k === 'dm_luong_phu_xe' && !quanLy)}
         {...(so ? { type: 'number', min: 0, step: 1000 } : {})}
       />
     </label>
@@ -373,6 +379,11 @@ function FormTuyen({
           {o('dm_cau_duong', 'Định mức cầu đường (đ)', true)}
           {o('dm_boc_xep', 'Định mức bốc xếp (đ)', true)}
           {o('dm_luong_tai_xe', 'Lương khoán tài xế mỗi chuyến (đ)', true)}
+          {o(
+            'dm_luong_phu_xe',
+            `Lương phụ xe mỗi chuyến (đ)${quanLy ? '' : ' – Quản lý nhập'}`,
+            true,
+          )}
         </div>
 
         <h3>Các nút theo thứ tự</h3>

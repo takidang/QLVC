@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.vi_tri import BAI, KHO, TREN_DUONG, ChinhTay, ChuyenDaLap, ViTri, vi_tri_luc
-from app.models import Bai, Chuyen, DieuChinhViTri, Nut, TaiXe, TuyenNut, Xe
+from app.models import Bai, Chuyen, DieuChinhViTri, Nut, PhuXe, TaiXe, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
 
 XONG = ("HOAN_THANH", "DA_QUYET_TOAN")
@@ -49,18 +49,28 @@ def kho_cuoi_tuyen(db: Session, tuyen_id: int | None) -> int | None:
     )
 
 
-def _cot(doi_tuong: str):
-    return Chuyen.xe_id if doi_tuong == "XE" else Chuyen.tai_xe_id
+MO_HINH = {"XE": Xe, "TAI_XE": TaiXe, "PHU_XE": PhuXe}
+
+
+def cot(doi_tuong: str):
+    return {"XE": Chuyen.xe_id, "TAI_XE": Chuyen.tai_xe_id, "PHU_XE": Chuyen.phu_xe_id}[doi_tuong]
+
+
+def con_tren_chuyen():
+    """Phụ xe rời giữa đường (D5 BR-107) thì chuyến đó không còn giữ người: vị trí theo lần chỉnh tay ở kho rời."""
+    return Chuyen.phu_xe_roi_luc.is_(None)
 
 
 def chuyen_cua(db: Session, doi_tuong: str, id_: int, bo: int | None = None) -> list[Chuyen]:
-    return list(
-        db.scalars(select(Chuyen).where(_cot(doi_tuong) == id_, Chuyen.trang_thai != "HUY", Chuyen.id != (bo or 0)))
-    )
+    loc = select(Chuyen).where(cot(doi_tuong) == id_, Chuyen.trang_thai != "HUY", Chuyen.id != (bo or 0))
+    if doi_tuong == "PHU_XE":
+        loc = loc.where(con_tren_chuyen())
+    return list(db.scalars(loc))
 
 
 def vi_tri(db: Session, doi_tuong: str, id_: int, t: datetime, bo: int | None = None) -> ViTri:
-    """BR-74, 75, 77: nơi xe (XE) hoặc tài xế (TAI_XE) đứng lúc t, bỏ qua chuyến `bo` (chuyến đang xét)."""
+    """BR-74, 75, 77: nơi xe (XE), tài xế (TAI_XE) hoặc phụ xe (PHU_XE, D5) đứng lúc t, bỏ qua chuyến `bo` (chuyến
+    đang xét)."""
     b = bai(db)
     phut_bai = b.phut_den_kho if b else 0
     chuyen = []
@@ -81,7 +91,7 @@ def vi_tri(db: Session, doi_tuong: str, id_: int, t: datetime, bo: int | None = 
             )
         )
     ]
-    goc = db.get(Xe if doi_tuong == "XE" else TaiXe, id_).kho_goc_id
+    goc = db.get(MO_HINH[doi_tuong], id_).kho_goc_id
     return vi_tri_luc(t, chuyen, chinh, goc)
 
 

@@ -417,6 +417,18 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                       </td>
                       <td>− {dong(bang.luong_tai_xe)}</td>
                     </tr>
+                    {bang.ten_phu_xe && (
+                      <tr>
+                        <td>
+                          Lương phụ xe {bang.ten_phu_xe}{' '}
+                          {bang.luong_phu_xe !== bang.luong_phu_xe_chot
+                            ? '(nhập tay)'
+                            : '(đã chốt)'}
+                          {bang.ly_do_luong_phu_xe_tay && ` – ${bang.ly_do_luong_phu_xe_tay}`}
+                        </td>
+                        <td>− {dong(bang.luong_phu_xe ?? 0)}</td>
+                      </tr>
+                    )}
                     <tr>
                       <th>
                         Lãi chuyến
@@ -481,9 +493,11 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                           doanhThu: bang.doanh_thu,
                           tongChi: bang.tong_chi,
                           lai:
-                            vao.luong_tay !== undefined
-                              ? bang.doanh_thu - bang.tong_chi - vao.luong_tay
-                              : bang.lai,
+                            bang.lai +
+                            (vao.luong_tay !== undefined ? bang.luong_tai_xe - vao.luong_tay : 0) +
+                            (vao.luong_phu_xe_tay !== undefined
+                              ? (bang.luong_phu_xe ?? 0) - vao.luong_phu_xe_tay
+                              : 0),
                         }))
                       }
                       taiDs()
@@ -591,6 +605,8 @@ function FormQuyetToan({
   const [luc, setLuc] = useState(bayGio())
   const [luong, setLuong] = useState(String(bang.luong_chot))
   const [lyDoLuong, setLyDoLuong] = useState('')
+  const [luongPx, setLuongPx] = useState(String(bang.luong_phu_xe_chot ?? 0))
+  const [lyDoPx, setLyDoPx] = useState('')
   const chenh = bang.chenh_lech_tam_ung
   const hoi = useXacNhan()
   const thieu =
@@ -598,9 +614,11 @@ function FormQuyetToan({
       ? `Còn ${bang.so_cho_duyet} khoản chờ duyệt`
       : bang.can_luong_tay && (!luong || !lyDoLuong.trim())
         ? 'Nhập lương tài xế và lý do'
-        : chenh !== 0 && !luc
-          ? 'Nhập thời điểm xử lý chênh lệch'
-          : ''
+        : bang.can_luong_phu_xe_tay && (!luongPx || !lyDoPx.trim())
+          ? 'Phụ xe rời giữa đường: nhập lương phụ xe thực trả và lý do'
+          : chenh !== 0 && !luc
+            ? 'Nhập thời điểm xử lý chênh lệch'
+            : ''
 
   async function gui() {
     const cau =
@@ -615,6 +633,10 @@ function FormQuyetToan({
       xu_ly_chenh_lech: bang.xu_ly_goi_y,
       ...(chenh !== 0 && { hinh_thuc: hinhThuc, luc_xu_ly: new Date(luc).toISOString() }),
       ...(bang.can_luong_tay && { luong_tay: Number(luong), ly_do_luong_tay: lyDoLuong.trim() }),
+      ...(bang.can_luong_phu_xe_tay && {
+        luong_phu_xe_tay: Number(luongPx),
+        ly_do_luong_phu_xe_tay: lyDoPx.trim(),
+      }),
     })
   }
 
@@ -639,6 +661,24 @@ function FormQuyetToan({
               value={lyDoLuong}
               onChange={(e) => setLyDoLuong(e.target.value)}
             />
+          </label>
+        </>
+      )}
+      {bang.can_luong_phu_xe_tay && (
+        <>
+          <label>
+            Lương phụ xe thực trả (đồng)
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={luongPx}
+              onChange={(e) => setLuongPx(e.target.value)}
+            />
+          </label>
+          <label>
+            Lý do (phụ xe rời giữa đường)
+            <input maxLength={300} value={lyDoPx} onChange={(e) => setLyDoPx(e.target.value)} />
           </label>
         </>
       )}

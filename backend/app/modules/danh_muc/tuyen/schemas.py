@@ -24,6 +24,7 @@ class TuyenVao(BaseModel):
     dm_cau_duong: Tien
     dm_boc_xep: Tien
     dm_luong_tai_xe: Tien  # lương khoán mỗi chuyến
+    dm_luong_phu_xe: Tien = 0  # D5 BR-106: lương phụ xe mỗi chuyến, chỉ Quản lý nhập
     nut: list[NutTuyenVao]
 
 
@@ -35,6 +36,7 @@ class TuyenSua(BaseModel):
     dm_cau_duong: Tien | None = None
     dm_boc_xep: Tien | None = None
     dm_luong_tai_xe: Tien | None = None
+    dm_luong_phu_xe: Tien | None = None  # D5 BR-106: chỉ Quản lý
     trang_thai: Literal["HOAT_DONG", "NGUNG"] | None = None  # BR-60
     nut: list[NutTuyenVao] | None = None
 
@@ -57,6 +59,7 @@ class TuyenVeVao(BaseModel):
     dm_cau_duong: Tien | None = None
     dm_boc_xep: Tien | None = None
     dm_luong_tai_xe: Tien | None = None
+    dm_luong_phu_xe: Tien | None = None  # D5: chỉ Quản lý; bỏ trống thì chép từ tuyến đi
 
 
 class NutTuyenRa(BaseModel):
@@ -77,6 +80,7 @@ class TuyenRa(BaseModel):
     dm_cau_duong: int
     dm_boc_xep: int
     dm_luong_tai_xe: int
+    dm_luong_phu_xe: int = 0
     trang_thai: str
     tuyen_ve_id: int | None = None
     nut: list[NutTuyenRa]

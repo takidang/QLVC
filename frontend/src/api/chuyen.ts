@@ -121,6 +121,12 @@ export type ChuyenChiTiet = Chuyen & {
   gio_lai_that?: { du_kien: number; tinh: number; sua: number | null } | null // BR-83, phút
   tu_choi?: { ten_tai_xe: string; ly_do: string; qua_dien_thoai: boolean; luc: string } | null // BR-87
   don_cho_chieu_ve?: number | null // BR-101
+  // Story D5: phụ xe (BR-103…108)
+  phu_xe_id?: number | null
+  ten_phu_xe?: string | null
+  phu_xe_roi_luc?: string | null // BR-107
+  luong_phu_xe?: number // BR-106, đã trừ trong lãi dự kiến
+  nhac_phu_xe?: LyDo[] // BR-103 nhắc / sẽ chặn khi chốt, BR-108 gợi ý
   // Story D3: điểm dừng (tới / rời, trễ BR-73) và tải hiện tại (BR-97) khi chuyến đang chạy
   diem_dung?: DiemDungKho[] | null
   tai_hien_tai?: TaiHienTai | null
@@ -268,6 +274,23 @@ export const xacNhanTuChoi = (id: number, tai_xe_id: number) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/tu-choi/xac-nhan`, 'POST', { tai_xe_id })
 export const bacTuChoi = (id: number) =>
   goi<ChuyenChiTiet>(`/api/chuyen/${id}/tu-choi/bac`, { method: 'POST' })
+
+// Story D5: phụ xe của chuyến
+export type PhuXeKhaDung = {
+  id: number
+  ma: string
+  ho_ten: string
+  sdt: string
+  vi_tri: string // BR-75
+  kha_dung: boolean
+  ly_do: LyDo[]
+  goi_y: boolean // BR-105: người cũ vừa xong ở đúng kho đầu
+}
+export const phuXeKhaDung = (id: number) => goi<PhuXeKhaDung[]>(`/api/chuyen/${id}/phu-xe-kha-dung`)
+export const ganPhuXe = (id: number, phu_xe_id: number | null) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/phu-xe`, 'PUT', { phu_xe_id })
+export const phuXeRoi = (id: number, nut_id: number, ly_do: string) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/phu-xe/roi`, 'POST', { nut_id, ly_do })
 export const sanSangHo = (tai_xe_id: number) =>
   goi<void>(`/api/chuyen/tai-xe/${tai_xe_id}/san-sang`, { method: 'POST' })
 export type XeCho = {

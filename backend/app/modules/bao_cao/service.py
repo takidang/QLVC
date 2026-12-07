@@ -18,7 +18,7 @@ from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DonHang, Ghep, QuyetToan,
 from app.thoi_gian import GIO_VN
 
 SO_THANG_TOI_DA = 12
-COT = ("doanh_thu", "tong_chi", "luong_tai_xe")
+COT = ("doanh_thu", "tong_chi", "luong_tai_xe", "luong_phu_xe")
 
 
 def _so(thang: str) -> int:

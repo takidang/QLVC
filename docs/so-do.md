@@ -243,6 +243,7 @@ erDiagram
   TUYEN ||--o{ CHUYEN : "theo"
   XE ||--o{ CHUYEN : "chạy"
   TAI_XE ||--o{ CHUYEN : "lái"
+  PHU_XE |o--o{ CHUYEN : "đi cùng (D5, tối đa 1)"
   NGUOI_DUNG ||--o| TAI_XE : "tài khoản"
   KHACH_HANG ||--o{ DON_HANG : "gửi"
   NUT ||--o{ DON_HANG : "lấy tại"
@@ -267,8 +268,21 @@ erDiagram
     int dm_cau_duong
     int dm_boc_xep
     int dm_luong_tai_xe "lương khoán mỗi chuyến"
+    int dm_luong_phu_xe "D5 BR-106, Quản lý nhập"
     string trang_thai "HOAT_DONG|NGUNG"
     int tuyen_ve_id FK "D1, tuyến chạy ngược"
+  }
+  PHU_XE {
+    int id PK
+    string ma UK
+    string ho_ten
+    string sdt UK "BR-104"
+    string cccd UK
+    date ngay_vao_lam
+    int kho_goc_id FK "BR-75"
+    string trang_thai "HOAT_DONG|NGUNG, không xóa"
+    datetime nghi_tu "BR-105: Điều phối bấm Nghỉ"
+    datetime san_sang_luc "Điều phối bấm Sẵn sàng"
   }
   NUT {
     int id PK
@@ -401,6 +415,8 @@ erDiagram
     bool cho_bat_dau_ngoai_khung "BR-26"
     int xe_id FK "BR-22"
     int tai_xe_id FK
+    int phu_xe_id FK "D5 BR-105"
+    datetime phu_xe_roi_luc "D5 BR-107: rời giữa đường"
     datetime khoi_hanh_du_kien
     datetime ket_thuc_du_kien "BR-64"
     datetime khoi_hanh_thuc_te
@@ -411,6 +427,7 @@ erDiagram
     int dm_cau_duong_chot
     int dm_boc_xep_chot
     int luong_tai_xe_chot
+    int luong_phu_xe_chot "D5 BR-106"
     bool chay_rong "BR-23"
     bool ket_thuc_bat_thuong "BR-68"
     string ly_do_ket_thuc
@@ -592,6 +609,8 @@ erDiagram
     int tong_chi
     int luong_tai_xe "chốt hoặc nhập tay"
     string ly_do_luong_tay "BR-68"
+    int luong_phu_xe "D5 BR-106"
+    string ly_do_luong_phu_xe_tay "D5 BR-107"
     int lai "BR-51"
     int chenh_lech_tam_ung "BR-55"
     string xu_ly_chenh_lech "TAI_XE_DA_NOP|CONG_TY_DA_TRA|KHONG_CHENH"

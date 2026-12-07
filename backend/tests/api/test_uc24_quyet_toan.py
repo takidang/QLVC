@@ -290,6 +290,7 @@ def test_uc24_ac7_quyet_toan_c01(client, db, qt):
         "doanh_thu": 2240000,
         "tong_chi": 1050000,
         "luong_tai_xe": 600000,
+        "luong_phu_xe": 0,  # D5: tuyến chưa đặt lương phụ xe
         "lai": 590000,
         "tong_tam_ung_hieu_luc": 1000000,
         "chenh_lech_tam_ung": -50000,

@@ -19,6 +19,7 @@ from app.modules.danh_muc.cau_hinh.router import router as cau_hinh_router
 from app.modules.danh_muc.khach_hang.router import router as khach_hang_router
 from app.modules.danh_muc.ly_do.router import router as ly_do_router
 from app.modules.danh_muc.nut.router import router as nut_router
+from app.modules.danh_muc.phu_xe.router import router as phu_xe_router
 from app.modules.danh_muc.tai_xe.router import router as tai_xe_router
 from app.modules.danh_muc.tuyen.router import router as tuyen_router
 from app.modules.danh_muc.xe.router import router as xe_router
@@ -64,6 +65,7 @@ app.include_router(khach_hang_router)
 app.include_router(ly_do_router)
 app.include_router(nguoi_dung_router)
 app.include_router(nut_router)
+app.include_router(phu_xe_router)
 app.include_router(quet_router)
 app.include_router(quyet_toan_router)
 app.include_router(su_co_router)

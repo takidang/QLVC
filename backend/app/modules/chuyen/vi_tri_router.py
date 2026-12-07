@@ -12,14 +12,14 @@ from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.kieu import ChuBatBuoc
 from app.loi import LoiNghiepVu
-from app.models import Chuyen, DieuChinhViTri, DonHang, NguoiDung, Nut, TaiXe, Xe
+from app.models import Chuyen, DieuChinhViTri, DonHang, NguoiDung, Nut, Xe
 from app.modules.chuyen import vi_tri
 from app.thoi_gian import bay_gio
 
 DIEU_PHOI = can_vai_tro("DIEU_PHOI")  # Quản lý kế thừa
 router = APIRouter(prefix="/api/vi-tri", tags=["vi-tri"])
 Db = Annotated[Session, Depends(get_db)]
-DoiTuong = Literal["XE", "TAI_XE"]
+DoiTuong = Literal["XE", "TAI_XE", "PHU_XE"]
 
 
 class ViTriRa(BaseModel):
@@ -48,8 +48,9 @@ class DoHangVao(BaseModel):
 
 
 def _co_that(db: Session, doi_tuong: str, id_: int) -> None:
-    if db.get(Xe if doi_tuong == "XE" else TaiXe, id_) is None:
-        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy xe" if doi_tuong == "XE" else "Không tìm thấy tài xế", 404)
+    if db.get(vi_tri.MO_HINH[doi_tuong], id_) is None:
+        ten = {"XE": "xe", "TAI_XE": "tài xế", "PHU_XE": "phụ xe"}[doi_tuong]
+        raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy {ten}", 404)
 
 
 def _ra(db: Session, doi_tuong: str, id_: int, luc: datetime) -> dict:
@@ -78,7 +79,7 @@ def chinh(vao: ChinhViTriVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI
     _co_that(db, vao.doi_tuong, vao.doi_tuong_id)
     if vao.nut_id is not None and db.get(Nut, vao.nut_id) is None:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy kho", 404)
-    cot = Chuyen.xe_id if vao.doi_tuong == "XE" else Chuyen.tai_xe_id
+    cot = vi_tri.cot(vao.doi_tuong)
     dang_chay = db.scalar(
         select(Chuyen.ma_chuyen).where(cot == vao.doi_tuong_id, Chuyen.trang_thai == "DANG_CHAY").limit(1)
     )

@@ -24,8 +24,14 @@ def chuyen(db, chuyen_id) -> Chuyen:
     return db.get(Chuyen, chuyen_id)
 
 
+def gan_phu_xe(client, chuyen_id, phu_xe_id):
+    return client.put(f"/api/chuyen/{chuyen_id}/phu-xe", json={"phu_xe_id": phu_xe_id})
+
+
 def lap_c01(client, kb, *don):
+    """C01 theo K2: T01, X1, An, phụ xe Dũng (chuyến 4 giờ 30 trên mốc tuyến gần, BR-103)."""
     c01 = lap(client, kb)
+    assert gan_phu_xe(client, c01, kb["px_dung"]).status_code == 200
     if don:
         assert ghep(client, c01, *(kb[d] for d in don)).status_code == 200
     return c01

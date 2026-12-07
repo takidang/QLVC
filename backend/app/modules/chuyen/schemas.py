@@ -242,6 +242,36 @@ class ChuyenChiTiet(ChuyenRa):
     gio_lai_that: GioLaiThat | None = None  # BR-83: chuyến đã xong
     tu_choi: TuChoiRa | None = None  # BR-87: lần từ chối đang chờ xác nhận
     don_cho_chieu_ve: int | None = None  # BR-101: đơn chờ ở kho cuối đi theo tuyến về (chuyến chưa chạy)
+    # D5 phụ xe
+    phu_xe_id: int | None = None
+    ten_phu_xe: str | None = None
+    phu_xe_roi_luc: datetime | None = None  # BR-107
+    luong_phu_xe: int = 0  # BR-106: đã trừ trong lãi dự kiến
+    nhac_phu_xe: list[LyDo] = []  # BR-103 (nhắc / sẽ chặn khi chốt), BR-108
+
+
+class PhuXeKhaDung(BaseModel):
+    id: int
+    ma: str
+    ho_ten: str
+    sdt: str
+    vi_tri: str  # BR-75
+    kha_dung: bool
+    ly_do: list[LyDo]
+    goi_y: bool = False  # BR-105: người cũ vừa xong ở đúng kho đầu
+
+
+class GanPhuXeVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phu_xe_id: int | None  # null = bỏ phụ xe
+
+
+class PhuXeRoiVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nut_id: int  # kho phụ xe rời xe
+    ly_do: ChuBatBuoc = Field(max_length=300)
 
 
 class KetThucSuCoVao(BaseModel):

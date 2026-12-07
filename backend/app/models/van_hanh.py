@@ -74,6 +74,8 @@ class Chuyen(Base):
     cho_bat_dau_ngoai_khung: Mapped[bool] = mapped_column(default=False, server_default="false")  # BR-26
     xe_id: Mapped[int] = mapped_column(ForeignKey("xe.id"))  # BR-22: bắt buộc ngay khi lập
     tai_xe_id: Mapped[int] = mapped_column(ForeignKey("tai_xe.id"))
+    phu_xe_id: Mapped[int | None] = mapped_column(ForeignKey("phu_xe.id"))  # D5 BR-105: tối đa 1
+    phu_xe_roi_luc: Mapped[datetime | None]  # D5 BR-107: phụ xe rời giữa đường
     khoi_hanh_du_kien: Mapped[datetime]
     ket_thuc_du_kien: Mapped[datetime]  # BR-64
     khoi_hanh_thuc_te: Mapped[datetime | None]
@@ -85,6 +87,7 @@ class Chuyen(Base):
     dm_cau_duong_chot: Mapped[int | None]
     dm_boc_xep_chot: Mapped[int | None]
     luong_tai_xe_chot: Mapped[int | None]
+    luong_phu_xe_chot: Mapped[int | None]  # D5 BR-106: chép từ tuyến lúc chốt khi có phụ xe
     chay_rong: Mapped[bool] = mapped_column(default=False)  # BR-23
     ket_thuc_bat_thuong: Mapped[bool] = mapped_column(default=False)  # BR-68
     ly_do_ket_thuc: Mapped[str | None] = mapped_column(String(300))

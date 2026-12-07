@@ -47,6 +47,8 @@ class QuyetToan(Base):
     tong_chi: Mapped[int]
     luong_tai_xe: Mapped[int]
     ly_do_luong_tay: Mapped[str | None] = mapped_column(String(300))  # BR-68
+    luong_phu_xe: Mapped[int] = mapped_column(default=0, server_default="0")  # D5 BR-51, 106
+    ly_do_luong_phu_xe_tay: Mapped[str | None] = mapped_column(String(300))  # D5 BR-107: phụ xe rời giữa đường
     lai: Mapped[int]  # BR-51
     chenh_lech_tam_ung: Mapped[int]  # BR-55
     xu_ly_chenh_lech: Mapped[str] = mapped_column(String(20))  # TAI_XE_DA_NOP|CONG_TY_DA_TRA|KHONG_CHENH
@@ -108,7 +110,7 @@ class LichSuTrangThai(Base):
     __tablename__ = "lich_su_trang_thai"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    doi_tuong: Mapped[str] = mapped_column(String(10))  # CHUYEN|DON
+    doi_tuong: Mapped[str] = mapped_column(String(10))  # CHUYEN|DON|PHU_XE (D5 nhận / nghỉ)
     doi_tuong_id: Mapped[int]
     tu: Mapped[str | None] = mapped_column(String(20))
     sang: Mapped[str] = mapped_column(String(20))

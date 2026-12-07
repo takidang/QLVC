@@ -169,6 +169,7 @@ def _ra_nhieu(db: Session, ds_tuyen: list[Tuyen]) -> list[dict]:
                     "dm_cau_duong",
                     "dm_boc_xep",
                     "dm_luong_tai_xe",
+                    "dm_luong_phu_xe",
                     "trang_thai",
                     "tuyen_ve_id",
                 )

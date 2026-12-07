@@ -123,8 +123,8 @@ def dat_kho_goc(db, nut_id: int) -> None:
     đứng ở kho đầu tuyến (TP.HCM) để giữ đúng tình huống của bản 0.5."""
     from sqlalchemy import update
 
-    from app.models import TaiXe, Xe
+    from app.models import PhuXe, TaiXe, Xe
 
     db.flush()
-    db.execute(update(Xe).where(Xe.kho_goc_id.is_(None)).values(kho_goc_id=nut_id))
-    db.execute(update(TaiXe).where(TaiXe.kho_goc_id.is_(None)).values(kho_goc_id=nut_id))
+    for m in (Xe, TaiXe, PhuXe):
+        db.execute(update(m).where(m.kho_goc_id.is_(None)).values(kho_goc_id=nut_id))

@@ -43,6 +43,8 @@ class ChuyenCuaToiChiTiet(ChuyenCuaToi):
     diem_dung: list[DiemDungRa] = []  # D3: kho có việc, tới / rời (BR-98), trễ (BR-73)
     tu_choi_cho: bool = False  # BR-87
     tai_hien_tai: TaiHienTai | None = None  # BR-97, khi chuyến đang chạy
+    ten_phu_xe: str | None = None  # D5: phụ xe đi cùng (còn trên xe)
+    sdt_phu_xe: str | None = None
 
 
 class CauHoiNhan(BaseModel):

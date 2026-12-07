@@ -49,6 +49,12 @@ export type BangQuyetToan = {
   luong_tai_xe: number
   can_luong_tay: boolean
   ly_do_luong_tay: string | null
+  // D5: lương phụ xe (BR-106); phụ xe rời giữa đường thì nhập tay (BR-107)
+  ten_phu_xe?: string | null
+  luong_phu_xe_chot?: number
+  luong_phu_xe?: number
+  can_luong_phu_xe_tay?: boolean
+  ly_do_luong_phu_xe_tay?: string | null
   tong_tam_ung_hieu_luc: number
   chenh_lech_tam_ung: number
   xu_ly_goi_y: XuLy
@@ -66,6 +72,8 @@ export type QuyetToanVao = {
   luc_xu_ly?: string
   luong_tay?: number
   ly_do_luong_tay?: string
+  luong_phu_xe_tay?: number
+  ly_do_luong_phu_xe_tay?: string
 }
 
 export const bangQuyetToan = (chuyen_id: number) =>

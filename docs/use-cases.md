@@ -63,6 +63,7 @@
 | UC-37 | Thông báo theo vai trò (chuông trên thanh đầu) | Mọi vai trò | Chung | S | BR-57, 58 |
 | UC-38 | Tổng quan hôm nay (số liệu một ngày cho trang đầu) | Quản lý, Điều phối, Kế toán | Quyết toán | S | BR-57, 73 |
 | UC-39 | Hồ sơ cá nhân và ảnh đại diện (giao diện v3: trang Tài khoản) | Mọi vai trò | Chung | C | BR-14, 15, 57 |
+| UC-43 | Quản lý phụ xe; gán phụ xe cho chuyến (0.6, story D5) | Quản lý, Điều phối | Chuyến | M | BR-17, 75, 84, 103…108 |
 | UC-47 | Chỉnh vị trí xe, tài xế; lập chuyến điều xe rỗng (0.6, story D1) | Điều phối | Chuyến | M | BR-68, 69, 74…78 |
 
 Số UC còn hiệu lực: 31 − 4 (UC-09, 14, 29, 31) + 3 (UC-32, 33, 34) + 4 (UC-35…38, thêm 12/11/2026 cho giao diện v2) + 1 (UC-39, thêm 19/11/2026 cho giao diện v3) = **35**.
@@ -97,6 +98,12 @@ Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
   5. UC-11: tạo chuyến ở `LAP` (BR-22). UC-12: lưu xe/tài xế mới.
 - **Ngoại lệ:** 4a. Vi phạm bất kỳ BR nào → báo mã BR và nội dung vi phạm, không lưu.
 - **Hậu điều kiện:** Chuyến `LAP` có xe + tài xế hợp lệ.
+
+### UC-43 Quản lý phụ xe (0.6, story D5)
+- **Tác nhân:** Quản lý, Điều phối viên (lương phụ xe của tuyến: chỉ Quản lý)
+- **Luồng chính (danh mục):** thêm / sửa phụ xe (mã, họ tên, SĐT, CCCD, ngày vào làm, kho gốc); ngừng thay cho xóa (BR-104). Phụ xe không có tài khoản: Điều phối bấm Nghỉ / Sẵn sàng hộ (BR-105).
+- **Luồng chính (gán):** 1. Ở chi tiết chuyến chưa chạy, mở ô Phụ xe: hệ thống liệt kê phụ xe kèm nơi đứng và lý do loại (BR-75, 17, 84, 105), người cũ vừa xong ở kho đầu có ★. 2. Chọn, bấm Gán (tối đa một người). 3. Chốt: chuyến có đơn trên `CFG-15` giờ lái mà không phụ xe thì chặn; tới mốc thì nhắc và ghi ai chốt (BR-103); trên 10 đơn chỉ có tài xế thì gợi ý (BR-108). Lương phụ xe chép từ tuyến lúc chốt, trừ vào lãi (BR-106).
+- **Ngoại lệ:** chuyến đang chạy không gán / đổi được; phụ xe nghỉ giữa đường: Điều phối ghi rời chuyến (kho, lý do), phụ xe sang nghỉ, Kế toán nhập tay lương phụ xe khi quyết toán (BR-107). Ngừng phụ xe còn chuyến chưa xong → báo đổi người trước.
 
 ### UC-47 Chỉnh vị trí, điều xe rỗng (0.6, story D1)
 - **Tác nhân:** Điều phối viên

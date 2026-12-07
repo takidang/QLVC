@@ -40,6 +40,7 @@ const KhachHangDanhSach = lazy(() => import('./pages/dieu-phoi/KhachHangDanhSach
 const NutDanhSach = lazy(() => import('./pages/dieu-phoi/NutDanhSach'))
 const PhieuDon = lazy(() => import('./pages/dieu-phoi/PhieuDon'))
 const TuyenDanhSach = lazy(() => import('./pages/dieu-phoi/TuyenDanhSach'))
+const PhuXeDanhSach = lazy(() => import('./pages/dieu-phoi/PhuXeDanhSach'))
 const TaiXeDanhSach = lazy(() => import('./pages/dieu-phoi/TaiXeDanhSach'))
 const XeDanhSach = lazy(() => import('./pages/dieu-phoi/XeDanhSach'))
 const XeCho = lazy(() => import('./pages/dieu-phoi/XeCho'))
@@ -80,6 +81,7 @@ const TRANG_CON: Partial<
     { duong_dan: 'don/:id/phieu', ten: 'Phiếu đơn', trang: <PhieuDon />, an: true },
     { duong_dan: 'xe', ten: 'Xe', trang: <XeDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'tai-xe', ten: 'Tài xế', trang: <TaiXeDanhSach />, nhom: 'Danh mục' },
+    { duong_dan: 'phu-xe', ten: 'Phụ xe', trang: <PhuXeDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'khach-hang', ten: 'Khách hàng', trang: <KhachHangDanhSach />, nhom: 'Vận hành' },
     { duong_dan: 'nut', ten: 'Kho', trang: <NutDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'tuyen', ten: 'Tuyến', trang: <TuyenDanhSach />, nhom: 'Danh mục' },

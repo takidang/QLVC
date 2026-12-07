@@ -7,7 +7,20 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.main import app
-from app.models import Chuyen, DonHang, Ghep, KhachHang, LichSuTrangThai, NguoiDung, Nut, TaiXe, Tuyen, TuyenNut, Xe
+from app.models import (
+    Chuyen,
+    DonHang,
+    Ghep,
+    KhachHang,
+    LichSuTrangThai,
+    NguoiDung,
+    Nut,
+    PhuXe,
+    TaiXe,
+    Tuyen,
+    TuyenNut,
+    Xe,
+)
 from app.thoi_gian import GIO_VN
 from tests.conftest import dat_kho_goc
 
@@ -90,8 +103,16 @@ def kb(db):
         db.add(d)
         return d
 
+    def phu_xe(ma, ten, sdt, kho):
+        p = PhuXe(ma=ma, ho_ten=ten, sdt=sdt, cccd=sdt + "00", ngay_vao_lam=date(2026, 1, 5), kho_goc_id=kho)
+        db.add(p)
+        return p
+
     ds = {
         "t01": t01,
+        # D5 (nghiep-vu.md mục 12): phụ xe Dũng ở TP.HCM, Lộc ở Cần Thơ; C01 (4 giờ 30) cần phụ xe (BR-103)
+        "px_dung": phu_xe("PX01", "Dũng", "0911000001", nut["TP.HCM"].id),
+        "px_loc": phu_xe("PX02", "Lộc", "0911000002", nut["Cần Thơ"].id),
         "t01v": t01v,
         "x1": xe("51C-111.11"),
         "x4": xe("51C-444.44"),

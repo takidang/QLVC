@@ -43,6 +43,24 @@ class TaiXe(Base):
     san_sang_luc: Mapped[datetime | None]  # D4 BR-85: lần cuối bấm "Sẵn sàng nhận chuyến" (hết nghỉ)
 
 
+class PhuXe(Base):
+    """D5 BR-104: phụ xe trong danh mục, không bằng lái, không tài khoản. Không xóa, chỉ ngừng."""
+
+    __tablename__ = "phu_xe"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ma: Mapped[str] = mapped_column(String(20), unique=True)
+    ho_ten: Mapped[str] = mapped_column(String(100))
+    sdt: Mapped[str] = mapped_column(String(15), unique=True)
+    cccd: Mapped[str] = mapped_column(String(12), unique=True)
+    ngay_vao_lam: Mapped[date]
+    kho_goc_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))  # vị trí ban đầu (BR-75); trống = ở bãi
+    trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")  # HOAT_DONG|NGUNG
+    # BR-105: nhận / nghỉ qua Điều phối (không có tài khoản)
+    nghi_tu: Mapped[datetime | None]
+    san_sang_luc: Mapped[datetime | None]
+
+
 class Xe(Base):
     __tablename__ = "xe"
 
@@ -94,6 +112,7 @@ class Tuyen(Base):
     dm_cau_duong: Mapped[int]
     dm_boc_xep: Mapped[int]
     dm_luong_tai_xe: Mapped[int]  # lương khoán mỗi chuyến
+    dm_luong_phu_xe: Mapped[int] = mapped_column(default=0, server_default="0")  # D5 BR-106, Quản lý nhập
     trang_thai: Mapped[str] = mapped_column(String(20), default="HOAT_DONG")
     tuyen_ve_id: Mapped[int | None] = mapped_column(ForeignKey("tuyen.id"))  # hai chiều trỏ nhau
 
