@@ -515,6 +515,9 @@ textarea {
   border: 1px solid var(--vien-o);
   border-radius: 10px;
 }
+select {
+  max-width: 100%;
+}
 input:enabled:hover,
 select:enabled:hover,
 textarea:enabled:hover {
@@ -881,6 +884,10 @@ tr.mo td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+/* D4 review #134: ô chọn tài xế chữ dài ("★ Gợi ý… · còn X giờ lái") không được đẩy hộp tràn ngang */
+.hai-cot > * {
+  min-width: 0;
 }
 .nut {
   display: flex;
