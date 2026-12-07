@@ -515,6 +515,11 @@ textarea {
   border: 1px solid var(--vien-o);
   border-radius: 10px;
 }
+/* select nằm trong label dạng grid: cần cả min-width 0 thì max-width mới co được (review #134) */
+select {
+  min-width: 0;
+  max-width: 100%;
+}
 input:enabled:hover,
 select:enabled:hover,
 textarea:enabled:hover {
@@ -881,6 +886,10 @@ tr.mo td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+/* D4 review #134: ô chọn tài xế chữ dài ("★ Gợi ý… · còn X giờ lái") không được đẩy hộp tràn ngang */
+.hai-cot > * {
+  min-width: 0;
 }
 .nut {
   display: flex;
@@ -1720,6 +1729,14 @@ input[type='file']::file-selector-button {
 .ct-tre {
   color: var(--cam-chu);
   font-weight: 600;
+}
+/* D4: cảnh báo của tài xế đang chọn (chưa quen tuyến, giờ làm việc) – vẫn chọn được, khác màu lý do loại */
+.canh-bao-chon {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cam-chu);
+  font-size: 13px;
 }
 
 /* Khung tổng: hàng trên là ai, khi nào; hàng dưới là các số lớn */

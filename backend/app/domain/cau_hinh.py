@@ -16,10 +16,10 @@ def _so_nguyen(nho_nhat: int) -> Callable[[str], str]:
 
 
 def _gio_lai(v: str) -> str:
-    """CFG-07: giờ lái tối đa ngày/tuần/liên tục, ví dụ 10/48/4."""
+    """CFG-07: giờ lái tối đa trong 24 giờ liên tiếp / liên tục, ví dụ 10/4 (0.6; 0.5 là 10/48/4, 48 sang CFG-29)."""
     phan = [p.strip() for p in v.split("/")]
-    if len(phan) != 3 or not all(re.fullmatch(r"\d+", p) and int(p) > 0 for p in phan):
-        raise ValueError("Phải có dạng ngày/tuần/liên tục, ba số nguyên > 0, ví dụ 10/48/4")
+    if len(phan) != 2 or not all(re.fullmatch(r"\d+", p) and int(p) > 0 for p in phan):
+        raise ValueError("Phải có dạng 24 giờ/liên tục, hai số nguyên > 0, ví dụ 10/4")
     return "/".join(str(int(p)) for p in phan)
 
 
@@ -38,7 +38,7 @@ THAM_SO: dict[str, ThamSo] = {
     "CFG-04": ThamSo("Số lần giao thất bại (phía khách) trước khi chỉ còn trả hàng", "lần", "3", _so_nguyen(1)),
     "CFG-05": ThamSo("Cách giữa hai chuyến của người (tài xế, phụ xe)", "phút", "120", _so_nguyen(0)),
     "CFG-06": ThamSo("Làm tròn cước lên bội số", "đồng", "1000", _so_nguyen(1)),
-    "CFG-07": ThamSo("Giờ lái tối đa ngày/tuần/liên tục", "giờ", "10/48/4", _gio_lai),
+    "CFG-07": ThamSo("Giờ lái tối đa trong 24 giờ liên tiếp / liên tục", "giờ", "10/4", _gio_lai),  # BR-18, 20
     "CFG-08": ThamSo("Phút dừng cho việc đầu tiên ở một kho", "phút", "20", _so_nguyen(0)),
     "CFG-09": ThamSo("Ngưỡng trễ so với ETA để gắn cờ trễ", "phút", "15", _so_nguyen(0)),
     "CFG-10": ThamSo("Cảnh báo đơn chờ ghép khi còn dưới (tới hạn giao)", "giờ", "24", _so_nguyen(0)),
@@ -47,8 +47,14 @@ THAM_SO: dict[str, ThamSo] = {
     "CFG-18": ThamSo(
         "Dừng từ ngần này phút thì ngắt lái liên tục; cũng là phút nghỉ khi lái quá giờ", "phút", "15", _so_nguyen(1)
     ),
+    "CFG-19": ThamSo("Nghỉ liền tối thiểu giữa hai đợt làm việc", "giờ", "12", _so_nguyen(1)),  # BR-84
     "CFG-26": ThamSo("Xe trống dưới thì gợi ý không ghé thêm", "%", "5", _so_nguyen(0)),  # BR-82
     "CFG-27": ThamSo("Cách giữa hai chuyến của xe", "phút", "30", _so_nguyen(0)),
+    "CFG-28": ThamSo("Cảnh báo giờ làm việc trong 24 giờ quá", "giờ", "12", _so_nguyen(1)),  # BR-111
+    "CFG-29": ThamSo("Cảnh báo giờ làm việc trong tuần quá", "giờ", "48", _so_nguyen(1)),  # BR-19, 111
+    "CFG-30": ThamSo("Số ngày xét quen tuyến", "ngày", "90", _so_nguyen(0)),  # BR-110
+    "CFG-31": ThamSo("Một đợt làm việc dài tối đa", "giờ", "14", _so_nguyen(1)),  # BR-84
+    "CFG-32": ThamSo("Cảnh báo chưa có số giờ nghỉ liền này trong tuần", "giờ", "24", _so_nguyen(1)),  # BR-111
     "CFG-33": ThamSo("Được bắt đầu chuyến sớm tối đa", "phút", "30", _so_nguyen(0)),
     "CFG-34": ThamSo("Được bắt đầu chuyến trễ tối đa (quá thì Điều phối xác nhận)", "phút", "120", _so_nguyen(0)),
 }

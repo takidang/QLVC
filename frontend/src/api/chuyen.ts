@@ -32,6 +32,7 @@ export type Chuyen = {
     // PR #54 (BR-73): kết thúc dự kiến + độ trễ lượt quét gần nhất; null khi chuyến không đang chạy
     ket_thuc_dang_chay?: string | null
   } | null
+  canh_bao_gio?: LyDo[] // D4: chỉ khi LAP / DA_CHOT, không chặn
 }
 export type ChuyenVao = {
   tuyen_id: number | null // chuyến điều xe không có tuyến (BR-77)
@@ -56,6 +57,10 @@ export type TaiXeKhaDung = {
   vi_tri: string // BR-75
   kha_dung: boolean
   ly_do: LyDo[]
+  // D4: cảnh báo không chặn (chưa quen tuyến BR-110, giờ làm việc BR-19/111), phút lái còn trong 24 giờ (BR-18)
+  canh_bao: LyDo[]
+  quen_tuyen: boolean
+  phut_lai_con: number
 }
 
 export const danhSachChuyen = (loc: {

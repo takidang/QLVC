@@ -27,6 +27,7 @@ import {
   type YeuToDuDoanTre,
 } from '../../api/chuyen'
 import { ChonKhaDung, type KhaDung } from './ChuyenDanhSach'
+import { hoiCanhBao, tenTaiXe } from './taiXeCanhBao'
 import { TEN_TRANG_THAI_DON, type Don } from '../../api/don'
 import { kemMaBr, LoiApi } from '../../api/goi'
 import { BangDinhNiemPhongPixel, DangTaiPixel } from '../../HieuUngPixel'
@@ -450,6 +451,12 @@ export default function ChuyenChiTiet() {
                       được)
                     </li>
                   )}
+                  {/* D4: cảnh báo tài xế (chưa quen tuyến, giờ làm việc), không chặn */}
+                  {c.canh_bao_gio?.map((v) => (
+                    <li key={v.thong_diep} className="ct-tre">
+                      {kemMaBr(v.thong_diep, v.ma)}
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="ct-hanh-dong">
@@ -915,6 +922,7 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
   const [xe, setXe] = useState<KhaDung<XeKhaDung>>()
   const [taiXe, setTaiXe] = useState<KhaDung<TaiXeKhaDung>>()
   const [loi, setLoi] = useState<string[]>([])
+  const hoi = useXacNhan()
   // Ghép / gỡ đơn khi khung đang mở làm đổi tải cần chở (BR-01): tải lại danh sách khả dụng
   const donGhep = c.don.map((d) => d.id).join(',')
 
@@ -955,6 +963,9 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
 
   async function luu() {
     setLoi([])
+    // D4: đổi sang người có cảnh báo thì hỏi lại (giữ nguyên tài xế cũ thì không hỏi)
+    const moi = taiXe?.ds.find((t) => String(t.id) === taiXeId)
+    if (Number(taiXeId) !== c.tai_xe_id && !(await hoiCanhBao(hoi, moi))) return
     try {
       onLuu(await phanCong(c.id, Number(xeId), Number(taiXeId)))
       setMo(false)
@@ -992,7 +1003,8 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
           kq={taiXe?.khoa === xeId ? taiXe : undefined}
           gia_tri={taiXeId}
           onChon={setTaiXeId}
-          ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx})`}
+          ten={(t) => tenTaiXe(t, false)}
+          canhBao={(t) => t.canh_bao}
         />
       </div>
       {loi.length > 0 && (

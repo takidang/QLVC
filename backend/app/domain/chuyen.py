@@ -1,8 +1,9 @@
-"""Lập chuyến: thời gian chuyến (BR-64, 65) và điều kiện xe, tài xế (BR-11…19). Hàm thuần, không đụng CSDL."""
+"""Lập chuyến: thời gian chuyến (BR-64, 65) và điều kiện xe, tài xế (BR-11…19, 84, 111). Hàm thuần, không đụng CSDL."""
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
+from app.domain.gio_lai import Ca, Doan, canh_bao_lam_viec, xet_br18, xet_br84
 from app.domain.xe_tai_xe import kiem_br14_hang_gplx
 from app.loi import LoiNghiepVu
 from app.thoi_gian import GIO_VN
@@ -13,27 +14,6 @@ PHUT = timedelta(minutes=1)
 def ket_thuc_chay_rong(khoi_hanh: datetime, phut_tuyen: int, phut_dem: int) -> datetime:
     """BR-64, chuyến 0 đơn: khởi hành + thời gian toàn tuyến + CFG-05. Khoảng chiếm = [khởi hành, kết thúc)."""
     return khoi_hanh + (phut_tuyen + phut_dem) * PHUT
-
-
-def phut_lai_theo_ngay(khoi_hanh: datetime, phut_lai: int) -> dict[date, int]:
-    """BR-65: giờ lái nằm trong [khởi hành, khởi hành + phút lái), qua nửa đêm thì chia theo ngày giờ Việt Nam."""
-    dau = khoi_hanh.astimezone(GIO_VN)
-    cuoi = dau + phut_lai * PHUT
-    ket_qua: dict[date, int] = {}
-    while dau < cuoi:
-        het = min(cuoi, datetime.combine(dau.date() + timedelta(days=1), time(), GIO_VN))
-        ket_qua[dau.date()] = ket_qua.get(dau.date(), 0) + (het - dau) // PHUT
-        dau = het
-    return ket_qua
-
-
-def phut_lai_theo_tuan(khoi_hanh: datetime, phut_lai: int) -> dict[date, int]:
-    """BR-19: tuần Thứ Hai 00:00 → hết Chủ Nhật (chốt 30/10); khóa là ngày Thứ Hai của tuần."""
-    ket_qua: dict[date, int] = {}
-    for ngay, phut in phut_lai_theo_ngay(khoi_hanh, phut_lai).items():
-        thu_hai = ngay - timedelta(days=ngay.weekday())
-        ket_qua[thu_hai] = ket_qua.get(thu_hai, 0) + phut
-    return ket_qua
 
 
 def _gio(t: datetime) -> str:
@@ -69,9 +49,19 @@ class LichChuyen:
     """Một chuyến khác (khác HUY) của cùng xe hoặc tài xế."""
 
     ma_chuyen: str
-    khoi_hanh: datetime
-    ket_thuc: datetime
+    khoi_hanh: datetime  # lúc người / xe bắt đầu bị chiếm (rời bãi nếu đi từ bãi)
+    ket_thuc: datetime  # hết khoảng chiếm (hoàn thành + CFG-05 / CFG-27)
     phut_lai: int
+    hoan_thanh: datetime | None = None  # giờ làm việc, đợt (BR-84, 111); không có thì lấy ket_thuc
+    doan: tuple[Doan, ...] = ()  # đoạn lái theo lịch trình (mục 2.1); không có thì lái liền từ khoi_hanh
+
+    def cac_doan(self) -> list[Doan]:
+        if self.doan:
+            return list(self.doan)
+        return [Doan.lien(self.khoi_hanh, self.khoi_hanh + self.phut_lai * PHUT)] if self.phut_lai > 0 else []
+
+    def ca(self) -> Ca:
+        return Ca(self.ma_chuyen, self.khoi_hanh, self.hoan_thanh or self.ket_thuc)
 
 
 def xet_xe(xe: XeXet, ngay_ket_thuc: date) -> list[dict]:
@@ -127,22 +117,24 @@ def xet_trung_lich(ma: str, ai: str, khoi_hanh: datetime, ket_thuc: datetime, li
     ]
 
 
+@dataclass(frozen=True)
+class GioNguoi:
+    """CFG-07 (số đầu), CFG-19, 31 (BR-84), CFG-28, 29, 32 (BR-19, 111)."""
+
+    lai_24: int = 10
+    nghi_dot: int = 12
+    dot: int = 14
+    lam_24: int = 12
+    lam_tuan: int = 48
+    nghi_tuan: int = 24
+
+
 def xet_gio_lai(
-    ten: str, khoi_hanh: datetime, phut_lai: int, lich: list[LichChuyen], gio_ngay: int, gio_tuan: int
-) -> list[dict]:
-    """BR-18 (ngày), BR-19 (tuần): chỉ xét ngày, tuần mà chuyến mới chạm tới; giới hạn từ CFG-07."""
-    vp = []
-    for ma, chia, gioi_han, ky in (
-        ("BR-18", phut_lai_theo_ngay, gio_ngay, "ngày {}"),
-        ("BR-19", phut_lai_theo_tuan, gio_tuan, "tuần từ {}"),
-    ):
-        da_co: dict[date, int] = {}
-        for c in lich:
-            for k, p in chia(c.khoi_hanh, c.phut_lai).items():
-                da_co[k] = da_co.get(k, 0) + p
-        for k, p in chia(khoi_hanh, phut_lai).items():
-            tong = da_co.get(k, 0) + p
-            if tong > gioi_han * 60:
-                gio = f"{tong / 60:g}".replace(".", ",")
-                vp.append(_vp(ma, f"{ten} lái {gio} giờ trong {ky.format(_ngay(k))}, vượt {gioi_han} giờ"))
-    return vp
+    ten: str, doan_moi: list[Doan], ca_moi: Ca, lich: list[LichChuyen], g: GioNguoi
+) -> tuple[list[dict], list[dict], int]:
+    """Story D4: BR-18 (24 giờ liên tiếp), BR-84 (đợt làm việc) chặn; BR-19, 111 (giờ làm việc) chỉ cảnh báo.
+    Trả (vi phạm, cảnh báo, phút lái còn trong 24 giờ quanh chuyến mới)."""
+    vp, con = xet_br18(ten, [d for c in lich for d in c.cac_doan()], doan_moi, g.lai_24)
+    ca = [c.ca() for c in lich]
+    vp += xet_br84(ten, ca, ca_moi, g.nghi_dot, g.dot)
+    return vp, canh_bao_lam_viec(ten, ca, ca_moi, g.lam_24, g.lam_tuan, g.nghi_tuan), con

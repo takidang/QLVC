@@ -11,8 +11,8 @@ from app.phan_trang import PhanTrang
 
 
 def _gio_lai(db: Session) -> tuple[int, int]:
-    """CFG-07 ngày/tuần/liên tục → (giờ một ngày, giờ liên tục)."""
-    ngay, _, lien_tuc = (int(x) for x in cau_hinh.lay(db, "CFG-07").split("/"))
+    """CFG-07 24 giờ/liên tục → (giờ lái trong 24 giờ, giờ liên tục)."""
+    ngay, lien_tuc = (int(x) for x in cau_hinh.lay(db, "CFG-07").split("/"))
     return ngay, lien_tuc
 
 

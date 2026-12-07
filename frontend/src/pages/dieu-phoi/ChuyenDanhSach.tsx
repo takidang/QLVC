@@ -24,6 +24,8 @@ import LichGio from './LichGio'
 import { dangGiamChuyenDong, NEN, phongCachDaLuu } from '../../nen'
 import { DangTaiPixel } from '../../HieuUngPixel'
 import { ThongBao } from '../../thongBao'
+import { useXacNhan } from '../../xacNhanKho'
+import { cauCanhBao, hoiCanhBao, tenTaiXe } from './taiXeCanhBao'
 import NumberFlow from '@number-flow/react'
 
 const SO_DONG = 20
@@ -140,6 +142,7 @@ async function viecHomNay(): Promise<Viec[]> {
 }
 // Mỗi vi phạm hiện kèm mã quy tắc (NFR-USA-02)
 const cauLoi = (ly_do: LyDo[]) => ly_do.map((v) => kemMaBr(v.thong_diep, v.ma))
+
 // Vạch của một chuyến trên dải đầu trang: xong đặc, đang chạy xanh, trễ cam, hủy rỗng
 const lopVach = (c: Chuyen) =>
   c.trang_thai === 'HUY'
@@ -435,7 +438,8 @@ export default function ChuyenDanhSach() {
       <ThongBao
         chu={
           vuaLap
-            ? `Đã lập chuyến ${vuaLap.ma_chuyen} (${vuaLap.ma_tuyen}, ${vuaLap.bien_so}, ${vuaLap.ten_tai_xe})`
+            ? `Đã lập chuyến ${vuaLap.ma_chuyen} (${vuaLap.ma_tuyen}, ${vuaLap.bien_so}, ${vuaLap.ten_tai_xe})` +
+              cauCanhBao(vuaLap)
             : ''
         }
       />
@@ -707,6 +711,7 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
   const [loiTruong, setLoiTruong] = useState<Record<string, string>>({})
   const [loiChung, setLoiChung] = useState<string[]>([])
   const [dangGui, setDangGui] = useState(false)
+  const hoi = useXacNhan()
 
   useEffect(() => {
     // shortcut: tối đa 100 tuyến đang hoạt động, đủ cho nhà xe nhỏ
@@ -752,6 +757,13 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
     e.preventDefault()
     setLoiTruong({})
     setLoiChung([])
+    if (
+      !(await hoiCanhBao(
+        hoi,
+        dsTaiXe?.ds.find((t) => String(t.id) === taiXeId),
+      ))
+    )
+      return
     setDangGui(true)
     try {
       onLuu(
@@ -838,7 +850,8 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
               kq={dsTaiXe}
               gia_tri={taiXeId}
               onChon={setTaiXeId}
-              ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx}) – ${t.vi_tri}`}
+              ten={(t) => tenTaiXe(t)}
+              canhBao={(t) => t.canh_bao}
             />
           </div>
         )}
@@ -863,21 +876,26 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
   )
 }
 
-// Ô chọn xe / tài xế: cái bị loại không chọn được, lý do loại hiện bên dưới (UC-11 luồng chính bước 2)
+// Ô chọn xe / tài xế: cái bị loại không chọn được, lý do loại hiện bên dưới (UC-11 luồng chính bước 2).
+// D4: cái có cảnh báo vẫn chọn được, đánh dấu ⚠, cảnh báo của cái đang chọn hiện bên dưới (BR-110, 111)
 export function ChonKhaDung<T extends { id: number; kha_dung: boolean; ly_do: LyDo[] }>({
   nhan,
   kq,
   gia_tri,
   onChon,
   ten,
+  canhBao = () => [],
 }: {
   nhan: string
   kq: KhaDung<T> | undefined
   gia_tri: string
   onChon: (v: string) => void
   ten: (x: T) => string
+  canhBao?: (x: T) => LyDo[]
 }) {
   const biLoai = kq?.ds.filter((x) => !x.kha_dung) ?? []
+  const dangChon = kq?.ds.find((x) => String(x.id) === gia_tri)
+  const cbChon = dangChon ? canhBao(dangChon) : []
   return (
     <div>
       <label>
@@ -888,11 +906,19 @@ export function ChonKhaDung<T extends { id: number; kha_dung: boolean; ly_do: Ly
             <option key={x.id} value={x.id} disabled={!x.kha_dung}>
               {ten(x)}
               {!x.kha_dung && ' – không dùng được'}
+              {x.kha_dung && canhBao(x).length > 0 && ' – ⚠ có cảnh báo'}
             </option>
           ))}
         </select>
       </label>
       {kq?.loi && <p className="loi">{kq.loi}</p>}
+      {cbChon.length > 0 && (
+        <ul className="canh-bao-chon">
+          {cauLoi(cbChon).map((x) => (
+            <li key={x}>⚠ {x}</li>
+          ))}
+        </ul>
+      )}
       {biLoai.length > 0 && (
         <ul className="ghi-chu">
           {biLoai.map((x) => (

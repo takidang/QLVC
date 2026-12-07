@@ -41,6 +41,7 @@ class DiemDung:
     eta: datetime
     roi: datetime | None = None
     phut_dung: int = 0
+    nghi: tuple[tuple[datetime, datetime], ...] = ()  # BR-20: nghỉ dọc đường trước khi tới kho này (D4, BR-18)
 
 
 def phut_dung_kho(so_viec: int, ts: ThamSoDung) -> int:
@@ -75,15 +76,18 @@ def lich_trinh(khoi_hanh: datetime, thu_tu: dict[int, int], phut: dict[int, int]
         kho = diem[i].nut
         cung = [d for d in diem[i:] if d.nut == kho]
         chay = phut[kho] - o_phut
+        nghi = []
         while lai + chay > ts.lien_tuc:  # BR-20: nghỉ đúng lúc chạm mốc lái liên tục
-            t += (ts.lien_tuc - lai + ts.cfg18) * PHUT
+            t += (ts.lien_tuc - lai) * PHUT
+            nghi.append((t, t + ts.cfg18 * PHUT))
+            t += ts.cfg18 * PHUT
             chay -= ts.lien_tuc - lai
             lai = 0
         t += chay * PHUT
         lai += chay
         dung = phut_dung_kho(len(cung), ts)
         for d in cung:
-            d.eta, d.roi, d.phut_dung = t, t + dung * PHUT, dung
+            d.eta, d.roi, d.phut_dung, d.nghi = t, t + dung * PHUT, dung, tuple(nghi)
         t += dung * PHUT
         if dung >= ts.cfg18:
             lai = 0
