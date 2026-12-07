@@ -515,7 +515,9 @@ textarea {
   border: 1px solid var(--vien-o);
   border-radius: 10px;
 }
+/* select nằm trong label dạng grid: cần cả min-width 0 thì max-width mới co được (review #134) */
 select {
+  min-width: 0;
   max-width: 100%;
 }
 input:enabled:hover,
