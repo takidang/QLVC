@@ -41,11 +41,16 @@ export default function KhoiThemDon({
 
   useEffect(() => {
     let bo = false
-    goiYThem(c.id)
-      .then((r) => !bo && setG(r))
-      .catch((e) => !bo && setLoi(loiCua(e)))
+    const tai = () =>
+      goiYThem(c.id)
+        .then((r) => !bo && setG(r))
+        .catch((e) => !bo && setLoi(loiCua(e)))
+    tai()
+    // BR-80: xe chỉ chờ 10′, khối phải tự thấy tài xế giao xong / rời kho mà không cần tải lại trang
+    const hen = setInterval(tai, 15_000)
     return () => {
       bo = true
+      clearInterval(hen)
     }
   }, [c.id, lanTai])
 
@@ -65,7 +70,7 @@ export default function KhoiThemDon({
 
   const t = c.tai_hien_tai
   return (
-    <section className="kinh ct-khoi">
+    <section className="kinh ct-khoi them-don">
       <h2>
         Kho và thêm đơn
         <em>
@@ -145,10 +150,10 @@ export default function KhoiThemDon({
                   {x.kho_lay} → {x.kho_nhan}
                   {x.them_diem_dung && <small> · thêm điểm dừng</small>}
                 </td>
-                <td className="so">
+                <td className="so lien">
                   {so(x.kg)} kg, {so(x.m3)} m³
                 </td>
-                <td>{ngayGio(x.han_giao)}</td>
+                <td className="lien">{ngayGio(x.han_giao)}</td>
                 <td className="so">{x.cuoc_them.toLocaleString('vi-VN')}</td>
                 <td>
                   {x.tre_them_phut > 0 ? `Kho cuối +${x.tre_them_phut}′` : 'Không lùi giờ'}
@@ -214,7 +219,7 @@ export default function KhoiThemDon({
           <ul>
             {g.don_them.map((d) => (
               <li key={d.don_id}>
-                {d.ma_don}
+                <span className="ma-don">{d.ma_don}</span>
                 {d.trang_thai === 'DA_GHEP' ? (
                   <button
                     type="button"

@@ -1813,6 +1813,16 @@ input[type='file']::file-selector-button {
   font-size: 14px;
   font-weight: 600;
 }
+/* Story D3: bảng gợi ý thêm đơn – số hàng và hạn giao không ngắt dòng, mã đơn cách nút Gỡ */
+.them-don table {
+  width: 100%;
+}
+.them-don .lien {
+  white-space: nowrap;
+}
+.them-don li button {
+  margin-left: 10px;
+}
 .ct-khoi h2 em {
   font-style: normal;
   font-weight: 400;
