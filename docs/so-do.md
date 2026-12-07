@@ -528,6 +528,9 @@ erDiagram
     string ten_nguoi_nhan
     string tinh_trang_hang "D6 BR-88"
     string ten_nguoi_ky_giu "D6 BR-88, chữ ký là TEP CHU_KY"
+    bool xac_nhan_ho "D7 BR-100, mặc định false"
+    int nguoi_xac_nhan FK "D7: DP / QL xác nhận hộ"
+    string ly_do_xac_nhan_ho "D7"
   }
   LY_DO {
     int id PK

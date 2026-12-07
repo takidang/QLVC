@@ -119,7 +119,7 @@ def test_uc01_ac8_dang_xuat_xoa_cookie(client, tao_nguoi_dung):
         ("KE_TOAN", "/api/_test/dieu-phoi", 403),
         ("QUAN_LY", "/api/_test/dieu-phoi", 200),  # Quản lý kế thừa Điều phối
         ("KE_TOAN", "/api/_test/ke-toan", 200),
-        ("QUAN_LY", "/api/_test/ke-toan", 403),  # không kế thừa Kế toán
+        ("QUAN_LY", "/api/_test/ke-toan", 200),  # D7 BR-100: kế thừa Kế toán
         ("DIEU_PHOI", "/api/_test/ke-toan", 403),
     ],
 )

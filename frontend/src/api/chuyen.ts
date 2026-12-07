@@ -306,3 +306,23 @@ export const xeCho = () => goi<XeCho[]>('/api/chuyen/xe-cho')
 
 export const khongThem = (id: number) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/khong-them`, 'POST', {})
+
+// D7 BR-100: tài xế không quét được, Điều phối / Quản lý xác nhận hộ lấy / giao (lý do, ảnh bắt buộc; không GPS)
+export function xacNhanHo(
+  id: number,
+  vao: {
+    ma_don: string
+    loai: 'LAY' | 'GIAO'
+    ly_do: string
+    anh: Blob[]
+    ten_nguoi_nhan?: string
+  },
+) {
+  const form = new FormData()
+  form.append('ma_don', vao.ma_don)
+  form.append('loai', vao.loai)
+  form.append('ly_do', vao.ly_do)
+  if (vao.ten_nguoi_nhan) form.append('ten_nguoi_nhan', vao.ten_nguoi_nhan)
+  vao.anh.forEach((a, i) => form.append('anh', a, `xac-nhan-${i + 1}.jpg`))
+  return goi<unknown>(`/api/chuyen/${id}/xac-nhan-ho`, { method: 'POST', body: form })
+}

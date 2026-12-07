@@ -203,8 +203,9 @@ def test_uc13_ac7_ghep_c01(client, dang_nhap_voi, db, kb):
 
 
 # AC8 – ghép bị chặn, không ghép đơn nào trong lô
-def test_uc13_ac8_lo_co_don_sai_khong_ghep_gi(client, dang_nhap_voi, db, kb):
-    dang_nhap_voi("DIEU_PHOI")
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "QUAN_LY"])  # D7-AC3 (TC6-BR100-03): Quản lý cũng bị chặn
+def test_uc13_ac8_lo_co_don_sai_khong_ghep_gi(client, dang_nhap_voi, db, kb, vai_tro):
+    dang_nhap_voi(vai_tro)
     c01 = lap(client, kb)
     ghep(client, c01, kb["d1"], kb["d4"])
     # Thêm Đ2 + Đ6: rời TP.HCM 5.100 kg vượt tải (TC6-BR01-03) → cả lô không ghép, Đ2 hợp lệ cũng không
@@ -258,9 +259,10 @@ def test_uc13_ac8_ket_thuc_lui_chong_chuyen_khac_cua_xe(client, dang_nhap_voi, d
     assert trang_thai(db, kb["d2"]) == "CHO_GHEP"
 
 
-def test_uc13_ac8_ket_thuc_sang_ngay_sau_het_dang_kiem(client, dang_nhap_voi, kb):
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "QUAN_LY"])  # D7-AC3 (TC6-BR100-03): Quản lý cũng bị chặn
+def test_uc13_ac8_ket_thuc_sang_ngay_sau_het_dang_kiem(client, dang_nhap_voi, kb, vai_tro):
     # X5 đăng kiểm hết 22/10; chuyến 19:00 chạy rỗng hoàn thành 23:30 (lập được), ghép thêm thì hoàn thành 00:10 23/10
-    dang_nhap_voi("DIEU_PHOI")
+    dang_nhap_voi(vai_tro)
     c = lap(client, kb, gio=19, xe="x5", tai_xe="dung")
     r = ghep(client, c, kb["dem"])
     assert r.status_code == 422

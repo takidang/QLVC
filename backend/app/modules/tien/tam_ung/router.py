@@ -12,7 +12,7 @@ from app.phan_trang import DanhSach, PhanTrang, phan_trang
 
 router = APIRouter(tags=["tam-ung"])
 Db = Annotated[Session, Depends(get_db)]
-# Kế toán ghi; Quản lý chỉ xem (security-rules: dữ liệu tiền). Điều phối, Tài xế không thấy (BR-57)
+# Kế toán ghi; Quản lý kế thừa (D7 BR-100). Điều phối, Tài xế không thấy (BR-57)
 KeToan = Annotated[NguoiDung, Depends(can_vai_tro("KE_TOAN"))]
 XEM = Depends(can_vai_tro("KE_TOAN", "QUAN_LY"))
 

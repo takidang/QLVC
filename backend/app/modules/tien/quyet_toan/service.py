@@ -89,6 +89,7 @@ def _khoan_ra(cp: ChiPhi, anh: list[int]) -> dict:
         "trang_thai": cp.trang_thai,
         "anh": anh,
         "tao_luc": cp.tao_luc,
+        "nguoi_tao": cp.nguoi_tao,  # D7: giao diện ẩn nút Duyệt với khoản do chính mình nhập hộ
     }
 
 
@@ -111,8 +112,15 @@ def _khoa_khoan(db: Session, chi_phi_id: int, viec: str) -> ChiPhi:
     return cp
 
 
+def _kiem_tu_duyet(cp: ChiPhi, nd: NguoiDung) -> None:
+    """D7 BR-100: không tự tạo rồi tự duyệt cùng một khoản tiền (nhập hộ thì người khác duyệt)."""
+    if cp.nguoi_tao == nd.id:
+        raise LoiNghiepVu("BR-100", "Khoản này do bạn nhập hộ, người khác phải duyệt", 403)
+
+
 def duyet(db: Session, chi_phi_id: int, so_tien_duyet: int, ly_do: str | None, nd: NguoiDung) -> dict:
     cp = _khoa_khoan(db, chi_phi_id, "duyệt chi phí")
+    _kiem_tu_duyet(cp, nd)
     if so_tien_duyet > cp.so_tien_khai:  # chỉ được giảm (quyết định 3)
         raise LoiNghiepVu("BR-55", f"Số duyệt không được lớn hơn số tài xế khai {_tien(cp.so_tien_khai)}", 422)
     if so_tien_duyet != cp.so_tien_khai and not ly_do:
@@ -128,6 +136,7 @@ def duyet(db: Session, chi_phi_id: int, so_tien_duyet: int, ly_do: str | None, n
 
 def tu_choi(db: Session, chi_phi_id: int, ly_do: str, nd: NguoiDung) -> dict:
     cp = _khoa_khoan(db, chi_phi_id, "từ chối chi phí")
+    _kiem_tu_duyet(cp, nd)
     if cp.trang_thai == "TU_CHOI":
         raise LoiNghiepVu("KHONG_CO_THAY_DOI", "Khoản đã bị từ chối", 400)
     cu = _gia_tri(cp)

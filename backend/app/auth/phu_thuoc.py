@@ -20,8 +20,10 @@ def nguoi_dung_hien_tai(request: Request, db: Annotated[Session, Depends(get_db)
 
 
 def can_vai_tro(*vai_tro: str):
-    """Phân quyền ở máy chủ (BR-57). Quản lý kế thừa quyền Điều phối (nghiep-vu.md mục 6)."""
-    cho_phep = set(vai_tro) | ({"QUAN_LY"} if "DIEU_PHOI" in vai_tro else set())
+    """Phân quyền ở máy chủ (BR-57). Quản lý kế thừa quyền Điều phối và (0.6, D7 BR-100) quyền Kế toán
+    (nghiep-vu.md mục 6). Bốn việc Quản lý vẫn không làm được kiểm ở từng nghiệp vụ: vượt quy tắc an toàn,
+    quét thay tài xế, tự duyệt khoản tiền mình nhập, sửa chuyến đã quyết toán / xóa lịch sử."""
+    cho_phep = set(vai_tro) | ({"QUAN_LY"} if {"DIEU_PHOI", "KE_TOAN"} & set(vai_tro) else set())
 
     def kiem(nd: Annotated[NguoiDung, Depends(nguoi_dung_hien_tai)]) -> NguoiDung:
         if nd.vai_tro not in cho_phep:

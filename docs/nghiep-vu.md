@@ -499,7 +499,7 @@ Không thêm trạng thái chuyến. Cờ mới: `DUT_CHUOI`. Bảng chuyển tr
 | Báo cáo giờ lái, giờ làm việc | ✔ | ✔ | của mình | | |
 | Tra cứu đơn | | | | | ✔ (không đăng nhập) |
 
-Code hiện tại: Quản lý **đã kế thừa** quyền Điều phối (`backend/app/auth/phu_thuoc.py`), nhưng chưa kế thừa quyền Kế toán (tạm ứng, quyết toán, công nợ: Quản lý chỉ xem). 0.6 bổ sung phần Kế toán.
+Code hiện tại: Quản lý **đã kế thừa** quyền Điều phối (`backend/app/auth/phu_thuoc.py`), và (D7, 0.6) quyền Kế toán: tạm ứng, quyết toán, công nợ, chi phí cố định xe.
 
 ### 6.2 Quản lý toàn quyền, trừ bốn việc
 

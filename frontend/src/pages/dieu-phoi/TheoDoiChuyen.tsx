@@ -1,5 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { dongSuCo, ketThucSuCo, type ChuyenChiTiet } from '../../api/chuyen'
+import {
+  chiTietChuyen,
+  dongSuCo,
+  ketThucSuCo,
+  xacNhanHo,
+  type ChuyenChiTiet,
+} from '../../api/chuyen'
+import ChonTep from '../../ChonTep'
+import { nenAnh } from '../../nenAnh'
 import { kemMaBr, LoiApi } from '../../api/goi'
 import { danhSachNut, type Nut } from '../../api/tuyen'
 import { Nhan } from '../../nhan'
@@ -31,6 +39,7 @@ export function CanhBaoTheoDoi({
         </p>
       )}
       {c.ket_thuc_bat_thuong && <p className="canh-bao">Kết thúc do sự cố: {c.ly_do_ket_thuc}</p>}
+      {c.trang_thai === 'DANG_CHAY' && <XacNhanHo c={c} onDoi={onDoi} />}
       {c.trang_thai === 'DANG_CHAY' && <KetThucSuCo c={c} onDoi={onDoi} />}
     </>
   )
@@ -227,6 +236,110 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
           {dangGui ? 'Đang lưu…' : 'Kết thúc chuyến'}
         </button>
       </div>
+    </form>
+  )
+}
+
+// D7 BR-100: tài xế không quét được (điện thoại hỏng…): xác nhận hộ lấy / giao một đơn. Lý do, ảnh bắt buộc;
+// không có GPS; dòng thời gian ghi "xác nhận hộ" kèm người xác nhận
+function XacNhanHo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet) => void }) {
+  const [mo, setMo] = useState(false)
+  const [donId, setDonId] = useState('')
+  const [lyDo, setLyDo] = useState('')
+  const [nguoiNhan, setNguoiNhan] = useState('')
+  const [anh, setAnh] = useState<File[]>([])
+  const [loi, setLoi] = useState('')
+  const [dangGui, setDangGui] = useState(false)
+  const cho = c.don.filter((d) => d.trang_thai === 'DA_GHEP' || d.trang_thai === 'DA_LAY')
+  const d = cho.find((x) => String(x.id) === donId)
+  const loai = d?.trang_thai === 'DA_LAY' ? 'GIAO' : 'LAY'
+
+  async function gui(e: FormEvent) {
+    e.preventDefault()
+    if (!d) return setLoi('Chọn đơn')
+    if (!anh.length) return setLoi('Cần ít nhất 1 ảnh')
+    setLoi('')
+    setDangGui(true)
+    try {
+      await xacNhanHo(c.id, {
+        ma_don: d.ma_don,
+        loai,
+        ly_do: lyDo.trim(),
+        anh: await Promise.all(anh.map(nenAnh)),
+        ten_nguoi_nhan: loai === 'GIAO' ? nguoiNhan.trim() : undefined,
+      })
+      setMo(false)
+      setDonId('')
+      setLyDo('')
+      setNguoiNhan('')
+      setAnh([])
+      onDoi(await chiTietChuyen(c.id))
+    } catch (err) {
+      setLoi(
+        err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
+      )
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  if (!cho.length) return null
+  if (!mo)
+    return (
+      <p>
+        <button className="phu" onClick={() => setMo(true)}>
+          Xác nhận hộ
+        </button>
+      </p>
+    )
+  return (
+    <form className="canh-bao" onSubmit={gui}>
+      <p>Tài xế không quét được: xác nhận hộ lấy / giao một đơn (ghi rõ là hộ, không có GPS).</p>
+      <label>
+        Đơn
+        <select required value={donId} onChange={(e) => setDonId(e.target.value)}>
+          <option value="">– chọn –</option>
+          {cho.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.ma_don} · {x.trang_thai === 'DA_LAY' ? 'giao' : 'lấy'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Lý do
+        <input required maxLength={300} value={lyDo} onChange={(e) => setLyDo(e.target.value)} />
+      </label>
+      {loai === 'GIAO' && (
+        <label>
+          Tên người nhận
+          <input
+            required
+            maxLength={100}
+            value={nguoiNhan}
+            onChange={(e) => setNguoiNhan(e.target.value)}
+          />
+        </label>
+      )}
+      <ChonTep
+        nhan="Ảnh"
+        accept="image/jpeg,image/png"
+        multiple
+        onChange={(e) => setAnh([...(e.target.files ?? [])])}
+      />
+      {loi && (
+        <p role="alert" className="loi">
+          {loi}
+        </p>
+      )}
+      <p>
+        <button type="button" className="phu" disabled={dangGui} onClick={() => setMo(false)}>
+          Thôi
+        </button>{' '}
+        <button disabled={dangGui}>
+          {dangGui ? 'Đang lưu…' : loai === 'GIAO' ? 'Xác nhận giao hộ' : 'Xác nhận lấy hộ'}
+        </button>
+      </p>
     </form>
   )
 }

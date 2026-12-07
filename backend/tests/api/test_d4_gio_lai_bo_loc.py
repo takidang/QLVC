@@ -176,12 +176,13 @@ def test_d4_ac7_sap_theo_gio_lai_con(client, dang_nhap_voi, kb):
 # AC8 – BR-87 (phần chặn): xếp không vượt bộ lọc
 
 
-def test_d4_ac8_lap_vuot_gio_lai_va_dot(client, dang_nhap_voi, kb, db):
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "QUAN_LY"])  # D7-AC3 (TC6-BR100-03): Quản lý cũng bị chặn
+def test_d4_ac8_lap_vuot_gio_lai_va_dot(client, dang_nhap_voi, kb, db, vai_tro):
     """An (ở TP.HCM sau T01-V) đã lái T01 06:00 + T01-V 12:30 = 540′. Lập thêm T01 19:00 → 422 BR-18 (810′) và BR-84;
     05:01 hôm sau ✔ (nghỉ 12 giờ 01, 24 giờ còn 599′); 04:59 ✖ BR-84 (nghỉ 11 giờ 59)."""
     kb["chuyen"](kb["an"], kb["t01"], ngay(6), x=kb["x1"])
     kb["chuyen"](kb["an"], kb["t01v"], ngay(12, 30), x=kb["x1"])
-    dang_nhap_voi("DIEU_PHOI")
+    dang_nhap_voi(vai_tro)
     r = lap(client, kb, kb["t01"], ngay(19), kb["x1"], kb["an"])
     assert r.status_code == 422
     assert {"BR-18", "BR-84"} <= set(ma(r.json()["chi_tiet"]))
