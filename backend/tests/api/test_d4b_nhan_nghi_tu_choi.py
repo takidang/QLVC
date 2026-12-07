@@ -168,6 +168,7 @@ def test_d4_ac12_an_nghi_khong_goi_y_va_hien_ly_do(client, dang_nhap_voi, kb, db
     an = ten_dang_ky(ds_tai_xe(client, kb, kb["t01v"], ngay(14), kb["x2"]), "An")
     assert not an["goi_y"] and not an["kha_dung"] and an["trang_thai_nhan"] == "NGHI"
     assert any(v["ma"] == "BR-87" and "đang nghỉ" in v["thong_diep"] for v in an["ly_do"])
+    assert not any("(BR-" in v["thong_diep"] for v in an["ly_do"])  # review #134: mã chỉ hiện một lần (từ `ma`)
     r = lap(client, kb, kb["t01v"], ngay(14), kb["x2"], kb["an"])
     assert r.status_code == 422 and "BR-87" in r.text  # người nghỉ không xếp được
 

@@ -297,7 +297,7 @@ def _ly_do_nghi(db: Session, ten: str, tai_xe_id: int, luc: datetime) -> list[di
         {
             "ma": "BR-87",
             "thong_diep": f"Tài xế {ten} đang nghỉ sau chuyến {c.ma_chuyen}; hết nghỉ lúc "
-            f"{het.astimezone(GIO_VN).strftime('%H:%M %d/%m')} hoặc khi bấm Sẵn sàng (BR-85)",
+            f"{het.astimezone(GIO_VN).strftime('%H:%M %d/%m')} hoặc khi bấm Sẵn sàng",
         }
     ]
 

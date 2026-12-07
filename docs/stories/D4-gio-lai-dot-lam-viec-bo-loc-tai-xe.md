@@ -81,10 +81,10 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 | D4-AC6 | Logic + API | `test_d4_ac6_gio_lam_viec_24_gio` (TC6-BR111-01: 12 giờ không, 12 giờ 01 ⚠), `test_d4_ac6_gio_lam_viec_tuan` (TC6-BR19-01, 02: 48 giờ không, 48 giờ 01 ⚠), `test_d4_ac6_nghi_lien_24_gio_trong_tuan` (TC6-BR111-02: 24 giờ 00 ✔, 23 giờ 59 ⚠), `test_d4_ac6_canh_bao_khong_chan` (CFG-28 = 8: lập 201 kèm `canh_bao_gio` BR-111, chi tiết cũng có), `test_uc11_ac5_khong_con_chan_48_gio_lai_tuan` | Đạt | 07/12/2026 |
 | D4-AC7 | API | `test_d4_ac7_danh_sach_loc_va_sap` (TC6-BR110-03, 01: An, Hòa ⚠ chưa quen, Bình BR-75, Phúc BR-14 + 75), `test_d4_ac7_quen_tuyen_bien_90_ngay_lich` (TC6-BR110-02: 90 ngày quen, 91 chưa), `test_d4_ac7_sap_theo_gio_lai_con` (Hòa 330′ trước An 60′) | Đạt | 07/12/2026 |
 | D4-AC8 | API | `test_d4_ac8_lap_vuot_gio_lai_va_dot` (TC6-BR87-01: 422 BR-18 + BR-84; 04:59 ✖ BR-84; 05:01 ✔), `test_d4_ac8_doi_tai_xe_vuot_gio_lai` (đổi → 422 BR-18, danh sách hiện lý do, `phut_lai_con` âm), `test_d4_ac8_phan_quyen` (Tài xế, Kế toán → 403 danh sách, lập, đổi) | Đạt | 07/12/2026 |
-| D4-AC9 | UI | | CHƯA KIỂM | |
+| D4-AC9 | UI | Tài thử ca a–c (review #134), ảnh 01–04 | CHƯA KIỂM: logic đạt; hộp Lập chuyến tràn ngang đã sửa (`89ef657`), chờ Tài mở lại ở 1440 px; ảnh chờ chép vào repo | |
 | D4-AC10 | API | `test_d4_ac10_*` (2) | Đạt | 07/12/2026 |
 | D4-AC11 | Logic + API | `unit/test_d4_nhan_nghi.py` (4), `test_d4_ac11_*` (5) | Đạt | 07/12/2026 |
 | D4-AC12 | API | `test_d4_ac12_*` (2), vitest `tenTaiXe` gợi ý | Đạt | 07/12/2026 |
 | D4-AC13 | API | `test_d4_ac13_*` (3) | Đạt | 07/12/2026 |
 | D4-AC14 | API | `test_d4_ac14_*` (2) | Đạt | 07/12/2026 |
-| D4-AC15 | UI | ca d–l `docs/test-evidence/D4/du-lieu.md` | CHƯA KIỂM (chờ thử giao diện, ảnh) | |
+| D4-AC15 | UI | Tài thử ca d–l (review #134), ảnh 05–18 | Đạt (Tài thử 07/12); ảnh chờ chép vào `docs/test-evidence/D4/` | 07/12/2026 |
