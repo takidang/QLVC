@@ -20,6 +20,11 @@ class ChuyenVao(BaseModel):
     tai_xe_id: int
 
 
+class LyDo(BaseModel):
+    ma: str
+    thong_diep: str
+
+
 class ChuyenRa(BaseModel):
     id: int
     ma_chuyen: str
@@ -33,11 +38,8 @@ class ChuyenRa(BaseModel):
     khoi_hanh_du_kien: datetime
     ket_thuc_du_kien: datetime
     trang_thai: str
-
-
-class LyDo(BaseModel):
-    ma: str
-    thong_diep: str
+    # D4: cảnh báo, không chặn – chưa quen tuyến (BR-110), giờ làm việc (BR-19, 111); chỉ khi LAP, DA_CHOT
+    canh_bao_gio: list[LyDo] = []
 
 
 class XeKhaDung(BaseModel):
@@ -59,6 +61,9 @@ class TaiXeKhaDung(BaseModel):
     vi_tri: str  # BR-75
     kha_dung: bool
     ly_do: list[LyDo]
+    canh_bao: list[LyDo] = []  # D4: chưa quen tuyến (BR-110), giờ làm việc (BR-19, 111); vẫn chọn được
+    quen_tuyen: bool = True
+    phut_lai_con: int = 0  # BR-18: phút lái còn trong 24 giờ quanh chuyến (âm khi đã vượt)
 
 
 class DieuXeVao(BaseModel):

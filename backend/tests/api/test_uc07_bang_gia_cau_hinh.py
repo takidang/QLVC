@@ -141,12 +141,15 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     # D2: CFG-11 (5′ mỗi việc thêm ở kho), CFG-18 (15′ nghỉ, ngắt lái liên tục)
     cu = ["CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10"]
     # D3 PR B: CFG-12 (chờ Điều phối 10′, BR-80), CFG-26 (trống dưới 5% thì không nên ghé, BR-82)
-    assert list(ds) == [*cu, "CFG-11", "CFG-12", "CFG-18", "CFG-26", "CFG-27", "CFG-33", "CFG-34"]
+    # D4: CFG-19 (nghỉ 12 giờ giữa hai đợt, BR-84), CFG-28…32 (giờ làm việc, quen tuyến, đợt 14 giờ)
+    d4 = ["CFG-28", "CFG-29", "CFG-30", "CFG-31", "CFG-32"]
+    assert list(ds) == [*cu, "CFG-11", "CFG-12", "CFG-18", "CFG-19", "CFG-26", "CFG-27", *d4, "CFG-33", "CFG-34"]
+    assert [ds[m]["gia_tri"] for m in ("CFG-19", *d4)] == ["12", "12", "48", "90", "14", "24"]
     assert (ds["CFG-12"]["gia_tri"], ds["CFG-26"]["gia_tri"]) == ("10", "5")
     assert (ds["CFG-11"]["gia_tri"], ds["CFG-18"]["gia_tri"]) == ("5", "15")
     assert (ds["CFG-05"]["gia_tri"], ds["CFG-27"]["gia_tri"], ds["CFG-33"]["gia_tri"]) == ("120", "30", "30")
     assert (ds["CFG-01"]["gia_tri"], ds["CFG-01"]["don_vi"]) == ("333", "kg/m³")
-    assert ds["CFG-07"]["gia_tri"] == "10/48/4"
+    assert ds["CFG-07"]["gia_tri"] == "10/4"  # D4: 10 giờ trong 24 giờ / 4 giờ liên tục (48 giờ sang CFG-29)
     assert ds["CFG-08"]["gia_tri"] == "20"
     assert ds["CFG-10"]["gia_tri"] == "24"
     assert ds["CFG-01"]["nguoi_sua"] is None
@@ -169,9 +172,12 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
         ("CFG-11", "-1", 400),
         ("CFG-18", "1", 200),  # biên: dừng/nghỉ tối thiểu 1 phút
         ("CFG-18", "0", 400),
-        ("CFG-07", "9/45/4", 200),
-        ("CFG-07", "10/48", 400),
-        ("CFG-07", "10/0/4", 400),
+        ("CFG-07", "9/4", 200),  # D4-AC1: dạng 24 giờ/liên tục
+        ("CFG-07", "10/48/4", 400),  # dạng 0.5 không nhận nữa
+        ("CFG-07", "0/4", 400),
+        ("CFG-07", "10/0", 400),
+        ("CFG-31", "0", 400),
+        ("CFG-30", "0", 200),  # biên: 0 ngày = chỉ chuyến hoàn thành cùng ngày lịch
         ("CFG-03", "2", 404),  # bỏ ở 0.5
         ("CFG-99", "1", 404),
     ],

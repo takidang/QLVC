@@ -1721,6 +1721,14 @@ input[type='file']::file-selector-button {
   color: var(--cam-chu);
   font-weight: 600;
 }
+/* D4: cảnh báo của tài xế đang chọn (chưa quen tuyến, giờ làm việc) – vẫn chọn được, khác màu lý do loại */
+.canh-bao-chon {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cam-chu);
+  font-size: 13px;
+}
 
 /* Khung tổng: hàng trên là ai, khi nào; hàng dưới là các số lớn */
 .ct-tong {

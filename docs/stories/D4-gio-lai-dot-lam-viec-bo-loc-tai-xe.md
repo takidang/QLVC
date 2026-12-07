@@ -1,6 +1,6 @@
 # D4: Giờ lái 24 giờ, đợt làm việc, giờ làm việc, bộ lọc tài xế (đợt 2 phần Kiệt, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm – duyệt 07/12/2026, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào; 15 AC; 2 PR). PR A (AC1–AC9), PR B (AC10–AC15)
+- **Trạng thái:** Đang làm – duyệt 07/12/2026, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào; 15 AC; 2 PR). PR A (AC1–AC9): AC1–AC8 đạt 07/12, AC9 chờ thử giao diện; PR B (AC10–AC15) chưa làm
 - **Tác nhân:** Điều phối (lập chuyến, đổi xe / tài xế, chốt), Quản lý (như Điều phối), Tài xế (bắt đầu chuyến)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 2.1 (giờ lái thật, giờ làm việc, quen tuyến), mục 3 (CFG-07, 19, 28…32), 4 (BR-18, 19, 66, 83…87, 101, 110, 111); kịch bản K6, K7, K8
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D4: TC6-BR18-01…03, BR19-01, 02, BR66-01, BR83-01, 02, BR84-01…03, BR87-01, BR110-01…03, BR111-01, 02, BR85-01, BR86-01, BR101-01
@@ -46,23 +46,28 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 | D4-AC15 | Giao diện AC10–AC14: màn tài xế hỏi chạy tiếp / nghỉ, nút "Sẵn sàng", nút từ chối có lý do; Điều phối: sửa giờ lái thật, gợi ý tài xế cũ, xác nhận / ghi hộ từ chối, màn xe chờ, hàng chờ chiều về khi chốt | UI | BR-83, 85, 86, 87, 101 |
 
 ## Ghi chú triển khai
-- File đã đổi:
-- Test đã viết:
-- Lệnh chạy test:
-- Lệch đặc tả (nếu có) và đã sửa `docs/` chưa:
+**PR A (AC1–AC9, 07/12/2026)**, nhánh `kiet/d4-gio-lai-bo-loc` (tách từ `dev`, gộp `kiet/d3-them-don` #133 để migration nối sau `a7d4b2e91c35`):
+- Migration dữ liệu `d4a1c7e3b952_d4_cfg_gio_lai` (không đổi bảng): CFG-07 `a/b/c` → `a/c` (giữ số người đã sửa; downgrade `a/c` → `a/48/c`), thêm CFG-19, 28…32. `domain/cau_hinh.py`: CFG-07 nhận `x/y`, CFG mới. `danh_muc/tuyen/service.py` (BR-66) đọc dạng mới.
+- `domain/gio_lai.py` (mới, hàm thuần, phân số chính xác): đoạn lái theo lịch trình (`doan_lai_ke_hoach`), giờ lái thật BR-83 (`phut_lai_that`), đoạn của chuyến đang chạy / đã xong (`doan_lai_thuc`: dời theo giờ bắt đầu thật, rải phần dư), cửa sổ 24 giờ lớn nhất (`lon_nhat_24h`, chỉ xét cửa sổ bắt đầu / kết thúc ở mốc đoạn), BR-18 (`xet_br18`), đợt BR-84 (`dot_lam_viec`, `xet_br84`), cảnh báo BR-19 / 111 (`canh_bao_lam_viec`). `domain/lich_trinh.py`: `DiemDung.nghi` ghi giờ nghỉ BR-20. `domain/chuyen.py`: bỏ `phut_lai_theo_ngay/tuan`, `xet_gio_lai` mới gom BR-18, 84, 111; `LichChuyen` có `hoan_thanh`, `doan`.
+- `modules/chuyen/service.py`: `KhungChuyen.gio` (CFG), `doan` (đoạn lái khi chuyến đã có đơn); `_lich` lấy rộng thêm 2 ngày hai bên, tính đoạn lái từng chuyến khác (`_doan_lai`); `_xet_tai_xe` dùng `xet_gio_lai`, trả thêm cảnh báo và phút lái còn; danh sách tài xế có `canh_bao`, `quen_tuyen` (`_quen_tuyen`, CFG-30 ngày lịch), `phut_lai_con`, sắp BR-110; chốt dùng `_khung_cua` (đoạn theo lịch trình); bắt đầu kiểm BR-84 với giờ bấm; `canh_bao_gio` ở chi tiết chuyến và kết quả lập.
+- Giao diện: ô chọn tài xế (lập chuyến, đổi xe / tài xế) hiện giờ lái còn, ⚠ cho người có cảnh báo (chọn được), cảnh báo của người đang chọn, hỏi lại trước khi lưu; kết quả lập chuyến và chi tiết chuyến hiện cảnh báo (`taiXeCanhBao.ts` + 4 test vitest).
+- Tài liệu: `api.md` (danh sách tài xế, lập, chi tiết, đổi, chốt, bắt đầu, cấu hình).
+- Test: `tests/unit/test_d4_gio_lai.py` (16), `tests/api/test_d4_gio_lai_bo_loc.py` (12); sửa UC-11 unit (BR-18 24 giờ, BR-19 không chặn), UC-05 (CFG-07 `9/4`), UC-07 (danh sách CFG, CFG-07 `10/48/4` → 400). Làm hỏng từng biên (nghỉ đúng 12 giờ, đợt 14 giờ, 600′, max BR-83, 12 giờ, 48 giờ, nghỉ 24 giờ) → test đỏ.
+- **Lệch đặc tả (chờ Kiệt):** mục 2.1 BR-83 trừ "Σ phút dừng dự kiến ở các kho"; theo đúng chữ, chuyến có nghỉ BR-20 chạy đúng giờ ra lớn hơn dự kiến (T01-V 285′ thay vì 270′), trái câu "chạy đúng giờ thì giống hệt dự kiến". Code trừ cả nghỉ BR-20 trong lịch (`gio_lai.phut_dung`). Kiệt đồng ý thì sửa câu trong `nghiep-vu.md`.
+- **Chuyến chưa có đơn** (lúc lập, danh sách): lái liền từ giờ bắt đầu (chưa có lịch trình), chặt hơn lịch thật; khi đã ghép đơn thì theo lịch trình.
 
 ## Truy vết và kết quả
 
 | AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
 |---|---|---|---|---|
-| D4-AC1 | Dữ liệu + API | | CHƯA KIỂM | |
-| D4-AC2 | Logic | | CHƯA KIỂM | |
-| D4-AC3 | Logic | | CHƯA KIỂM | |
-| D4-AC4 | Logic | | CHƯA KIỂM | |
-| D4-AC5 | API | | CHƯA KIỂM | |
-| D4-AC6 | Logic + API | | CHƯA KIỂM | |
-| D4-AC7 | API | | CHƯA KIỂM | |
-| D4-AC8 | API | | CHƯA KIỂM | |
+| D4-AC1 | Dữ liệu + API | CSDL `_test`: `upgrade head` (CFG-07 `10/4`, CFG-19 12, 28 12, 29 48, 30 90, 31 14, 32 24) → người dùng sửa `9/3` → `downgrade -1` ra `9/48/3` → `upgrade` lại `9/3` → `alembic check` không lệch; `test_uc07_ac6_cau_hinh_mac_dinh`, `test_uc07_ac7_sua_cau_hinh` (`9/4` ✔; `10/48/4`, `0/4`, `10/0` → 400); `test_uc05_ac4_br66_theo_cfg07_qua_api` (TC6-BR66-01 theo CFG-07 dạng mới) | Đạt | 07/12/2026 |
+| D4-AC2 | Logic | `test_d4_ac2_br18_24_gio_lien_tiep` (TC6-BR18-01, 02: 05:00 ✔ đúng 600′, 04:59 ✖ 601′, ngay sau T01-V ✖ 13 giờ 30), `test_d4_ac2_doan_lai_theo_lich_trinh`, `test_d4_ac2_qua_nua_dem_khong_chia_ngay`, `test_d4_lich_trinh_ghi_nghi_br20`; UC-11 `test_uc11_ac5_gio_lai_24_gio`, `test_uc11_ac5_qua_dem_tinh_ca_24_gio` | Đạt | 07/12/2026 |
+| D4-AC3 | Logic | `test_d4_ac3_gio_lai_that` (TC6-BR83-01, 02: 295′, 270′), `test_d4_ac3_chuyen_da_xong_dung_gio_khong_doi_bien` (TC6-BR18-03), `test_d4_ac3_tre_25_phut_rai_deu` (25′ rải 06:00–12:25), `test_d4_ac3_bat_dau_tre_doi_doan` | Đạt | 07/12/2026 |
+| D4-AC4 | Logic | `test_d4_ac4_dot_lam_viec_bien_12_gio_nghi` (TC6-BR84-01: 07:25 ✔, 07:24 ✖), `test_d4_ac4_bien_14_gio` (TC6-BR84-02: 14:35 ✔, 14:36 ✖), `test_d4_ac4_chuyen_gan_noi_nhau` (TC6-BR84-03: chuyến thứ 4 ✖ dù lái 8 giờ) | Đạt | 07/12/2026 |
+| D4-AC5 | API | `test_d4_ac5_k6_xong_tre_dot_qua_14_gio` (K6: đợt 14 giờ 05 ✖), `test_d4_ac5_bat_dau_tinh_dot_theo_gio_that` (bắt đầu: đợt 830′ ✔, 845′ → 422 `BR-84`), `test_d4_ac5_chot_dot_qua_14_gio` (chốt → 422 `VI_PHAM_CHOT` có BR-84) | Đạt | 07/12/2026 |
+| D4-AC6 | Logic + API | `test_d4_ac6_gio_lam_viec_24_gio` (TC6-BR111-01: 12 giờ không, 12 giờ 01 ⚠), `test_d4_ac6_gio_lam_viec_tuan` (TC6-BR19-01, 02: 48 giờ không, 48 giờ 01 ⚠), `test_d4_ac6_nghi_lien_24_gio_trong_tuan` (TC6-BR111-02: 24 giờ 00 ✔, 23 giờ 59 ⚠), `test_d4_ac6_canh_bao_khong_chan` (CFG-28 = 8: lập 201 kèm `canh_bao_gio` BR-111, chi tiết cũng có), `test_uc11_ac5_khong_con_chan_48_gio_lai_tuan` | Đạt | 07/12/2026 |
+| D4-AC7 | API | `test_d4_ac7_danh_sach_loc_va_sap` (TC6-BR110-03, 01: An, Hòa ⚠ chưa quen, Bình BR-75, Phúc BR-14 + 75), `test_d4_ac7_quen_tuyen_bien_90_ngay_lich` (TC6-BR110-02: 90 ngày quen, 91 chưa), `test_d4_ac7_sap_theo_gio_lai_con` (Hòa 330′ trước An 60′) | Đạt | 07/12/2026 |
+| D4-AC8 | API | `test_d4_ac8_lap_vuot_gio_lai_va_dot` (TC6-BR87-01: 422 BR-18 + BR-84; 04:59 ✖ BR-84; 05:01 ✔), `test_d4_ac8_doi_tai_xe_vuot_gio_lai` (đổi → 422 BR-18, danh sách hiện lý do, `phut_lai_con` âm), `test_d4_ac8_phan_quyen` (Tài xế, Kế toán → 403 danh sách, lập, đổi) | Đạt | 07/12/2026 |
 | D4-AC9 | UI | | CHƯA KIỂM | |
 | D4-AC10 | API | | CHƯA KIỂM | |
 | D4-AC11 | Logic + API | | CHƯA KIỂM | |

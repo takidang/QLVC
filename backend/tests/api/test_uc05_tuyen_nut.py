@@ -175,7 +175,7 @@ def test_uc05_ac6_br66_va_trung_ma_va_nut_khong_co(client, dang_nhap_voi, db, nu
 
 def test_uc05_ac4_br66_theo_cfg07_qua_api(client, dang_nhap_voi, nut):
     dang_nhap_voi("QUAN_LY")
-    client.put("/api/cau-hinh/CFG-07", json={"gia_tri": "9/48/4"})
+    assert client.put("/api/cau-hinh/CFG-07", json={"gia_tri": "9/4"}).status_code == 200  # D4: dạng 24 giờ/liên tục
     vao = t01(
         nut,
         nut=[

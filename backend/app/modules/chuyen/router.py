@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
-from app.models import NguoiDung
+from app.models import Chuyen, NguoiDung
 from app.modules.chuyen import service, them_don, theo_doi
 from app.modules.chuyen.schemas import (
     ChotVao,
@@ -53,7 +53,8 @@ def tai_xe_kha_dung(tuyen_id: int, khoi_hanh: AwareDatetime, db: Db, xe_id: int 
 
 @router.post("", response_model=ChuyenRa, status_code=201)
 def tao(vao: ChuyenVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
-    return service.lay(db, service.tao(db, vao, nd))
+    chuyen_id = service.tao(db, vao, nd)
+    return service.lay(db, chuyen_id) | {"canh_bao_gio": service.canh_bao_gio(db, db.get(Chuyen, chuyen_id))}
 
 
 @router.post("/dieu-xe", response_model=ChuyenRa, status_code=201)
