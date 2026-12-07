@@ -854,7 +854,7 @@ Hệ quả: CFG-07 bản 0.5 ghi nguồn Điều 64 cho 10/48 không còn đúng
 | 1. Nền | Kho, tuyến về · đơn kho → kho, "kho đã nhận hàng" · vị trí xe và người · lịch trình, tải theo đoạn | 1, 2, 4, 6, 7 |
 | 2. Vận hành | Tới/rời kho, tải hiện tại · thêm đơn khi xe đang ở kho · bộ lọc tài xế, giờ lái, xe 30 phút/người 2 giờ, nhận/nghỉ · phụ xe · hàng thất bại dỡ tại kho, trả bằng chuyến về · quyền Quản lý | 1, 3, 4, 5, 6 |
 | 3. ⏳ Khi kịp | Tài xế tự đăng ký · chuyến riêng | — |
-| Hướng phát triển | Trung chuyển · hai tài · thêm đơn khi xe giữa hai kho | — |
+| Hướng phát triển | Trung chuyển · hai tài · thêm đơn khi xe giữa hai kho · dời giờ kho sau theo giờ rời kho thật (xe tới đúng giờ nhưng đứng lâu; BR-73 hiện chỉ tính trễ từ giờ tới, Tài góp ý review #131) | — |
 
 **Chia việc (theo Tài đề xuất, Kiệt đồng ý):**
 

@@ -177,6 +177,7 @@ class DiemDungRa(BaseModel):
     roi_luc: datetime | None
     tre_phut: int | None
     tre: bool  # trễ quá CFG-09
+    bo_qua_duoc: bool = False  # BR-99: kho chỉ còn việc nhận đơn thêm, tài xế được bỏ
 
 
 class TaiHienTai(BaseModel):
@@ -251,3 +252,50 @@ class ChotVao(BaseModel):
     xac_nhan_lai_am: bool = False
     # 0.6: kho cuối chuyến; trống = kho giao xa nhất, chuyến 0 đơn bắt buộc chọn (BR-23)
     kho_cuoi_id: int | None = None
+
+
+# ---------- Story D3 PR B: thêm đơn khi xe đang ở kho (BR-79…82, 99) ----------
+
+
+class ThemDonVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    don_id: int
+    ly_do: ChuBatBuoc | None = Field(None, max_length=300)  # bắt buộc khi có cảnh báo trễ (BR-82)
+
+
+class GoDonThemVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    don_id: int
+
+
+class GoiYDon(BaseModel):
+    don_id: int
+    ma_don: str
+    kho_lay: str
+    kho_nhan: str
+    kg: Decimal
+    m3: Decimal
+    han_giao: datetime
+    cuoc_them: int
+    them_diem_dung: bool  # kho lấy chưa có trong lộ trình (BR-81)
+    tre_them_phut: int  # kho cuối lùi thêm
+    canh_bao: list[str]  # đơn có thể trễ hạn (BR-82)
+    chi_xem: bool  # BR-80: kho đang đứng còn đơn giao chưa xử lý
+
+
+class DonThem(BaseModel):
+    don_id: int
+    ma_don: str
+    trang_thai: str
+
+
+class GoiYThem(BaseModel):
+    kho: str | None  # kho xe đang đứng; None khi xe giữa hai kho hoặc chuyến không chạy
+    dang_o_kho: bool  # đã bấm "Đã tới kho" (False: ở kho đầu chưa bấm)
+    giao_cho: list[str]  # đơn giao chưa xử lý ở kho đang đứng (BR-80)
+    khong_nen_ghe: bool  # xe trống dưới CFG-26
+    cho_toi: datetime | None  # tài xế đang chờ Điều phối tới giờ này (BR-80)
+    don: list[GoiYDon]
+    don_them: list[DonThem]  # đơn đã thêm khi đang chạy, gỡ được khi chưa lấy

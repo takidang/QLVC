@@ -140,7 +140,9 @@ def test_uc07_ac6_cau_hinh_mac_dinh(client, dang_nhap_voi):
     # 0.6 (story D1): thêm CFG-27 (xe cách 30′), CFG-33, 34 (khung giờ bắt đầu); CFG-05 thành 120′ (người cách 2 giờ)
     # D2: CFG-11 (5′ mỗi việc thêm ở kho), CFG-18 (15′ nghỉ, ngắt lái liên tục)
     cu = ["CFG-01", "CFG-02", "CFG-04", "CFG-05", "CFG-06", "CFG-07", "CFG-08", "CFG-09", "CFG-10"]
-    assert list(ds) == [*cu, "CFG-11", "CFG-18", "CFG-27", "CFG-33", "CFG-34"]
+    # D3 PR B: CFG-12 (chờ Điều phối 10′, BR-80), CFG-26 (trống dưới 5% thì không nên ghé, BR-82)
+    assert list(ds) == [*cu, "CFG-11", "CFG-12", "CFG-18", "CFG-26", "CFG-27", "CFG-33", "CFG-34"]
+    assert (ds["CFG-12"]["gia_tri"], ds["CFG-26"]["gia_tri"]) == ("10", "5")
     assert (ds["CFG-11"]["gia_tri"], ds["CFG-18"]["gia_tri"]) == ("5", "15")
     assert (ds["CFG-05"]["gia_tri"], ds["CFG-27"]["gia_tri"], ds["CFG-33"]["gia_tri"]) == ("120", "30", "30")
     assert (ds["CFG-01"]["gia_tri"], ds["CFG-01"]["don_vi"]) == ("333", "kg/m³")

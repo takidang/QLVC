@@ -26,6 +26,7 @@ import { SuCoChuyen } from './SuCo'
 import { GiaoHang } from './GiaoHang'
 import { KhongLay, QuetLay } from './QuetLay'
 import { NutChep } from '../../NutChep'
+import { useXacNhan } from '../../xacNhanKho'
 
 const gio = (iso: string) =>
   new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -354,14 +355,24 @@ function KhoiKho({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
   const { dang, ke } = khoHienTai(c.diem_dung)
   const [loi, setLoi] = useState<string[]>([])
   const [dangGui, setDangGui] = useState(false)
+  const hoi = useXacNhan()
   const t = c.tai_hien_tai
+  // BR-99: kho kế tiếp chỉ còn việc nhận đơn Điều phối thêm thì được bỏ, tới thẳng kho sau
+  const sau = ke?.bo_qua_duoc ? c.diem_dung[c.diem_dung.indexOf(ke) + 1] : undefined
 
-  async function bam() {
+  async function boQua() {
+    const cau = `Không ghé kho ${ke!.nut}? Đơn nhận ở đó trả về Điều phối xếp chuyến khác.`
+    if (await hoi(cau, `Tới ${sau!.nut}`)) bam(sau!.nut_id)
+  }
+
+  async function bam(nutId?: number) {
     const gps = layGps() // xin vị trí ngay lúc bấm (Safari iPhone)
     setLoi([])
     setDangGui(true)
     try {
-      onXong(dang ? await roiKho(c.id, await gps) : await toiKho(c.id, ke!.nut_id, await gps))
+      onXong(
+        dang ? await roiKho(c.id, await gps) : await toiKho(c.id, nutId ?? ke!.nut_id, await gps),
+      )
     } catch (err) {
       // Review #131: lỗi BR-98 đã liệt kê mã đơn trong câu chính, không lặp mỗi đơn một dòng
       setLoi(err instanceof LoiApi ? [err.message] : dongLoi(err))
@@ -398,8 +409,13 @@ function KhoiKho({ c, onXong }: { c: ChiTiet; onXong: (c: ChiTiet) => void }) {
         </ul>
       )}
       {(dang || ke) && (
-        <button type="button" disabled={dangGui} onClick={bam}>
+        <button type="button" disabled={dangGui} onClick={() => bam()}>
           {dangGui ? 'Đang gửi…' : dang ? 'Rời kho' : `Đã tới kho ${ke!.nut}`}
+        </button>
+      )}
+      {sau && (
+        <button type="button" className="nut-vien" disabled={dangGui} onClick={boQua}>
+          Không ghé {ke!.nut}, tới {sau.nut}
         </button>
       )}
     </div>

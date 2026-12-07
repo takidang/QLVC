@@ -1,6 +1,7 @@
 import { goi, guiJson, query } from './goi'
 import type { DanhSach } from './xe'
 import type { Don } from './don'
+import type { DiemDung as DiemDungKho, TaiHienTai } from './toi'
 
 // shortcut: kiểu viết tay, thay bằng kiểu sinh từ OpenAPI (kien-truc.md KT-06) khi nhóm chọn công cụ sinh
 export type Chuyen = {
@@ -107,6 +108,9 @@ export type ChuyenChiTiet = Chuyen & {
   dong_thoi_gian?: { luc: string; loai: string; noi_dung: string; nguoi?: string | null }[] | null
   tien?: { dinh_muc: number; luong: number; tam_ung_hieu_luc: number; doanh_thu: number } | null
   su_co?: SuCo[] | null
+  // Story D3: điểm dừng (tới / rời, trễ BR-73) và tải hiện tại (BR-97) khi chuyến đang chạy
+  diem_dung?: DiemDungKho[] | null
+  tai_hien_tai?: TaiHienTai | null
 }
 export type SuCo = {
   id: number
@@ -209,3 +213,38 @@ export const TEN_CO: Record<string, string> = {
   CHONG_LICH: 'Chồng lịch',
   DUT_CHUOI: 'Đứt chuỗi',
 }
+
+// Story D3 PR B: thêm đơn khi xe đang ở kho (BR-79…82), "Không thêm" (BR-80), gỡ đơn thêm (BR-99)
+export type GoiYDon = {
+  don_id: number
+  ma_don: string
+  kho_lay: string
+  kho_nhan: string
+  kg: string
+  m3: string
+  han_giao: string
+  cuoc_them: number
+  them_diem_dung: boolean // kho lấy chưa có trong lộ trình (BR-81)
+  tre_them_phut: number // kho cuối lùi thêm
+  canh_bao: string[] // đơn có thể trễ hạn (BR-82)
+  chi_xem: boolean // BR-80: kho đang đứng còn đơn giao chưa xử lý
+}
+export type GoiYThem = {
+  kho: string | null // null: xe giữa hai kho
+  dang_o_kho: boolean
+  giao_cho: string[]
+  khong_nen_ghe: boolean // xe trống dưới CFG-26
+  cho_toi: string | null // tài xế đang chờ Điều phối tới giờ này
+  don: GoiYDon[]
+  don_them: { don_id: number; ma_don: string; trang_thai: string }[]
+}
+export const goiYThem = (id: number) => goi<GoiYThem>(`/api/chuyen/${id}/goi-y-them`)
+export const themDon = (id: number, don_id: number, ly_do?: string) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/them-don`, 'POST', {
+    don_id,
+    ...(ly_do ? { ly_do } : {}),
+  })
+export const goDonThem = (id: number, don_id: number) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/go-don-them`, 'POST', { don_id })
+export const khongThem = (id: number) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/khong-them`, 'POST', {})

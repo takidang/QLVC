@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.models import NguoiDung
-from app.modules.chuyen import service, theo_doi
+from app.modules.chuyen import service, them_don, theo_doi
 from app.modules.chuyen.schemas import (
     ChotVao,
     ChuyenChiTiet,
@@ -18,11 +18,14 @@ from app.modules.chuyen.schemas import (
     DieuXeVao,
     DongSuCoVao,
     GhepVao,
+    GoDonThemVao,
+    GoiYThem,
     HuyVao,
     KetThucSuCoVao,
     PhanCongVao,
     SuCoRa,
     TaiXeKhaDung,
+    ThemDonVao,
     TrangThaiChuyen,
     XeKhaDung,
 )
@@ -107,6 +110,30 @@ def ghep(chuyen_id: int, vao: GhepVao, db: Db, nd: Annotated[NguoiDung, Depends(
 @router.post("/{chuyen_id}/go", response_model=ChuyenChiTiet)
 def go(chuyen_id: int, vao: GhepVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return service.go(db, chuyen_id, vao.don_ids, nd)
+
+
+# Story D3 PR B: thêm đơn khi xe đang ở kho (BR-79…82), "Không thêm" (BR-80), gỡ đơn thêm (BR-99)
+@router.get("/{chuyen_id}/goi-y-them", response_model=GoiYThem, dependencies=[Depends(DIEU_PHOI)])
+def goi_y_them(chuyen_id: int, db: Db):
+    return them_don.goi_y(db, chuyen_id)
+
+
+@router.post("/{chuyen_id}/them-don", response_model=ChuyenChiTiet)
+def them_don_dang_chay(chuyen_id: int, vao: ThemDonVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    them_don.them(db, chuyen_id, vao.don_id, vao.ly_do, nd)
+    return theo_doi.chi_tiet(db, chuyen_id)
+
+
+@router.post("/{chuyen_id}/go-don-them", response_model=ChuyenChiTiet)
+def go_don_them(chuyen_id: int, vao: GoDonThemVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    them_don.go(db, chuyen_id, vao.don_id, nd)
+    return theo_doi.chi_tiet(db, chuyen_id)
+
+
+@router.post("/{chuyen_id}/khong-them", response_model=ChuyenChiTiet, dependencies=[Depends(DIEU_PHOI)])
+def khong_them(chuyen_id: int, db: Db):
+    them_don.khong_them(db, chuyen_id)
+    return theo_doi.chi_tiet(db, chuyen_id)
 
 
 @router.post("/{chuyen_id}/chot", response_model=ChuyenChiTiet)
