@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  chiTietChuyen,
   goDonThem,
   goiYThem,
   khongThem,
@@ -38,6 +39,11 @@ export default function KhoiThemDon({
   const [dangGui, setDangGui] = useState(false)
   const [hoiLyDo, setHoiLyDo] = useState<{ don: GoiYDon; ly_do: string } | null>(null)
   const [lanTai, setLanTai] = useState(0)
+  // Giữ onDoi mới nhất cho bộ hẹn giờ mà không đưa vào phụ thuộc (đổi hàm thì không dựng lại hẹn giờ)
+  const doi = useRef(onDoi)
+  useEffect(() => {
+    doi.current = onDoi
+  })
 
   useEffect(() => {
     let bo = false
@@ -46,8 +52,14 @@ export default function KhoiThemDon({
         .then((r) => !bo && setG(r))
         .catch((e) => !bo && setLoi(loiCua(e)))
     tai()
-    // BR-80: xe chỉ chờ 10′, khối phải tự thấy tài xế giao xong / rời kho mà không cần tải lại trang
-    const hen = setInterval(tai, 15_000)
+    // BR-80: xe chỉ chờ 10′, khối phải tự thấy tài xế giao xong / rời kho mà không cần tải lại trang; danh sách
+    // điểm dừng (giờ tới / rời, trễ) lấy từ chi tiết chuyến nên tải lại cùng lúc (review #133)
+    const hen = setInterval(() => {
+      tai()
+      chiTietChuyen(c.id)
+        .then((r) => !bo && doi.current(r))
+        .catch(() => {}) // lỗi mạng thoáng qua: giữ số cũ, lượt sau tải lại
+    }, 15_000)
     return () => {
       bo = true
       clearInterval(hen)
