@@ -1,6 +1,6 @@
 # D4: Giờ lái 24 giờ, đợt làm việc, giờ làm việc, bộ lọc tài xế (đợt 2 phần Kiệt, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm – duyệt 07/12/2026, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào; 15 AC; 2 PR). PR A (AC1–AC9): AC1–AC8 đạt 07/12, AC9 chờ thử giao diện; PR B (AC10–AC15) chưa làm
+- **Trạng thái:** Đang làm – duyệt 07/12/2026, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào; 15 AC; 2 PR). PR A (AC1–AC9): AC1–AC8 đạt 07/12, AC9 chờ thử giao diện; PR B (AC10–AC14) đạt 07/12, AC15 chờ thử giao diện
 - **Tác nhân:** Điều phối (lập chuyến, đổi xe / tài xế, chốt), Quản lý (như Điều phối), Tài xế (bắt đầu chuyến)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 2.1 (giờ lái thật, giờ làm việc, quen tuyến), mục 3 (CFG-07, 19, 28…32), 4 (BR-18, 19, 66, 83…87, 101, 110, 111); kịch bản K6, K7, K8
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D4: TC6-BR18-01…03, BR19-01, 02, BR66-01, BR83-01, 02, BR84-01…03, BR87-01, BR110-01…03, BR111-01, 02, BR85-01, BR86-01, BR101-01
@@ -24,6 +24,9 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 10. **Hết nghỉ (BR-85):** tài xế bấm "Sẵn sàng nhận chuyến" (Điều phối bấm hộ được, ghi "qua điện thoại"), hoặc tự hết khi đã nghỉ liền `CFG-32` (24) giờ kể từ lúc xong chuyến. Trạng thái tài xế tính ra: **đang chạy** (có chuyến `DANG_CHAY`), **nghỉ** (trả lời nghỉ, quá `CFG-20` không trả lời, hoặc hết giờ lái), **sẵn sàng** (còn lại). Người nghỉ hiện trong danh sách kèm lý do "đang nghỉ" (BR-87 "không nghỉ").
 11. **"Kho gần" ở màn xe chờ (BR-101):** các kho là điểm cuối của tuyến bắt đầu từ kho xe đang đứng (kể cả tuyến về). Chi phí chạy rỗng = định mức dầu + cầu đường của tuyến đó (chuyến 0 đơn, cách tính như K9). Không tự đặt mốc giờ.
 12. **Migration PR B** (file dùng chung, Kiệt báo Tài trước): cột trả lời chạy tiếp / nghỉ và giờ trả lời, lịch sử từ chối (lý do, "qua điện thoại", người xác nhận), giờ lái đã sửa và lý do sửa.
+13. **Xác nhận từ chối kèm người thay** (Kiệt chọn 07/12): Điều phối xác nhận là chọn luôn tài xế thay trong danh sách đã lọc; chuyến không bao giờ trống tài xế. Không ai đạt thì danh sách rỗng, Điều phối dời giờ hoặc hủy chuyến; xe đứng ở kho thì hiện ở màn xe chờ (BR-101). Bác lý do: tài xế giữ chuyến.
+14. **Từ chối cả khi đã chốt** (Kiệt chọn 07/12): xác nhận đổi người được ở `LAP` và `DA_CHOT`, chuyến giữ trạng thái, kiểm lại đủ bộ lọc như lúc chốt; không đụng tiền đã chốt (lương theo tuyến). Tài xế chỉ thấy chuyến từ Đã chốt (BR-58) nên tự từ chối được chuyến `DA_CHOT`; chuyến `LAP` thì Điều phối ghi hộ.
+15. **Dữ liệu vào sai (lý do trống) → 400** theo quy ước chung của `api.md` (lỗi kiểm dữ liệu vào), không phải 422; AC10, AC13 ghi theo đó.
 
 ## Tiêu chí chấp nhận
 
@@ -38,10 +41,10 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 | D4-AC7 | Danh sách tài xế (BR-110), chuyến từ Cần Thơ: Hòa ✔; Bình hiện kèm lý do "không ở Cần Thơ"; Phúc kèm "không ở Cần Thơ" và "hạng B" (TC6-BR110-03). Hòa chưa chạy T01, T01-V trong 90 ngày → cảnh báo "chưa quen tuyến", vẫn chọn được, xếp sau người quen tuyến (TC6-BR110-01); hoàn thành đúng 90 ngày lịch trước → quen, 91 → chưa quen (TC6-BR110-02). Sắp khả dụng → quen tuyến → còn nhiều giờ lái → tên; có `phut_lai_con` | API | BR-110 |
 | D4-AC8 | Xếp bắt buộc không vượt bộ lọc (BR-87 phần chặn): lập chuyến / đổi tài xế với người đã đủ 10 giờ lái → 422 `BR-18` (TC6-BR87-01), đợt quá 14 giờ → 422 `BR-84`. Tài xế, Kế toán gọi danh sách / lập / đổi → 403 | API | BR-87 |
 | D4-AC9 | Giao diện: ô chọn tài xế khi lập chuyến và đổi xe / tài xế hiện lý do (mờ, không chọn được), cảnh báo (màu khác, chọn được, hỏi lại trước khi lưu), số giờ lái còn lại; kết quả lập / đổi hiện cảnh báo giờ làm việc | UI | BR-110, 111 |
-| D4-AC10 | Điều phối (Quản lý) sửa giờ lái thật của chuyến đã xong: thiếu lý do → 422, có lý do → lưu, ghi lịch sử; BR-18 / BR-84 dùng số đã sửa (C01 sửa 295′ → 270′ thì biên AC2 trở lại 05:00 ✔); chuyến chưa xong → 422; Tài xế, Kế toán → 403 | API | BR-83 |
+| D4-AC10 | Điều phối (Quản lý) sửa giờ lái thật của chuyến đã xong: thiếu lý do → 400, có lý do → lưu, ghi lịch sử; BR-18 / BR-84 dùng số đã sửa (C01 sửa 295′ → 270′ thì biên AC2 trở lại 05:00 ✔); chuyến chưa xong → 422; Tài xế, Kế toán → 403 | API | BR-83 |
 | D4-AC11 | Nhận / nghỉ: xong chuyến thì tài xế có câu hỏi "chạy tiếp hay nghỉ"; trả lời "chạy tiếp" ở phút 29 → sẵn sàng, không trả lời 30′ (`CFG-20`) → nghỉ (TC6-BR85-01; biên 30′ đúng → nghỉ); hết giờ lái (BR-18) → không hỏi, nghỉ. Nghỉ hết khi bấm "Sẵn sàng" (tài xế, hoặc Điều phối bấm hộ ghi "qua điện thoại") hoặc đã nghỉ 24 giờ (`CFG-32`: 23 giờ 59 vẫn nghỉ). Tài xế khác trả lời thay → 404 | Logic + API | BR-85 |
 | D4-AC12 | Gợi ý tài xế cũ: lập T01-V từ Cần Thơ, An "chạy tiếp" và đạt điều kiện → danh sách đánh dấu gợi ý An, sớm nhất 14:00; An nghỉ → không gợi ý, An hiện lý do "đang nghỉ" (TC6-BR86-01); Điều phối vẫn chọn người khác được | API | BR-86, 87 |
-| D4-AC13 | Từ chối (BR-87): tài xế được xếp vào chuyến chưa chạy từ chối không lý do → 422, có lý do → chờ Điều phối xác nhận; xác nhận → chuyến bỏ tài xế, ghi lịch sử; Điều phối ghi từ chối hộ → ghi "qua điện thoại"; chuyến đang chạy → 422; tài xế khác → 404. Không ai đạt bộ lọc → danh sách rỗng hiện "xe chờ" | API | BR-87 |
+| D4-AC13 | Từ chối (BR-87): tài xế được xếp vào chuyến đã chốt từ chối không lý do → 400, có lý do → chờ Điều phối xác nhận; xác nhận kèm tài xế thay đạt bộ lọc (quyết định 13, 14) → chuyến đổi người, ghi lịch sử; không đạt → 422; bác → giữ người; Điều phối ghi từ chối hộ → ghi "qua điện thoại"; chuyến đang chạy → 422; tài xế khác → 404. Không ai đạt bộ lọc → danh sách rỗng hiện "xe chờ" | API | BR-87 |
 | D4-AC14 | Xe chờ (BR-101): X1 ở Cần Thơ không có chuyến kế, không đơn về → màn xe chờ hiện đã chờ bao lâu, đơn chờ ghép ở kho đó và kho gần (quyết định 11), chi phí chạy rỗng từng kho; không có mốc giờ (TC6-BR101-01). Chốt chuyến đi trả kèm số đơn chờ chiều về. Tài xế, Kế toán → 403 | API | BR-101 |
 | D4-AC15 | Giao diện AC10–AC14: màn tài xế hỏi chạy tiếp / nghỉ, nút "Sẵn sàng", nút từ chối có lý do; Điều phối: sửa giờ lái thật, gợi ý tài xế cũ, xác nhận / ghi hộ từ chối, màn xe chờ, hàng chờ chiều về khi chốt | UI | BR-83, 85, 86, 87, 101 |
 
@@ -56,6 +59,16 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 - **Lệch đặc tả (Kiệt chốt 07/12 "chốt đi", đã sửa `nghiep-vu.md` mục 2.1):** mục 2.1 BR-83 trừ "Σ phút dừng dự kiến ở các kho"; theo đúng chữ, chuyến có nghỉ BR-20 chạy đúng giờ ra lớn hơn dự kiến (T01-V 285′ thay vì 270′), trái câu "chạy đúng giờ thì giống hệt dự kiến". Code trừ cả nghỉ BR-20 trong lịch (`gio_lai.phut_dung`). Tài xem lại khi review.
 - **Chuyến chưa có đơn** (lúc lập, danh sách): lái liền từ giờ bắt đầu (chưa có lịch trình), chặt hơn lịch thật; khi đã ghép đơn thì theo lịch trình.
 
+**PR B (AC10–AC15, 07/12/2026)**, nhánh `kiet/d4b-nhan-nghi-tu-choi` (tách từ `kiet/d4-gio-lai-bo-loc` #134):
+- Migration `e5b2d8f4a163_d4b_nhan_nghi_tu_choi`: `chuyen.phut_lai_sua`, `tiep_tuc`, `tiep_tuc_luc`; `tai_xe.san_sang_luc`; bảng `tu_choi_chuyen` (lý do, qua điện thoại, người ghi, kết quả, người xử lý, tài xế thay; mỗi chuyến tối đa một lần chờ – chỉ mục duy nhất có điều kiện); CFG-20 30 phút. Lý do sửa giờ lái nằm trong `lich_su_trang_thai`. Downgrade / upgrade / `alembic check` sạch.
+- `domain/nhan_nghi.py` (hàm thuần): hạn trả lời CFG-20, trạng thái sau chuyến (quyết định 10).
+- `modules/chuyen/service.py`: giờ lái thật dùng số đã sửa (`_doan_lai`); `trang_thai_nhan`, `het_gio_lai` (24 giờ tới lúc xong ≥ CFG-07); người nghỉ lúc chuyến bắt đầu bị chặn `BR-87` trong bộ lọc tài xế (lập, đổi, chốt, xác nhận từ chối); danh sách có `trang_thai_nhan`, `goi_y`, `som_nhat` (BR-86); `xet_doi_tai_xe`; chi tiết chuyến thêm `gio_lai_that`, `tu_choi`, `don_cho_chieu_ve`.
+- `modules/chuyen/nhan_nghi.py` (mới): sửa giờ lái thật, trả lời chạy tiếp / nghỉ, sẵn sàng, ghi / xác nhận / bác từ chối, xe chờ (BR-101). `toi/service.py`: tài xế từ chối (chỉ chuyến của mình đã chốt). Thông báo Điều phối `TU_CHOI_CHUYEN`. Route mới ở `api.md`.
+- Test: `tests/unit/test_d4_nhan_nghi.py` (4), `tests/api/test_d4b_nhan_nghi_tu_choi.py` (14). Fixture PR A tách thành `dung_kb` để dùng lại.
+- Nghỉ (BR-85) chặn ở danh sách, lập, đổi tài xế, chốt, xác nhận người thay; **không** chặn lúc tài xế bấm bắt đầu (tự bấm là đã nhận chuyến). Chuyến đã chốt sẵn cho người vừa chuyển sang nghỉ: Điều phối thấy ở lý do khi mở danh sách, đổi người hoặc chờ tài xế bấm "Sẵn sàng".
+- Lỗi cũ lộ ra khi chi tiết chuyến tính giờ lái thật: chuyến kết thúc do sự cố, hàng dỡ ở kho ngoài tuyến → `_diem_ke_hoach` lỗi tra kho; sửa bằng `tren_tuyen` (đơn dỡ ngoài tuyến không còn điểm dừng). Seed demo: tài xế trả lời "chạy tiếp" sau mỗi chuyến, Điều phối bấm "Sẵn sàng" hộ sau khi kết thúc chuyến treo.
+- Giao diện (AC15): `tai-xe/NhanChuyen.tsx` (hỏi chạy tiếp / nghỉ, nút Sẵn sàng, trên "Chuyến của tôi"), nút "Từ chối chuyến" ở chi tiết chuyến Chờ chạy; `dieu-phoi/NhanNghi.tsx` (khối từ chối: ghi hộ, chọn người thay, bác; hàng chờ chiều về; sửa giờ lái thật) trong chi tiết chuyến; màn `XeCho.tsx` (menu Vận hành); ★ gợi ý trong ô chọn tài xế (`tenTaiXe`, +1 test vitest). Ca thử: `docs/test-evidence/D4/du-lieu.md` (d–l).
+
 ## Truy vết và kết quả
 
 | AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
@@ -69,9 +82,9 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 | D4-AC7 | API | `test_d4_ac7_danh_sach_loc_va_sap` (TC6-BR110-03, 01: An, Hòa ⚠ chưa quen, Bình BR-75, Phúc BR-14 + 75), `test_d4_ac7_quen_tuyen_bien_90_ngay_lich` (TC6-BR110-02: 90 ngày quen, 91 chưa), `test_d4_ac7_sap_theo_gio_lai_con` (Hòa 330′ trước An 60′) | Đạt | 07/12/2026 |
 | D4-AC8 | API | `test_d4_ac8_lap_vuot_gio_lai_va_dot` (TC6-BR87-01: 422 BR-18 + BR-84; 04:59 ✖ BR-84; 05:01 ✔), `test_d4_ac8_doi_tai_xe_vuot_gio_lai` (đổi → 422 BR-18, danh sách hiện lý do, `phut_lai_con` âm), `test_d4_ac8_phan_quyen` (Tài xế, Kế toán → 403 danh sách, lập, đổi) | Đạt | 07/12/2026 |
 | D4-AC9 | UI | | CHƯA KIỂM | |
-| D4-AC10 | API | | CHƯA KIỂM | |
-| D4-AC11 | Logic + API | | CHƯA KIỂM | |
-| D4-AC12 | API | | CHƯA KIỂM | |
-| D4-AC13 | API | | CHƯA KIỂM | |
-| D4-AC14 | API | | CHƯA KIỂM | |
-| D4-AC15 | UI | | CHƯA KIỂM | |
+| D4-AC10 | API | `test_d4_ac10_*` (2) | Đạt | 07/12/2026 |
+| D4-AC11 | Logic + API | `unit/test_d4_nhan_nghi.py` (4), `test_d4_ac11_*` (5) | Đạt | 07/12/2026 |
+| D4-AC12 | API | `test_d4_ac12_*` (2), vitest `tenTaiXe` gợi ý | Đạt | 07/12/2026 |
+| D4-AC13 | API | `test_d4_ac13_*` (3) | Đạt | 07/12/2026 |
+| D4-AC14 | API | `test_d4_ac14_*` (2) | Đạt | 07/12/2026 |
+| D4-AC15 | UI | ca d–l `docs/test-evidence/D4/du-lieu.md` | CHƯA KIỂM (chờ thử giao diện, ảnh) | |

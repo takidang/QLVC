@@ -64,6 +64,9 @@ class TaiXeKhaDung(BaseModel):
     canh_bao: list[LyDo] = []  # D4: chưa quen tuyến (BR-110), giờ làm việc (BR-19, 111); vẫn chọn được
     quen_tuyen: bool = True
     phut_lai_con: int = 0  # BR-18: phút lái còn trong 24 giờ quanh chuyến (âm khi đã vượt)
+    trang_thai_nhan: str = "SAN_SANG"  # BR-85: DANG_CHAY|SAN_SANG|NGHI|CHO_TRA_LOI lúc chuyến bắt đầu
+    goi_y: bool = False  # BR-86: tài xế cũ "chạy tiếp" ở đúng kho đầu
+    som_nhat: datetime | None = None
 
 
 class DieuXeVao(BaseModel):
@@ -197,6 +200,19 @@ class TaiHienTai(BaseModel):
     cap_nhat_luc: datetime | None
 
 
+class GioLaiThat(BaseModel):
+    du_kien: int  # phút
+    tinh: float  # phút lái thật đang dùng cho BR-18 / 84 (đã sửa nếu có)
+    sua: int | None = None
+
+
+class TuChoiRa(BaseModel):
+    ten_tai_xe: str
+    ly_do: str
+    qua_dien_thoai: bool
+    luc: datetime
+
+
 class ChuyenChiTiet(ChuyenRa):
     """Tổng quan + thẻ Hàng (UC-13); cũng là kết quả của ghép, gỡ (api.md mục 3.1)."""
 
@@ -222,6 +238,10 @@ class ChuyenChiTiet(ChuyenRa):
     dong_thoi_gian: list[SuKien] | None = None
     tien: TienChuyen | None = None
     su_co: list[SuCoRa] | None = None
+    # D4 PR B
+    gio_lai_that: GioLaiThat | None = None  # BR-83: chuyến đã xong
+    tu_choi: TuChoiRa | None = None  # BR-87: lần từ chối đang chờ xác nhận
+    don_cho_chieu_ve: int | None = None  # BR-101: đơn chờ ở kho cuối đi theo tuyến về (chuyến chưa chạy)
 
 
 class KetThucSuCoVao(BaseModel):
@@ -246,6 +266,48 @@ class HuyVao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ly_do: ChuBatBuoc = Field(max_length=300)
+
+
+class SuaGioLaiVao(BaseModel):
+    """BR-83: Điều phối sửa giờ lái thật, bắt buộc lý do."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phut: int = Field(ge=0, le=10_000)
+    ly_do: ChuBatBuoc = Field(max_length=250)
+
+
+class TuChoiVao(BaseModel):
+    """BR-87: từ chối chuyến phải có lý do chính đáng."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ly_do: ChuBatBuoc = Field(max_length=300)
+
+
+class XacNhanTuChoiVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tai_xe_id: int  # quyết định 13: chọn luôn người thay
+
+
+class KhoGan(BaseModel):
+    tuyen: str
+    kho: str
+    don_cho: int
+    chi_phi_chay_rong: int
+
+
+class XeCho(BaseModel):
+    """BR-101: chỉ số liệu, không mốc giờ."""
+
+    xe_id: int
+    bien_so: str
+    kho: str
+    cho_tu: datetime | None
+    phut_cho: int | None
+    don_cho_tai_kho: int
+    kho_gan: list[KhoGan]
 
 
 class ChotVao(BaseModel):

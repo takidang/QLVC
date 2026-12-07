@@ -8,8 +8,16 @@ from app.db import get_db
 from app.loi import LoiNghiepVu
 from app.luu_tru import KICH_THUOC_TOI_DA
 from app.models import NguoiDung
+from app.modules.chuyen import nhan_nghi
 from app.modules.toi import service
-from app.modules.toi.schemas import ChuyenCuaToi, ChuyenCuaToiChiTiet, ToiRoiKhoVao
+from app.modules.toi.schemas import (
+    ChuyenCuaToi,
+    ChuyenCuaToiChiTiet,
+    TiepTucVao,
+    ToiRoiKhoVao,
+    TrangThaiNhan,
+    TuChoiToiVao,
+)
 from app.phan_trang import DanhSach, PhanTrang, phan_trang
 
 router = APIRouter(prefix="/api/toi", tags=["toi"])
@@ -26,6 +34,29 @@ def danh_sach(
 ):
     du_lieu, tong = service.danh_sach(db, nd, nhom, pt)
     return {"du_lieu": du_lieu, "tong": tong}
+
+
+# ---------- D4 PR B: nhận / nghỉ (BR-85), từ chối (BR-87) ----------
+
+
+@router.get("/nhan-chuyen", response_model=TrangThaiNhan)
+def nhan_chuyen(db: Db, nd: TaiXeDangNhap):
+    return nhan_nghi.trang_thai_toi(db, nd)
+
+
+@router.post("/san-sang", response_model=TrangThaiNhan)
+def san_sang(db: Db, nd: TaiXeDangNhap):
+    return nhan_nghi.san_sang_toi(db, nd)
+
+
+@router.post("/chuyen/{chuyen_id}/tiep-tuc", response_model=TrangThaiNhan)
+def tiep_tuc(chuyen_id: int, vao: TiepTucVao, db: Db, nd: TaiXeDangNhap):
+    return nhan_nghi.tra_loi(db, nd, chuyen_id, vao.chay_tiep)
+
+
+@router.post("/chuyen/{chuyen_id}/tu-choi", status_code=204)
+def tu_choi(chuyen_id: int, vao: TuChoiToiVao, db: Db, nd: TaiXeDangNhap):
+    service.tu_choi(db, nd, chuyen_id, vao.ly_do)
 
 
 @router.get("/chuyen/{chuyen_id}", response_model=ChuyenCuaToiChiTiet)

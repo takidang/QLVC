@@ -53,11 +53,25 @@ export type ChuyenCuaToiChiTiet = ChuyenCuaToi & {
   lich_trinh: DiemCuaToi[]
   diem_dung: DiemDung[]
   tai_hien_tai: TaiHienTai | null
+  tu_choi_cho: boolean // D4 BR-87: đã gửi từ chối, chờ Điều phối
 }
 
 export const chuyenCuaToi = (loc: { nhom: NhomChuyen; trang?: number; so_dong?: number }) =>
   goi<DanhSach<ChuyenCuaToi>>(`/api/toi/chuyen?${query(loc)}`)
 export const chuyenCuaToiChiTiet = (id: number) => goi<ChuyenCuaToiChiTiet>(`/api/toi/chuyen/${id}`)
+
+// Story D4 PR B (BR-85): chạy tiếp hay nghỉ sau chuyến vừa xong, "Sẵn sàng nhận chuyến"; từ chối chuyến (BR-87)
+export type TrangThaiNhan = {
+  trang_thai: 'DANG_CHAY' | 'SAN_SANG' | 'NGHI' | 'CHO_TRA_LOI'
+  hoi: { chuyen_id: number; ma_chuyen: string; han: string } | null
+  nghi_den: string | null
+}
+export const nhanChuyen = () => goi<TrangThaiNhan>('/api/toi/nhan-chuyen')
+export const traLoi = (id: number, chay_tiep: boolean) =>
+  guiJson<TrangThaiNhan>(`/api/toi/chuyen/${id}/tiep-tuc`, 'POST', { chay_tiep })
+export const sanSang = () => goi<TrangThaiNhan>('/api/toi/san-sang', { method: 'POST' })
+export const tuChoi = (id: number, ly_do: string) =>
+  guiJson<void>(`/api/toi/chuyen/${id}/tu-choi`, 'POST', { ly_do })
 
 export const TEN_TRANG_THAI: Record<string, string> = {
   DA_CHOT: 'Chờ chạy',

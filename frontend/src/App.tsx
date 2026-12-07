@@ -42,6 +42,7 @@ const PhieuDon = lazy(() => import('./pages/dieu-phoi/PhieuDon'))
 const TuyenDanhSach = lazy(() => import('./pages/dieu-phoi/TuyenDanhSach'))
 const TaiXeDanhSach = lazy(() => import('./pages/dieu-phoi/TaiXeDanhSach'))
 const XeDanhSach = lazy(() => import('./pages/dieu-phoi/XeDanhSach'))
+const XeCho = lazy(() => import('./pages/dieu-phoi/XeCho'))
 const ChiPhiCoDinh = lazy(() => import('./pages/ke-toan/ChiPhiCoDinh'))
 const CongNo = lazy(() => import('./pages/ke-toan/CongNo'))
 const QuyetToan = lazy(() => import('./pages/ke-toan/QuyetToan'))
@@ -82,6 +83,7 @@ const TRANG_CON: Partial<
     { duong_dan: 'khach-hang', ten: 'Khách hàng', trang: <KhachHangDanhSach />, nhom: 'Vận hành' },
     { duong_dan: 'nut', ten: 'Kho', trang: <NutDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'tuyen', ten: 'Tuyến', trang: <TuyenDanhSach />, nhom: 'Danh mục' },
+    { duong_dan: 'xe-cho', ten: 'Xe chờ', trang: <XeCho />, nhom: 'Vận hành' },
   ],
   KE_TOAN: [
     { duong_dan: 'tong-quan', ten: 'Tổng quan', trang: <TongQuan ketToan /> },

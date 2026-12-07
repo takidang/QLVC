@@ -432,6 +432,8 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
             files={"anh_dong_ho": ("km.jpg", DONG_HO, "image/jpeg")},
         )
     )
+    # D4 BR-85: tài xế trả lời "chạy tiếp" ngay khi xong (hết giờ lái thì 422, coi như nghỉ)
+    _kiem(tx.post(f"/api/toi/chuyen/{cid}/tiep-tuc", json={"chay_tiep": True}), 200, 422)
     if kb.den == "HOAN_THANH":
         return cid
 
@@ -637,6 +639,8 @@ def ket_thuc_chuyen_treo(dp: TestClient, nay: date) -> int:
         _kiem(dp.post(f"/api/chuyen/{c['id']}/ket-thuc-su-co", json={"ly_do": ly_do, "nut_dung_id": hcm}))
         # Hàng đã lấy còn trên xe (BR-68, 69): dỡ ở kho TP.HCM, kho ký giữ
         _kiem(dp.post("/api/vi-tri/do-hang", json={"xe_id": c["xe_id"], "nut_id": hcm}))
+        # D4 BR-85: tài xế báo qua điện thoại là nhận chuyến tiếp được, Điều phối bấm "Sẵn sàng" hộ
+        _kiem(dp.post(f"/api/chuyen/tai-xe/{c['tai_xe_id']}/san-sang"))
     return len(treo)
 
 

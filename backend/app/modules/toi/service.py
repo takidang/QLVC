@@ -10,8 +10,8 @@ from app.domain.chuyen import TaiXeXet, XeXet, xet_tai_xe, xet_xe
 from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, TaiXe, Tep, Xe
-from app.modules.chuyen import diem_dung, vi_tri
-from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, xet_bat_dau
+from app.modules.chuyen import diem_dung, nhan_nghi, vi_tri
+from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, tu_choi_dang_cho, xet_bat_dau
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.modules.don.service import truy_van_don
 from app.phan_trang import PhanTrang
@@ -49,6 +49,12 @@ def _chuyen_cua_toi(db: Session, nd: NguoiDung, chuyen_id: int, khoa: bool = Fal
     if c is None or c.tai_xe_id != _tai_xe_id(db, nd) or c.trang_thai not in THAY_DUOC:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy chuyến", 404)
     return c
+
+
+def tu_choi(db: Session, nd: NguoiDung, chuyen_id: int, ly_do: str) -> None:
+    """BR-87: tài xế từ chối chuyến của mình chưa chạy. Chỉ thấy chuyến từ Đã chốt (BR-58), nên chuyến Đang lập thì
+    Điều phối ghi hộ."""
+    nhan_nghi.ghi_tu_choi(db, _chuyen_cua_toi(db, nd, chuyen_id, khoa=True), ly_do, nd, False)
 
 
 def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
@@ -108,6 +114,7 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         "luong_tai_xe_chot": c.luong_tai_xe_chot,
         "lich_trinh": [ra_diem(i, p) for i, p in enumerate(diem, start=1)],
         "diem_dung": diem_dung.ra_diem(db, c),
+        "tu_choi_cho": tu_choi_dang_cho(db, c.id) is not None,  # BR-87: đã gửi, chờ Điều phối
         "tai_hien_tai": diem_dung.tai_hien_tai(db, c) if c.trang_thai == "DANG_CHAY" else None,
     }
 

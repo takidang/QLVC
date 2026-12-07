@@ -326,6 +326,7 @@ erDiagram
     date han_gplx
     string sdt
     int kho_goc_id FK "D1"
+    datetime san_sang_luc "D4 BR-85: bấm Sẵn sàng"
     string trang_thai
   }
   NGUOI_DUNG {
@@ -415,6 +416,9 @@ erDiagram
     string ly_do_ket_thuc
     int dieu_phoi_id FK
     string trang_thai "ST-T"
+    int phut_lai_sua "D4 BR-83: giờ lái thật đã sửa"
+    string tiep_tuc "D4 BR-85: CHAY_TIEP|NGHI"
+    datetime tiep_tuc_luc
   }
   CAU_HINH {
     string ma PK "CFG-xx"
@@ -447,6 +451,7 @@ Mỗi lần tài xế quét tạo một LUOT_QUET gắn vào lần ghép hiện 
 - LY_DO.phia cho BR-37 biết lần thất bại có tính vào CFG-04 không.
 - TEP dùng chung: đúng một trong bốn khóa ngoại có giá trị. Tên file do server sinh.
 - DIEM_DUNG (D3): mỗi kho có việc của chuyến một dòng, tạo lúc bắt đầu chuyến; tài xế bấm "Đã tới kho" / "Rời kho" theo thứ tự lộ trình (BR-98), giờ máy chủ. Chỉ quét đơn của kho đang đứng (BR-38). Trễ tính từ giờ tới so với giờ tới dự kiến (BR-73). `LY_DO.ap_dung = LAY_KHO`: lý do quét lấy khi kho chưa ghi đã nhận hàng (BR-112).
+- TU_CHOI_CHUYEN (D4 PR B, BR-87): tài xế (hoặc Điều phối ghi hộ) từ chối chuyến chưa chạy kèm lý do; Điều phối xác nhận kèm tài xế thay (chuyến đổi `tai_xe_id`) hoặc bác. Mỗi chuyến tối đa một lần đang chờ. Trạng thái nhận / nghỉ của tài xế (BR-85) không lưu cột riêng: tính từ chuyến xong gần nhất (`tiep_tuc`), `san_sang_luc`, CFG-20, CFG-32. Lý do sửa giờ lái thật ghi ở LICH_SU_TRANG_THAI.
 
 ```mermaid
 erDiagram
@@ -474,6 +479,21 @@ erDiagram
     decimal roi_lng
     int tre_phut "BR-73"
     datetime khong_them_luc "Điều phối bấm Không thêm, BR-80"
+  }
+  CHUYEN ||--o{ TU_CHOI_CHUYEN : "bị từ chối (D4)"
+  TAI_XE ||--o{ TU_CHOI_CHUYEN : "từ chối / thay"
+  TU_CHOI_CHUYEN {
+    int id PK
+    int chuyen_id FK "UK khi ket_qua trống"
+    int tai_xe_id FK
+    string ly_do "BR-87 bắt buộc"
+    bool qua_dien_thoai "Điều phối ghi hộ"
+    int nguoi_ghi FK
+    datetime luc
+    string ket_qua "CHAP_NHAN|BAC, trống = chờ"
+    datetime xu_ly_luc
+    int nguoi_xu_ly FK
+    int tai_xe_thay_id FK
   }
   LUOT_QUET {
     int id PK

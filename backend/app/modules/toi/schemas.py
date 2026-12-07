@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.kieu import ChuBatBuoc
 from app.modules.chuyen.schemas import ChuyenRa, DiemDungRa, TaiHienTai
 
 
@@ -40,7 +41,34 @@ class ChuyenCuaToiChiTiet(ChuyenCuaToi):
     luong_tai_xe_chot: int | None  # BR-71: lương khoán đã chốt của chính tài xế
     lich_trinh: list[DiemCuaToi]
     diem_dung: list[DiemDungRa] = []  # D3: kho có việc, tới / rời (BR-98), trễ (BR-73)
+    tu_choi_cho: bool = False  # BR-87
     tai_hien_tai: TaiHienTai | None = None  # BR-97, khi chuyến đang chạy
+
+
+class CauHoiNhan(BaseModel):
+    chuyen_id: int
+    ma_chuyen: str
+    han: datetime
+
+
+class TrangThaiNhan(BaseModel):
+    """BR-85: DANG_CHAY|SAN_SANG|NGHI|CHO_TRA_LOI."""
+
+    trang_thai: str
+    hoi: CauHoiNhan | None = None
+    nghi_den: datetime | None = None
+
+
+class TiepTucVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chay_tiep: bool
+
+
+class TuChoiToiVao(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ly_do: ChuBatBuoc = Field(max_length=300)
 
 
 class ToiRoiKhoVao(BaseModel):

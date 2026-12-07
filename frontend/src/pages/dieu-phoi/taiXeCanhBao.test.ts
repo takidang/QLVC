@@ -12,6 +12,9 @@ const tx = (doi: Partial<TaiXeKhaDung> = {}): TaiXeKhaDung => ({
   canh_bao: [],
   quen_tuyen: true,
   phut_lai_con: 330,
+  trang_thai_nhan: 'SAN_SANG',
+  goi_y: false,
+  som_nhat: null,
   ...doi,
 })
 const CHUA_QUEN = { ma: 'BR-110', thong_diep: 'Tài xế Hòa chưa quen tuyến T01-V' }
@@ -23,6 +26,14 @@ describe('tenTaiXe', () => {
     expect(tenTaiXe(tx({ phut_lai_con: 60 }), false)).toBe('Hòa (hạng C) · còn 1 giờ 00 lái')
     expect(tenTaiXe(tx({ phut_lai_con: 0 }), false)).toBe('Hòa (hạng C) · còn 0 giờ 00 lái')
     expect(tenTaiXe(tx({ phut_lai_con: -1 }), false)).toBe('Hòa (hạng C) · hết giờ lái')
+  })
+  it('D4-AC12: gợi ý tài xế cũ kèm giờ sớm nhất (BR-86)', () => {
+    const iso = '2030-10-22T07:00:00Z'
+    // giờ hiện theo múi giờ máy (máy VN: 14:00), test không phụ thuộc múi giờ của CI
+    const hh = new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    expect(tenTaiXe(tx({ goi_y: true, som_nhat: iso }), false)).toBe(
+      `★ Gợi ý (sớm nhất ${hh}): Hòa (hạng C) · còn 5 giờ 30 lái`,
+    )
   })
 })
 

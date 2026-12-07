@@ -4,6 +4,7 @@ import { LoiApi } from '../../api/goi'
 import { DangTaiPixel } from '../../HieuUngPixel'
 import { phongCachDaLuu } from '../../nen'
 import { Ic, Nhan } from '../../nhan'
+import NhanChuyen from './NhanChuyen'
 import {
   TEN_TRANG_THAI,
   chuyenCuaToi,
@@ -48,6 +49,7 @@ export default function ChuyenCuaToi() {
     <section className="noi-dung dien-thoai">
       <p className="dt-ngay">{homNay}</p>
       <h1>Chuyến của tôi</h1>
+      <NhanChuyen />
       <div className="the-chon" role="tablist">
         {(['can_lam', 'da_xong'] as NhomChuyen[]).map((n) => (
           <button

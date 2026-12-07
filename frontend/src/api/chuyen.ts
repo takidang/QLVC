@@ -61,6 +61,10 @@ export type TaiXeKhaDung = {
   canh_bao: LyDo[]
   quen_tuyen: boolean
   phut_lai_con: number
+  // D4 PR B: trạng thái nhận chuyến lúc chuyến bắt đầu (BR-85); gợi ý tài xế cũ chạy tiếp (BR-86)
+  trang_thai_nhan: 'DANG_CHAY' | 'SAN_SANG' | 'NGHI' | 'CHO_TRA_LOI'
+  goi_y: boolean
+  som_nhat: string | null
 }
 
 export const danhSachChuyen = (loc: {
@@ -113,6 +117,10 @@ export type ChuyenChiTiet = Chuyen & {
   dong_thoi_gian?: { luc: string; loai: string; noi_dung: string; nguoi?: string | null }[] | null
   tien?: { dinh_muc: number; luong: number; tam_ung_hieu_luc: number; doanh_thu: number } | null
   su_co?: SuCo[] | null
+  // D4 PR B
+  gio_lai_that?: { du_kien: number; tinh: number; sua: number | null } | null // BR-83, phút
+  tu_choi?: { ten_tai_xe: string; ly_do: string; qua_dien_thoai: boolean; luc: string } | null // BR-87
+  don_cho_chieu_ve?: number | null // BR-101
   // Story D3: điểm dừng (tới / rời, trễ BR-73) và tải hiện tại (BR-97) khi chuyến đang chạy
   diem_dung?: DiemDungKho[] | null
   tai_hien_tai?: TaiHienTai | null
@@ -251,5 +259,27 @@ export const themDon = (id: number, don_id: number, ly_do?: string) =>
   })
 export const goDonThem = (id: number, don_id: number) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/go-don-them`, 'POST', { don_id })
+// Story D4 PR B
+export const suaGioLai = (id: number, phut: number, ly_do: string) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/gio-lai-that`, 'PUT', { phut, ly_do })
+export const ghiTuChoi = (id: number, ly_do: string) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/tu-choi`, 'POST', { ly_do })
+export const xacNhanTuChoi = (id: number, tai_xe_id: number) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/tu-choi/xac-nhan`, 'POST', { tai_xe_id })
+export const bacTuChoi = (id: number) =>
+  goi<ChuyenChiTiet>(`/api/chuyen/${id}/tu-choi/bac`, { method: 'POST' })
+export const sanSangHo = (tai_xe_id: number) =>
+  goi<void>(`/api/chuyen/tai-xe/${tai_xe_id}/san-sang`, { method: 'POST' })
+export type XeCho = {
+  xe_id: number
+  bien_so: string
+  kho: string
+  cho_tu: string | null
+  phut_cho: number | null
+  don_cho_tai_kho: number
+  kho_gan: { tuyen: string; kho: string; don_cho: number; chi_phi_chay_rong: number }[]
+}
+export const xeCho = () => goi<XeCho[]>('/api/chuyen/xe-cho')
+
 export const khongThem = (id: number) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/khong-them`, 'POST', {})

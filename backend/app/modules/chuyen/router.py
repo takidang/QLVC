@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.models import Chuyen, NguoiDung
-from app.modules.chuyen import service, them_don, theo_doi
+from app.modules.chuyen import nhan_nghi, service, them_don, theo_doi
 from app.modules.chuyen.schemas import (
     ChotVao,
     ChuyenChiTiet,
@@ -23,10 +23,14 @@ from app.modules.chuyen.schemas import (
     HuyVao,
     KetThucSuCoVao,
     PhanCongVao,
+    SuaGioLaiVao,
     SuCoRa,
     TaiXeKhaDung,
     ThemDonVao,
     TrangThaiChuyen,
+    TuChoiVao,
+    XacNhanTuChoiVao,
+    XeCho,
     XeKhaDung,
 )
 from app.modules.don.schemas import DonRa
@@ -49,6 +53,18 @@ def xe_kha_dung(tuyen_id: int, khoi_hanh: AwareDatetime, db: Db):
 @router.get("/tai-xe-kha-dung", response_model=list[TaiXeKhaDung], dependencies=[Depends(DIEU_PHOI)])
 def tai_xe_kha_dung(tuyen_id: int, khoi_hanh: AwareDatetime, db: Db, xe_id: int | None = None):
     return service.tai_xe_kha_dung(db, tuyen_id, khoi_hanh, xe_id)
+
+
+@router.get("/xe-cho", response_model=list[XeCho], dependencies=[Depends(DIEU_PHOI)])
+def xe_cho(db: Db):
+    """BR-101: xe đứng ở kho không có chuyến kế; chỉ số liệu, Điều phối tự quyết."""
+    return nhan_nghi.xe_cho(db)
+
+
+@router.post("/tai-xe/{tai_xe_id}/san-sang", status_code=204)
+def san_sang_ho(tai_xe_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """BR-85: Điều phối bấm "Sẵn sàng nhận chuyến" hộ tài xế (ghi "qua điện thoại")."""
+    nhan_nghi.san_sang(db, tai_xe_id, nd, True)
 
 
 @router.post("", response_model=ChuyenRa, status_code=201)
@@ -162,6 +178,30 @@ def huy(chuyen_id: int, vao: HuyVao, db: Db, nd: Annotated[NguoiDung, Depends(DI
 @router.post("/{chuyen_id}/ket-thuc-su-co", response_model=ChuyenChiTiet)
 def ket_thuc_su_co(chuyen_id: int, vao: KetThucSuCoVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return theo_doi.ket_thuc_su_co(db, chuyen_id, vao.ly_do, vao.km_ket_thuc, nd, vao.nut_dung_id)
+
+
+# ---------- D4 PR B ----------
+
+
+@router.put("/{chuyen_id}/gio-lai-that", response_model=ChuyenChiTiet)
+def sua_gio_lai(chuyen_id: int, vao: SuaGioLaiVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    return nhan_nghi.sua_gio_lai(db, chuyen_id, vao.phut, vao.ly_do, nd)
+
+
+@router.post("/{chuyen_id}/tu-choi", response_model=ChuyenChiTiet)
+def tu_choi_ho(chuyen_id: int, vao: TuChoiVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """BR-87: Điều phối ghi hộ khi tài xế báo qua điện thoại."""
+    return nhan_nghi.tu_choi_ho(db, chuyen_id, vao.ly_do, nd)
+
+
+@router.post("/{chuyen_id}/tu-choi/xac-nhan", response_model=ChuyenChiTiet)
+def xac_nhan_tu_choi(chuyen_id: int, vao: XacNhanTuChoiVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    return nhan_nghi.xac_nhan_tu_choi(db, chuyen_id, vao.tai_xe_id, nd)
+
+
+@router.post("/{chuyen_id}/tu-choi/bac", response_model=ChuyenChiTiet)
+def bac_tu_choi(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    return nhan_nghi.bac_tu_choi(db, chuyen_id, nd)
 
 
 # Sự cố do tài xế báo ở UC-33 (Kiệt); Điều phối đóng ở UC-32. Đặt trong module chuyến, không tạo module su_co
