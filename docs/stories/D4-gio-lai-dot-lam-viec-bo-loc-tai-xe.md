@@ -1,6 +1,6 @@
 # D4: Giờ lái 24 giờ, đợt làm việc, giờ làm việc, bộ lọc tài xế (đợt 2 phần Kiệt, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm – duyệt 07/12/2026, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào; 15 AC; 2 PR). PR A (AC1–AC9): AC1–AC9 đạt 07/12; PR B (AC10–AC15) đạt 07/12 – đủ 15/15, chờ gộp #134, #135 rồi `story done`
+- **Trạng thái:** Hoàn thành – 07/12/2026, 15/15 AC đạt. PR A #134 (AC1–AC9), PR B #135 (AC10–AC15) gộp `dev` 07/12; Tài review, thử giao diện ca a–l. Duyệt 07/12, Kiệt: "ko bỏ nghiệp vụ dc" rồi "oke duyệt" (không cắt BR nào)
 - **Tác nhân:** Điều phối (lập chuyến, đổi xe / tài xế, chốt), Quản lý (như Điều phối), Tài xế (bắt đầu chuyến)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 2.1 (giờ lái thật, giờ làm việc, quen tuyến), mục 3 (CFG-07, 19, 28…32), 4 (BR-18, 19, 66, 83…87, 101, 110, 111); kịch bản K6, K7, K8
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D4: TC6-BR18-01…03, BR19-01, 02, BR66-01, BR83-01, 02, BR84-01…03, BR87-01, BR110-01…03, BR111-01, 02, BR85-01, BR86-01, BR101-01
@@ -81,7 +81,7 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 | D4-AC6 | Logic + API | `test_d4_ac6_gio_lam_viec_24_gio` (TC6-BR111-01: 12 giờ không, 12 giờ 01 ⚠), `test_d4_ac6_gio_lam_viec_tuan` (TC6-BR19-01, 02: 48 giờ không, 48 giờ 01 ⚠), `test_d4_ac6_nghi_lien_24_gio_trong_tuan` (TC6-BR111-02: 24 giờ 00 ✔, 23 giờ 59 ⚠), `test_d4_ac6_canh_bao_khong_chan` (CFG-28 = 8: lập 201 kèm `canh_bao_gio` BR-111, chi tiết cũng có), `test_uc11_ac5_khong_con_chan_48_gio_lai_tuan` | Đạt | 07/12/2026 |
 | D4-AC7 | API | `test_d4_ac7_danh_sach_loc_va_sap` (TC6-BR110-03, 01: An, Hòa ⚠ chưa quen, Bình BR-75, Phúc BR-14 + 75), `test_d4_ac7_quen_tuyen_bien_90_ngay_lich` (TC6-BR110-02: 90 ngày quen, 91 chưa), `test_d4_ac7_sap_theo_gio_lai_con` (Hòa 330′ trước An 60′) | Đạt | 07/12/2026 |
 | D4-AC8 | API | `test_d4_ac8_lap_vuot_gio_lai_va_dot` (TC6-BR87-01: 422 BR-18 + BR-84; 04:59 ✖ BR-84; 05:01 ✔), `test_d4_ac8_doi_tai_xe_vuot_gio_lai` (đổi → 422 BR-18, danh sách hiện lý do, `phut_lai_con` âm), `test_d4_ac8_phan_quyen` (Tài xế, Kế toán → 403 danh sách, lập, đổi) | Đạt | 07/12/2026 |
-| D4-AC9 | UI | Tài thử ca a–c, ảnh 01–04, 01b (`docs/test-evidence/D4/`) | Đạt: logic đạt lần đầu; hộp tràn ngang sửa `89ef657` + `085bda4`, Tài thử lại (chèn `select { min-width: 0 }`) thấy hết tràn | 07/12/2026 |
+| D4-AC9 | UI | Tài thử ca a–c, ảnh 01–04, 01b, 01c (`docs/test-evidence/D4/`) | Đạt: logic đạt lần đầu; hộp tràn ngang sửa `89ef657` + `085bda4`, ảnh 01c sau bản sửa cuối hết tràn | 07/12/2026 |
 | D4-AC10 | API | `test_d4_ac10_*` (2) | Đạt | 07/12/2026 |
 | D4-AC11 | Logic + API | `unit/test_d4_nhan_nghi.py` (4), `test_d4_ac11_*` (5) | Đạt | 07/12/2026 |
 | D4-AC12 | API | `test_d4_ac12_*` (2), vitest `tenTaiXe` gợi ý | Đạt | 07/12/2026 |

@@ -1,6 +1,6 @@
 # D3: Tới/rời kho, quét theo kho, tải hiện tại, thêm đơn khi xe ở kho (đợt 2, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đang làm – PR A (AC1–AC9) gộp `dev` 06/12 (#131); PR B (AC10–AC16) nhánh `kiet/d3-them-don`, AC10–AC16 đạt (AC16 Tài thử tay lúc review #133, 07/12). Duyệt 06/12/2026, Kiệt: "duyệt" – 9 quyết định và 16 AC như đề xuất
+- **Trạng thái:** Hoàn thành – 07/12/2026, 16/16 AC đạt. PR A #131 (AC1–AC9) gộp `dev` 06/12, PR B #133 (AC10–AC16) gộp `dev` 07/12; Tài review hai lần, thử tay AC16 (8 ca)
 - **Tác nhân:** Tài xế (tới kho, rời kho, quét), Điều phối (xem tải, thêm đơn, "Không thêm", gỡ đơn thêm), Quản lý (như Điều phối)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: mục 3 (CFG-09, 12, 26), 4 Nhóm I: BR-38, 39, 73, 79…82, 97…99, 112 (phần quét lấy); kịch bản K4, K5
 - **Ca test:** `docs/ca-test-br-0.6.md`, 18 ca cột Story = D3 (TC6-BR112-02, BR38-01, BR39-01, BR97-01, BR98-01, 02, BR73-01, BR79-01, 02, BR80-01, 02, BR81-01, BR82-01, BR99-01, 02, 03)
