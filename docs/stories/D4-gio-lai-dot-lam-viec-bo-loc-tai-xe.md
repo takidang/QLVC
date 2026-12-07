@@ -53,7 +53,7 @@ Khi lập chuyến, đổi tài xế, chốt và bắt đầu, hệ thống ki�
 - Giao diện: ô chọn tài xế (lập chuyến, đổi xe / tài xế) hiện giờ lái còn, ⚠ cho người có cảnh báo (chọn được), cảnh báo của người đang chọn, hỏi lại trước khi lưu; kết quả lập chuyến và chi tiết chuyến hiện cảnh báo (`taiXeCanhBao.ts` + 4 test vitest).
 - Tài liệu: `api.md` (danh sách tài xế, lập, chi tiết, đổi, chốt, bắt đầu, cấu hình).
 - Test: `tests/unit/test_d4_gio_lai.py` (16), `tests/api/test_d4_gio_lai_bo_loc.py` (12); sửa UC-11 unit (BR-18 24 giờ, BR-19 không chặn), UC-05 (CFG-07 `9/4`), UC-07 (danh sách CFG, CFG-07 `10/48/4` → 400). Làm hỏng từng biên (nghỉ đúng 12 giờ, đợt 14 giờ, 600′, max BR-83, 12 giờ, 48 giờ, nghỉ 24 giờ) → test đỏ.
-- **Lệch đặc tả (chờ Kiệt):** mục 2.1 BR-83 trừ "Σ phút dừng dự kiến ở các kho"; theo đúng chữ, chuyến có nghỉ BR-20 chạy đúng giờ ra lớn hơn dự kiến (T01-V 285′ thay vì 270′), trái câu "chạy đúng giờ thì giống hệt dự kiến". Code trừ cả nghỉ BR-20 trong lịch (`gio_lai.phut_dung`). Kiệt đồng ý thì sửa câu trong `nghiep-vu.md`.
+- **Lệch đặc tả (Kiệt chốt 07/12 "chốt đi", đã sửa `nghiep-vu.md` mục 2.1):** mục 2.1 BR-83 trừ "Σ phút dừng dự kiến ở các kho"; theo đúng chữ, chuyến có nghỉ BR-20 chạy đúng giờ ra lớn hơn dự kiến (T01-V 285′ thay vì 270′), trái câu "chạy đúng giờ thì giống hệt dự kiến". Code trừ cả nghỉ BR-20 trong lịch (`gio_lai.phut_dung`). Tài xem lại khi review.
 - **Chuyến chưa có đơn** (lúc lập, danh sách): lái liền từ giờ bắt đầu (chưa có lịch trình), chặt hơn lịch thật; khi đã ghép đơn thì theo lịch trình.
 
 ## Truy vết và kết quả
