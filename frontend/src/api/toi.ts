@@ -36,6 +36,7 @@ export type DiemDung = {
   roi_luc: string | null
   tre_phut: number | null
   tre: boolean // trễ quá CFG-09
+  bo_qua_duoc?: boolean // BR-99: kho chỉ còn việc nhận đơn thêm, tài xế được bỏ
 }
 // BR-97: trên xe, giữ chỗ, còn nhận được (kg, m³)
 export type TaiHienTai = {

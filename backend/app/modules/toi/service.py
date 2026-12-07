@@ -207,7 +207,7 @@ def toi_kho(db: Session, nd: NguoiDung, chuyen_id: int, nut_id: int | None, gps:
     _can_trang_thai(c, "DANG_CHAY", "báo tới kho")
     if nut_id is None:
         raise LoiNghiepVu("DU_LIEU_KHONG_HOP_LE", "Chọn kho đang tới", 400)
-    diem_dung.toi_kho(db, c, nut_id, gps)
+    diem_dung.toi_kho(db, c, nut_id, gps, nd)
     db.commit()
 
 

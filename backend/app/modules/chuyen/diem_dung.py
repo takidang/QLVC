@@ -10,10 +10,10 @@ from sqlalchemy.orm import Session
 from app.domain.chuyen import PHUT
 from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
-from app.models import Chuyen, DiemDungKho, DonHang, Ghep, LuotQuet, Nut, Xe
+from app.models import Chuyen, DiemDungKho, DonHang, Ghep, LuotQuet, NguoiDung, Nut, Xe
 from app.modules.chuyen import service
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
-from app.thoi_gian import bay_gio
+from app.thoi_gian import GIO_VN, bay_gio
 
 Gps = tuple[Decimal, Decimal] | None
 
@@ -62,9 +62,11 @@ def don_cho(db: Session, chuyen_id: int, nut_id: int) -> dict[str, list[str]]:
     return ra
 
 
-def toi_kho(db: Session, c: Chuyen, nut_id: int, gps: Gps) -> None:
+def toi_kho(db: Session, c: Chuyen, nut_id: int, gps: Gps, nguoi: NguoiDung) -> None:
     """BR-98: tới theo đúng thứ tự lộ trình, phải rời kho trước rồi mới tới kho sau. Giờ máy chủ. BR-73: trễ so với
-    giờ tới dự kiến. Gọi khi đã khóa chuyến."""
+    giờ tới dự kiến. BR-99: bỏ được kho chỉ còn việc nhận đơn thêm (quyết định 16). Gọi khi đã khóa chuyến."""
+    from app.modules.chuyen import them_don  # them_don dùng module này
+
     ds = cac_diem(db, c.id)
     if not ds:  # chuyến đã chạy trước khi nâng CSDL (0.6) chưa có điểm dừng: tạo lúc bấm tới kho đầu tiên
         tao(db, c)
@@ -77,7 +79,12 @@ def toi_kho(db: Session, c: Chuyen, nut_id: int, gps: Gps) -> None:
     if ke is None:
         raise LoiNghiepVu("BR-98", "Chuyến không còn kho nào phải tới", 409)
     if ke.nut_id != nut_id:
-        raise LoiNghiepVu("BR-98", f"Kho tiếp theo trong lộ trình là {_ten(db, ke.nut_id)}", 409)
+        chua = [p for p in ds if p.toi_luc is None]
+        dich = next((i for i, p in enumerate(chua) if p.nut_id == nut_id), None)
+        if dich is None:
+            raise LoiNghiepVu("BR-98", f"Kho tiếp theo trong lộ trình là {_ten(db, ke.nut_id)}", 409)
+        them_don.bo_kho(db, c, chua[:dich], nguoi)
+        ke = next(p for p in cac_diem(db, c.id) if p.nut_id == nut_id)
     ke.toi_luc = bay_gio()
     ke.toi_lat, ke.toi_lng = gps or (None, None)
     ke.tre_phut = int((ke.toi_luc - ke.gio_du_kien).total_seconds() // 60)
@@ -97,12 +104,24 @@ def roi_kho(db: Session, c: Chuyen, gps: Gps) -> None:
             "Quét, hoặc báo không lấy / giao được kèm lý do",
             chi_tiet=[{"ma": "BR-98", "thong_diep": f"Đơn {m} chưa quét", "ma_don": m} for m in ma],
         )
+    from app.modules.chuyen import them_don  # them_don dùng module này
+
+    if han := them_don.cho_toi(db, c, p):  # BR-80: có đơn phù hợp, chờ Điều phối tối đa CFG-12
+        raise LoiNghiepVu(
+            "BR-80",
+            f"Đang chờ Điều phối xét thêm đơn, rời được lúc {han.astimezone(GIO_VN):%H:%M} "
+            'hoặc khi Điều phối bấm "Không thêm"',
+            422,
+        )
     p.roi_luc = bay_gio()
     p.roi_lat, p.roi_lng = gps or (None, None)
 
 
 def ra_diem(db: Session, c: Chuyen) -> list[dict]:
-    """Điểm dừng kèm giờ tới mới: kho đã tới lấy giờ thật; kho sau lùi theo độ trễ của kho tới gần nhất (BR-73)."""
+    """Điểm dừng kèm giờ tới mới: kho đã tới lấy giờ thật; kho sau lùi theo độ trễ của kho tới gần nhất (BR-73).
+    `bo_qua_duoc`: kho chỉ còn việc nhận đơn thêm, tài xế được bỏ (BR-99)."""
+    from app.modules.chuyen import them_don  # them_don dùng module này
+
     ds = cac_diem(db, c.id)
     if not ds:
         return []
@@ -124,6 +143,7 @@ def ra_diem(db: Session, c: Chuyen) -> list[dict]:
                 "roi_luc": p.roi_luc,
                 "tre_phut": p.tre_phut,
                 "tre": (p.tre_phut or 0) > nguong,
+                "bo_qua_duoc": c.trang_thai == "DANG_CHAY" and them_don.bo_qua_duoc(db, c, p),
             }
         )
     return ra
