@@ -1,6 +1,6 @@
 # D7: Quyền Quản lý toàn quyền trừ bốn việc (việc chung đợt 2, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đã duyệt – 07/12/2026, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba"
+- **Trạng thái:** Hoàn thành – 08/12/2026, 6/6 AC đạt. PR #139 gộp `dev` 08/12; Tài review hai lần, thử giao diện 13 ca, chạy 1403 passed. Duyệt 07/12, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba"
 - **Tác nhân:** Quản lý; đối chiếu Kế toán, Điều phối, Tài xế
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6 mục 6.1, 6.2, BR-100 (kèm BR-29, 62)
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D7: TC6-BR100-01…03; viết lại test cũ dùng quyền Kế toán (`test_uc23…25`, mục 3)
@@ -47,4 +47,4 @@ Quản lý đã kế thừa quyền Điều phối; 0.6 cho Quản lý thêm quy
 | D7-AC3 | API | `test_uc13_ac8_lo_co_don_sai_khong_ghep_gi[QUAN_LY]` (BR-01), `test_uc13_ac8_ket_thuc_sang_ngay_sau_het_dang_kiem[QUAN_LY]` (BR-12), `test_d4_ac8_lap_vuot_gio_lai_va_dot[QUAN_LY]` (BR-18) | ĐẠT | 07/12/2026 |
 | D7-AC4 | API | `test_d7_ac4_quan_ly_khong_quet_thay`, `test_d7_ac4_xac_nhan_ho_thieu[*]`, `test_d7_ac4_xac_nhan_ho_lay_va_giao[QUAN_LY, DIEU_PHOI]`, `test_d7_ac4_xac_nhan_ho_sai_chuyen_va_quyen` | ĐẠT | 07/12/2026 |
 | D7-AC5 | API | `test_d7_ac5_quan_ly_khong_sua_chuyen_da_quyet_toan`, `test_d7_ac5_khong_co_api_xoa_lich_su`; Quản lý cuối: `test_uc02_nguoi_dung.py` (QUAN_LY_CUOI, có từ UC-02) | ĐẠT | 07/12/2026 |
-| D7-AC6 | UI | `docs/test-evidence/D7/du-lieu.md` ca a–m (Tài thử tay) | CHỜ TÀI | |
+| D7-AC6 | UI | `docs/test-evidence/D7/du-lieu.md` ca a–m (Tài thử tay, ảnh 01–13) | ĐẠT: 12/13 ca đúng luồng lần đầu, ca m sửa lại mô tả (`QUAN_LY_CUOI` chỉ có ở test UC-02); bản sửa review #139 (xác nhận hộ theo kho xe đứng, "Nhập hộ bởi …" kèm lý do) thử lại ảnh `kiem-lai-01…06` | 08/12/2026 |

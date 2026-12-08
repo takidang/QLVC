@@ -1,6 +1,6 @@
 # D5: Phụ xe (đợt 2 phần Kiệt, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đã duyệt – 07/12/2026, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba". Đang làm – nhánh `kiet/d5-phu-xe` 07/12: AC1–AC8 đạt (test tự động), AC9 chờ Tài thử giao diện
+- **Trạng thái:** Hoàn thành – 08/12/2026, 9/9 AC đạt. PR #137 gộp `dev` 08/12; Tài review hai lần, thử giao diện 12 ca và thử lại bản sửa. Duyệt 07/12, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba"
 - **Tác nhân:** Quản lý (danh mục, lương), Điều phối (danh mục, gán phụ xe, nghỉ / sẵn sàng hộ), Kế toán (lương phụ xe khi quyết toán)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: nhóm L (BR-103…108), BR-17, 51, 52, 75, 84 (phần phụ xe), CFG-05, CFG-15; UC-43
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D5: TC6-BR52-01, BR103-01, 02, BR104-01, BR105-01, BR106-01, BR107-01, BR108-01
@@ -53,4 +53,4 @@ Công ty có danh mục phụ xe (không bằng lái, không tài khoản). Đi�
 | D5-AC6 | Logic + API | `tests/unit/test_d5_phu_xe.py::test_d5_ac6_*` (240 ✔ / 241 ✖); `test_d5_phu_xe.py::test_d5_ac6_chot_tren_moc_can_phu_xe`, `_chuyen_gan_chot_duoc_ghi_ai_chot`, `_chot_kiem_lai_phu_xe`, `_ac7_phan_quyen` | Đạt | 07/12/2026 |
 | D5-AC7 | Logic + API | `tests/unit/test_d5_phu_xe.py::test_d5_ac7_goi_y_tren_10_don` (11 / 10); `test_d5_ac6_chuyen_gan_chot_duoc_ghi_ai_chot` (1 đơn không gợi ý) | Đạt | 07/12/2026 |
 | D5-AC8 | API | `test_d5_quyet_toan.py::test_d5_ac8_quyet_toan_tru_luong_phu_xe` (lãi 290.000, báo cáo tháng), `_phu_xe_roi_giua_duong_nhap_tay` (422 `BR-107`, 440.000, nhật ký) | Đạt | 07/12/2026 |
-| D5-AC9 | UI | `test-evidence/D5/du-lieu.md` ca a–l; `test_d5_phu_xe.py::test_d5_ac9_tai_xe_thay_ten_phu_xe` (API màn tài xế) | CHƯA KIỂM (chờ Tài thử, ảnh) | |
+| D5-AC9 | UI | `test-evidence/D5/du-lieu.md` ca a–l; `test_d5_phu_xe.py::test_d5_ac9_tai_xe_thay_ten_phu_xe` (API màn tài xế) | Đạt: Tài thử 12 ca a–l (ảnh 01–15); bản sửa review #137 (khối phụ xe nút không giãn, rời chuyến chỉ ở kho trên lộ trình, form hai cột) thử lại ảnh `kiem-lai-01…04` | 08/12/2026 |
