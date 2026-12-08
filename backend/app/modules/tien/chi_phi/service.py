@@ -104,6 +104,33 @@ def ghi(
     anh: list[bytes],
 ) -> dict:
     c = _chuyen_cua_toi(db, nd, chuyen_id, khoa=True)
+    return _tao(db, nd, c, loai, so_tien, so_lit, ghi_chu, anh, f"Tài xế ghi chi phí chuyến {c.ma_chuyen}")
+
+
+def ghi_ho(
+    db: Session,
+    nd: NguoiDung,
+    chuyen_id: int,
+    loai: str,
+    so_tien: int,
+    so_lit: Decimal | None,
+    ghi_chu: str | None,
+    anh: list[bytes],
+    ly_do: str | None,
+) -> dict:
+    """D7 BR-100: Kế toán / Quản lý nhập chi phí hộ tài xế (ảnh, lý do bắt buộc). Người nhập không tự duyệt được."""
+    c = db.get(Chuyen, chuyen_id, with_for_update={"read": True}, populate_existing=True)
+    if c is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy chuyến", 404)
+    ly_do = _chuan(ly_do)
+    if not ly_do:
+        raise LoiNghiepVu("BR-100", "Nhập chi phí hộ cần ghi lý do", 422)
+    return _tao(db, nd, c, loai, so_tien, so_lit, ghi_chu, anh, f"Nhập hộ chi phí chuyến {c.ma_chuyen}: {ly_do}", ly_do)
+
+
+def _tao(
+    db, nd, c: Chuyen, loai, so_tien, so_lit, ghi_chu, anh: list[bytes], ly_do_nhat_ky: str, ly_do_ho: str | None = None
+) -> dict:
     _kiem_ghi_duoc(c, "ghi")
     ghi_chu = _chuan(ghi_chu)
     _kiem_br54(loai, so_lit, ghi_chu, bool(anh))
@@ -111,13 +138,21 @@ def ghi(
 
     da_ghi: list[str] = []
     try:
-        cp = ChiPhi(chuyen_id=c.id, loai=loai, so_tien_khai=so_tien, so_lit=so_lit, ghi_chu=ghi_chu, nguoi_tao=nd.id)
+        cp = ChiPhi(
+            chuyen_id=c.id,
+            loai=loai,
+            so_tien_khai=so_tien,
+            so_lit=so_lit,
+            ghi_chu=ghi_chu,
+            nguoi_tao=nd.id,
+            ly_do_nhap_ho=ly_do_ho,  # review #139: người duyệt thấy khoản nhập hộ, ai nhập, vì sao
+        )
         db.add(cp)
         db.flush()
         for du_lieu, du in zip(anh, duoi, strict=True):
             da_ghi.append(luu_tru.luu(du_lieu, du))
             db.add(Tep(chi_phi_id=cp.id, loai="ANH", duong_dan=da_ghi[-1], kich_thuoc=len(du_lieu)))
-        _ghi_nhat_ky(db, cp, "TAO", None, _gia_tri(cp), f"Tài xế ghi chi phí chuyến {c.ma_chuyen}", nd)
+        _ghi_nhat_ky(db, cp, "TAO", None, _gia_tri(cp), ly_do_nhat_ky, nd)
         db.commit()
     except Exception:
         db.rollback()

@@ -1346,6 +1346,12 @@ tr.hang {
   font-size: calc(12.5px * var(--ty-le-chu));
   color: var(--phu);
 }
+/* Review #139: khoản chi phí nhập hộ – người duyệt cần thấy (BR-100) */
+small.nhap-ho {
+  display: block;
+  font-weight: 600;
+  color: var(--cam-chu);
+}
 .gio small.tre {
   font-weight: 600;
   color: var(--cam-chu);

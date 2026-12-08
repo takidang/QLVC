@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { TEN_LOAI_CHI, TEN_TRANG_THAI_CHI } from '../../api/chiPhi'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import type { NguoiDung } from '../../api/auth'
+import { TEN_LOAI_CHI, TEN_TRANG_THAI_CHI, type LoaiChi } from '../../api/chiPhi'
+import ChonTep from '../../ChonTep'
+import { nenAnh } from '../../nenAnh'
 import { danhSachChuyen, type Chuyen } from '../../api/chuyen'
 import { LoiApi, loiTheoTruong } from '../../api/goi'
 import {
   bangQuyetToan,
   duyetChi,
   linkAnh,
+  nhapChiPhiHo,
   quyetToan,
   TEN_XU_LY,
   tuChoiChi,
@@ -35,13 +40,15 @@ const bayGio = () => {
   return d.toISOString().slice(0, 16)
 }
 
-// UC-24: Kế toán duyệt từng khoản chi rồi khóa sổ chuyến; Quản lý chỉ xem (quyết định 8)
+// UC-24: Kế toán (và Quản lý, D7 BR-100) duyệt từng khoản chi rồi khóa sổ chuyến; không tự duyệt khoản mình nhập hộ
 export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
   const [loc, setLoc] = useState<'HOAN_THANH' | 'DA_QUYET_TOAN'>('HOAN_THANH')
   const [dsChuyen, setDsChuyen] = useState<Chuyen[]>([])
   const [chuyenId, setChuyenId] = useState('')
   const [bang, setBang] = useState<BangQuyetToan | null>(null)
   const [dangXet, setDangXet] = useState<number | null>(null)
+  const [nhapHo, setNhapHo] = useState(false)
+  const toi = useOutletContext<NguoiDung | undefined>()
   const [anh, setAnh] = useState<string | null>(null)
   const [thongBao, setThongBao] = useState('')
   const [loi, setLoi] = useState('')
@@ -325,6 +332,22 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
 
               <section className="kinh qt-khoi">
                 <h3>Khoản chi tài xế khai</h3>
+                {ghiDuoc && (
+                  <button className="phu" disabled={dangGui} onClick={() => setNhapHo(true)}>
+                    Nhập chi phí hộ
+                  </button>
+                )}
+                {nhapHo && (
+                  <FormNhapHo
+                    chuyenId={bang.chuyen_id}
+                    onDong={() => setNhapHo(false)}
+                    onXong={() => {
+                      setNhapHo(false)
+                      setThongBao('Đã nhập chi phí hộ, chờ người khác duyệt')
+                      tai(Number(chuyenId))
+                    }}
+                  />
+                )}
                 {bang.so_cho_duyet > 0 && (
                   <p className="canh-bao">Còn {bang.so_cho_duyet} khoản chờ duyệt.</p>
                 )}
@@ -361,7 +384,14 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                             {TEN_LOAI_CHI[k.loai]}
                             {k.so_lit !== null && ` · ${lit(k.so_lit)}`}
                           </td>
-                          <td>{k.ghi_chu}</td>
+                          <td>
+                            {k.ghi_chu}
+                            {k.nhap_ho_boi && (
+                              <small className="nhap-ho">
+                                Nhập hộ bởi {k.nhap_ho_boi}: {k.ly_do_nhap_ho}
+                              </small>
+                            )}
+                          </td>
                           <td>{dong(k.so_tien_khai)}</td>
                           <td>{k.so_tien_duyet === null ? '–' : dong(k.so_tien_duyet)}</td>
                           <td>
@@ -377,7 +407,10 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                             ))}
                           </td>
                           <td className="hanh-dong">
-                            {ghiDuoc && (
+                            {ghiDuoc && k.nguoi_tao === toi?.id && (
+                              <span className="ghi-chu">Bạn nhập hộ, người khác duyệt</span>
+                            )}
+                            {ghiDuoc && k.nguoi_tao !== toi?.id && (
                               <button
                                 className={k.trang_thai === 'CHO_DUYET' ? '' : 'phu'}
                                 disabled={dangGui}
@@ -734,6 +767,124 @@ function FormQuyetToan({
       <button disabled={dangGui || !!thieu} onClick={() => void gui()}>
         {dangGui ? 'Đang lưu…' : 'Quyết toán'}
       </button>
+    </div>
+  )
+}
+
+// D7 BR-100: tài xế không tự ghi được (mất điện thoại…): Kế toán / Quản lý nhập hộ kèm ảnh chứng từ
+// và lý do; khoản vào chờ duyệt, người nhập không tự duyệt (máy chủ trả 403 BR-100)
+function FormNhapHo({
+  chuyenId,
+  onDong,
+  onXong,
+}: {
+  chuyenId: number
+  onDong: () => void
+  onXong: () => void
+}) {
+  const [loai, setLoai] = useState<LoaiChi>('CAU_DUONG')
+  const [soTien, setSoTien] = useState('')
+  const [soLit, setSoLit] = useState('')
+  const [ghiChu, setGhiChu] = useState('')
+  const [lyDo, setLyDo] = useState('')
+  const [anh, setAnh] = useState<File[]>([])
+  const [loi, setLoi] = useState('')
+  const [dangGui, setDangGui] = useState(false)
+
+  async function gui(e: FormEvent) {
+    e.preventDefault()
+    if (!anh.length) return setLoi('Cần ít nhất 1 ảnh chứng từ')
+    if (!lyDo.trim()) return setLoi('Cần ghi lý do nhập hộ')
+    setLoi('')
+    setDangGui(true)
+    try {
+      await nhapChiPhiHo(chuyenId, {
+        loai,
+        so_tien: Number(soTien),
+        so_lit: loai === 'DAU' ? soLit : undefined,
+        ghi_chu: ghiChu.trim(),
+        ly_do: lyDo.trim(),
+        anh: await Promise.all(anh.map(nenAnh)),
+      })
+      onXong()
+    } catch (err) {
+      setLoi(err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại')
+    } finally {
+      setDangGui(false)
+    }
+  }
+
+  return (
+    <div className="nen-mo" onClick={onDong}>
+      <form className="hop-thoai" onSubmit={gui} onClick={(e) => e.stopPropagation()}>
+        <h2>Nhập chi phí hộ tài xế</h2>
+        <p className="ghi-chu">
+          Khoản vào hàng chờ duyệt; người khác phải duyệt, bạn không tự duyệt.
+        </p>
+        <label>
+          Loại
+          <select value={loai} onChange={(e) => setLoai(e.target.value as LoaiChi)}>
+            {Object.entries(TEN_LOAI_CHI).map(([k, ten]) => (
+              <option key={k} value={k}>
+                {ten}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Số tiền (đ)
+          <input
+            required
+            type="number"
+            min={1}
+            value={soTien}
+            onChange={(e) => setSoTien(e.target.value)}
+          />
+        </label>
+        {loai === 'DAU' && (
+          <label>
+            Số lít
+            <input
+              required
+              type="number"
+              min={0.01}
+              step={0.01}
+              value={soLit}
+              onChange={(e) => setSoLit(e.target.value)}
+            />
+          </label>
+        )}
+        <label>
+          Ghi chú
+          <input
+            required
+            maxLength={500}
+            value={ghiChu}
+            onChange={(e) => setGhiChu(e.target.value)}
+          />
+        </label>
+        <label>
+          Lý do nhập hộ
+          <input required maxLength={300} value={lyDo} onChange={(e) => setLyDo(e.target.value)} />
+        </label>
+        <ChonTep
+          nhan="Ảnh chứng từ"
+          accept="image/jpeg,image/png"
+          multiple
+          onChange={(e) => setAnh([...(e.target.files ?? [])])}
+        />
+        {loi && (
+          <p role="alert" className="loi">
+            {loi}
+          </p>
+        )}
+        <div className="nut">
+          <button type="button" className="phu" disabled={dangGui} onClick={onDong}>
+            Thôi
+          </button>
+          <button disabled={dangGui}>{dangGui ? 'Đang lưu…' : 'Nhập hộ'}</button>
+        </div>
+      </form>
     </div>
   )
 }

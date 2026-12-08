@@ -18,6 +18,9 @@ export type KhoanChiQt = {
   trang_thai: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI'
   anh: number[]
   tao_luc: string
+  nguoi_tao?: number | null // D7 BR-100: không tự duyệt khoản mình nhập hộ
+  nhap_ho_boi?: string | null // review #139: khoản nhập hộ: ai nhập, lý do
+  ly_do_nhap_ho?: string | null
 }
 type DonQt = { id: number; ma_don: string; ten_khach: string; cuoc: number }
 export type BangQuyetToan = {
@@ -93,5 +96,26 @@ export const duyetChi = (id: number, so_tien_duyet: number, ly_do?: string) =>
   guiJson<KhoanChiQt>(`/api/chi-phi/${id}/duyet`, 'POST', { so_tien_duyet, ly_do: ly_do || null })
 export const tuChoiChi = (id: number, ly_do: string) =>
   guiJson<KhoanChiQt>(`/api/chi-phi/${id}/tu-choi`, 'POST', { ly_do })
+// D7 BR-100: Kế toán / Quản lý nhập chi phí hộ tài xế (ảnh, lý do bắt buộc); người khác duyệt
+export function nhapChiPhiHo(
+  chuyen_id: number,
+  vao: {
+    loai: string
+    so_tien: number
+    so_lit?: string
+    ghi_chu: string
+    ly_do: string
+    anh: Blob[]
+  },
+) {
+  const form = new FormData()
+  form.append('loai', vao.loai)
+  form.append('so_tien', String(vao.so_tien))
+  if (vao.so_lit) form.append('so_lit', vao.so_lit)
+  form.append('ghi_chu', vao.ghi_chu)
+  form.append('ly_do', vao.ly_do)
+  vao.anh.forEach((a, i) => form.append('anh', a, `chung-tu-${i + 1}.jpg`))
+  return goi<unknown>(`/api/chuyen/${chuyen_id}/chi-phi-ho`, { method: 'POST', body: form })
+}
 // Link ảnh có hạn 5 phút (NFR-SEC-04): lấy ngay lúc bấm xem
 export const linkAnh = (tep_id: number) => goi<{ url: string }>(`/api/tep/${tep_id}/link`)

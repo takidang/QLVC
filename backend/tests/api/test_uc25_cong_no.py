@@ -218,7 +218,7 @@ def test_uc25_ac8_theo_khach(client, db, cn):
 
 
 # AC9 – phân quyền
-@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE", "QUAN_LY"])
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE"])  # D7 BR-100: Quản lý làm được (test_d7_*)
 def test_uc25_ac9_khong_phai_ke_toan_khong_ghi(client, dang_nhap_voi, db, cn, vai_tro):
     dang_nhap_voi(vai_tro)
     assert ma(da_thu(client, [cn["pt"]["d4"]])) == (403, "KHONG_DU_QUYEN")

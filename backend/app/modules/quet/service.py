@@ -67,20 +67,34 @@ def quet(
     so_kien: int | None = None,
     tinh_trang_hang: str | None = None,
     ten_nguoi_ky_giu: str | None = None,
+    ho: tuple[int, str] | None = None,
 ) -> dict:
+    """`ho` = (chuyến, lý do): D7 BR-100 Điều phối / Quản lý xác nhận hộ khi tài xế không quét được. Không GPS,
+    không kiểm xe đang đứng ở kho nào; lý do và ảnh bắt buộc; lượt quét ghi người xác nhận."""
     ma = ma_don.strip().upper()
-    tai_xe_id = db.scalar(select(TaiXe.id).where(TaiXe.nguoi_dung_id == nd.id))
-    dong = db.execute(
+    q = (
         select(Ghep, Chuyen.tai_xe_id)
         .join(DonHang, DonHang.id == Ghep.don_hang_id)
         .join(Chuyen, Chuyen.id == Ghep.chuyen_id)
         # D6 BR-88: giao không được thì ghép hết hiệu lực ngay; quét lặp lại vẫn tìm ra lần ghép đó (BR-45)
         .where(DonHang.ma_don == ma, or_(Ghep.hieu_luc, Ghep.ket_qua == "THAT_BAI"))
         .order_by(Ghep.hieu_luc.desc(), Ghep.id.desc())
-    ).first()
-    # Mã không có, đơn chưa ghép, đơn của chuyến người khác: cùng một câu, không lộ đơn có tồn tại (BR-38, IDOR)
-    if dong is None or dong.tai_xe_id != tai_xe_id:
-        raise LoiNghiepVu("BR-38", "Đơn không thuộc chuyến của bạn", 403)
+    )
+    if ho is None:
+        tai_xe_id = db.scalar(select(TaiXe.id).where(TaiXe.nguoi_dung_id == nd.id))
+        dong = db.execute(q).first()
+        # Mã không có, đơn chưa ghép, đơn của chuyến người khác: cùng một câu, không lộ đơn có tồn tại (BR-38, IDOR)
+        if dong is None or dong.tai_xe_id != tai_xe_id:
+            raise LoiNghiepVu("BR-38", "Đơn không thuộc chuyến của bạn", 403)
+    else:
+        dong = db.execute(q.where(Chuyen.id == ho[0])).first()
+        if dong is None:
+            raise LoiNghiepVu("KHONG_TIM_THAY", f"Đơn {ma} không thuộc chuyến này", 404)
+        tai_xe_id = dong.tai_xe_id
+        if not ho[1].strip():
+            raise LoiNghiepVu("BR-100", "Xác nhận hộ cần ghi lý do", 422)
+        if not anh:
+            raise LoiNghiepVu("BR-100", "Xác nhận hộ cần ít nhất 1 ảnh", 422)
     g = dong.Ghep
 
     # Khóa chuyến dùng chung rồi đơn (kien-truc.md mục 6): kết thúc chuyến phải đợi lượt quét đang chạy;
@@ -104,10 +118,14 @@ def quet(
             ma_br, thong_diep, 409, chi_tiet=[{"ma": ma_br, "thong_diep": thong_diep, "trang_thai": d.trang_thai}]
         )
 
+    # BR-38, 98 kiểm điểm dừng của chuyến, không kiểm người bấm: xác nhận hộ cũng chỉ được ở kho xe đang đứng
+    # (review #139); hộ chỉ bỏ GPS và đếm kiện
     _o_kho(db, c, d, loai)
 
     ly_do = None
-    if loai == "LAY":
+    if loai == "LAY" and ho is not None:
+        pass  # xác nhận hộ: lý do hộ và ảnh thay cho đếm kiện, lý do kho (BR-39, 112)
+    elif loai == "LAY":
         if not anh:
             raise LoiNghiepVu("BR-39", "Quét lấy cần ít nhất 1 ảnh hàng", 422)
         if so_kien != d.so_kien:
@@ -127,10 +145,13 @@ def quet(
             raise LoiNghiepVu("BR-42", f"Báo {VIEC[loai].removeprefix('báo ')} cần ít nhất 1 ảnh", 422)
     if loai == "GIAO":
         ten_nguoi_nhan = unicodedata.normalize("NFC", ten_nguoi_nhan or "").strip()
-        thieu = [ten for ten, co in (("ảnh", anh), ("chữ ký", chu_ky), ("tên người nhận", ten_nguoi_nhan)) if not co]
+        can = (("ảnh", anh), ("tên người nhận", ten_nguoi_nhan)) + ((("chữ ký", chu_ky),) if ho is None else ())
+        thieu = [ten for ten, co in can if not co]  # xác nhận hộ: chữ ký không bắt buộc (người nhận có thể đã đi)
         if thieu:
             raise LoiNghiepVu("BR-41", f"Giao hàng cần có {', '.join(thieu)} của người nhận", 422)
-        if luu_tru.kiem_anh(chu_ky) != ".png":  # sai loại 400, quá 500 KB 413 (api.md 3.2: chữ ký PNG)
+        if (
+            chu_ky is not None and luu_tru.kiem_anh(chu_ky) != ".png"
+        ):  # sai loại 400, quá 500 KB 413 (api.md 3.2: chữ ký PNG)
             raise LoiNghiepVu("ANH_SAI_LOAI", "Chữ ký phải là ảnh PNG", 400)
         tinh_trang_hang = ten_nguoi_ky_giu = None
     elif loai == "GIAO_THAT_BAI":  # D6 BR-88: dỡ ngay tại kho, người của kho ký giữ
@@ -156,7 +177,7 @@ def quet(
         sang = "TRA_HANG"
     duoi = [luu_tru.kiem_anh(a) for a in anh]  # sai loại 400, quá 500 KB 413, trước khi ghi gì
 
-    canh_bao = [] if gps else ["THIEU_GPS"]  # BR-43: vẫn cho quét
+    canh_bao = [] if gps or ho else ["THIEU_GPS"]  # BR-43: vẫn cho quét; xác nhận hộ không có GPS
     lat, lng, chinh_xac = gps or (None, None, None)
     da_ghi: list[str] = []
     try:
@@ -167,11 +188,14 @@ def quet(
             lat=lat,
             lng=lng,
             do_chinh_xac_m=chinh_xac,
-            thieu_gps=gps is None,
+            thieu_gps=gps is None and ho is None,  # xác nhận hộ không gắn cờ thiếu GPS (đã ghi rõ là hộ)
             ly_do_id=ly_do.id if ly_do else None,
             ten_nguoi_nhan=ten_nguoi_nhan,
             tinh_trang_hang=tinh_trang_hang,
             ten_nguoi_ky_giu=ten_nguoi_ky_giu,
+            xac_nhan_ho=ho is not None,
+            nguoi_xac_nhan=nd.id if ho else None,
+            ly_do_xac_nhan_ho=ho[1].strip() if ho else None,
         )
         db.add(lq)
         db.flush()
@@ -183,7 +207,12 @@ def quet(
             db.add(Tep(luot_quet_id=lq.id, loai=loai_tep, duong_dan=da_ghi[-1], kich_thuoc=len(du_lieu)))
         db.add(
             LichSuTrangThai(
-                doi_tuong="DON", doi_tuong_id=d.id, tu=d.trang_thai, sang=sang, ly_do=ly_do and ly_do.ten, nguoi=nd.id
+                doi_tuong="DON",
+                doi_tuong_id=d.id,
+                tu=d.trang_thai,
+                sang=sang,
+                ly_do=f"Xác nhận hộ: {ho[1].strip()}" if ho else ly_do and ly_do.ten,
+                nguoi=nd.id,
             )
         )
         d.trang_thai = sang

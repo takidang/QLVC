@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy.orm import Session
@@ -14,6 +14,8 @@ from app.modules.quet.schemas import LoaiQuet, QuetRa
 
 # Cùng tiền tố trang tài xế (api.md 3.2) nhưng tách module, không đụng toi/ (UC-17, 18)
 router = APIRouter(prefix="/api/toi", tags=["quet"])
+router_ho = APIRouter(prefix="/api/chuyen", tags=["quet"])  # D7 xác nhận hộ
+LoaiHo = Literal["LAY", "GIAO"]
 TRUONG = {
     "ma_don",
     "loai",
@@ -68,3 +70,24 @@ def quet(
     return service.quet(
         db, nd, ma_don, loai, gps, du_lieu, ly_do_id, ky, ten_nguoi_nhan, so_kien, tinh_trang_hang, ten_nguoi_ky_giu
     )
+
+
+@router_ho.post("/{chuyen_id}/xac-nhan-ho", response_model=QuetRa)
+def xac_nhan_ho(
+    chuyen_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    nd: Annotated[NguoiDung, Depends(can_vai_tro("DIEU_PHOI"))],  # Quản lý kế thừa; tài xế dùng /api/toi/quet
+    ma_don: Annotated[str, Form(min_length=1, max_length=50)],
+    loai: Annotated[LoaiHo, Form()],
+    ly_do: Annotated[str, Form(max_length=300)] = "",
+    anh: Annotated[list[UploadFile] | None, File()] = None,
+    chu_ky: Annotated[UploadFile | None, File()] = None,
+    ten_nguoi_nhan: Annotated[str | None, Form(max_length=100)] = None,
+):
+    """D7 BR-100: tài xế không quét được (điện thoại hỏng…), Điều phối / Quản lý xác nhận hộ lấy / giao.
+    Lý do, ảnh bắt buộc; không GPS; lượt quét ghi `xac_nhan_ho` và người xác nhận."""
+    if len(anh or []) > SO_ANH_TOI_DA:
+        raise LoiNghiepVu("QUA_NHIEU_ANH", f"Tối đa {SO_ANH_TOI_DA} ảnh mỗi lần quét", 400)
+    du_lieu = [a.file.read(KICH_THUOC_TOI_DA + 1) for a in anh or []]
+    ky = chu_ky.file.read(KICH_THUOC_TOI_DA + 1) if chu_ky else None
+    return service.quet(db, nd, ma_don, loai, None, du_lieu, None, ky, ten_nguoi_nhan, ho=(chuyen_id, ly_do))

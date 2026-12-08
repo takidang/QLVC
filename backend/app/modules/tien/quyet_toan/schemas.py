@@ -50,6 +50,9 @@ class KhoanChiRa(BaseModel):
     trang_thai: str
     anh: list[int]  # id tệp, xem qua GET /api/tep/{id}/link
     tao_luc: datetime
+    nguoi_tao: int | None = None  # D7 BR-100
+    nhap_ho_boi: str | None = None  # tên người nhập hộ (review #139)
+    ly_do_nhap_ho: str | None = None
 
 
 class DonRa(BaseModel):

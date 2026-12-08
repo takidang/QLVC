@@ -157,7 +157,7 @@ Khi có nút đổi bộ màu trong Cài đặt, lựa chọn đã lưu của ng
 - Chung một bố cục: danh sách bên trái trong khung kính (chuyến chờ / đã quyết toán; khách còn nợ, nhiều nợ trước), bấm để mở chi tiết bên phải; dưới 1000 px danh sách lên trên.
 - **Quyết toán:** đầu chi tiết là mã + tuyến, biển số, tài xế; hàng số tóm tắt (doanh thu, chi phí đã duyệt kèm định mức, lương, lãi kèm dự kiến lúc chốt, chênh lệch tạm ứng); các khối Doanh thu, Chi phí so với định mức, Khoản chi tài xế khai (xét duyệt ngay trong dòng), Kết quả; form quyết toán trong khung riêng. Dòng tổng, dòng lãi trong bảng đậm.
 - **Công nợ:** hàng số tổng nợ chưa thu, số khoản, số khách còn nợ; khung khoản của khách có tab Chưa thu / Đã thu; form đánh dấu đã thu trong khung riêng.
-- Hành vi, quyền (Quản lý chỉ xem), câu lỗi giữ nguyên như Kiệt làm.
+- Hành vi, câu lỗi giữ nguyên như Kiệt làm. Quyền: từ D7 (BR-100) Quản lý làm được như Kế toán; khoản do chính mình nhập hộ thì không hiện nút Xét (người khác duyệt).
 
 ## Thư viện giao diện (Tài đồng ý cài 12/11/2026)
 

@@ -166,6 +166,10 @@ class LuotQuet(Base):
     # D6 BR-88: giao không được thì dỡ tại kho, người của kho ký giữ (chữ ký là TEP CHU_KY)
     tinh_trang_hang: Mapped[str | None] = mapped_column(String(300))
     ten_nguoi_ky_giu: Mapped[str | None] = mapped_column(String(100))
+    # D7 BR-100: tài xế không quét được, Điều phối / Quản lý xác nhận hộ (lý do, ảnh; không GPS)
+    xac_nhan_ho: Mapped[bool] = mapped_column(default=False, server_default="false")
+    nguoi_xac_nhan: Mapped[int | None] = mapped_column(ForeignKey("nguoi_dung.id"))
+    ly_do_xac_nhan_ho: Mapped[str | None] = mapped_column(String(300))
 
 
 class DoanhThuGhiSau(Base):

@@ -218,7 +218,7 @@ def test_uc03_ac9_du_lieu_sai(client, dang_nhap_voi, xe_id, thang, so_tien, mong
     assert client.put(f"/api/xe/{xe_id}/chi-phi-co-dinh/{thang}", json={"so_tien": so_tien}).status_code == mong_doi
 
 
-@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "QUAN_LY", "TAI_XE"])
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE"])  # D7 BR-100: Quản lý kế thừa Kế toán
 def test_uc03_ac9_chi_ke_toan_duoc_nhap(client, dang_nhap_voi, xe_id, vai_tro):
     dang_nhap_voi(vai_tro)
     url = f"/api/xe/{xe_id}/chi-phi-co-dinh/2026-10"

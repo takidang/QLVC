@@ -198,8 +198,11 @@ def _dong_thoi_gian(db: Session, c: Chuyen, ghep: list[tuple[Ghep, DonHang]]) ->
     if theo_ghep:
         for lq in db.scalars(select(LuotQuet).where(LuotQuet.ghep_id.in_(theo_ghep))):
             gps = " · thiếu GPS" if lq.thieu_gps else ""
-            cau = f"{TEN_QUET[lq.loai]} đơn {theo_ghep[lq.ghep_id]}{gps}"
-            su_kien.append({"luc": lq.thoi_gian, "loai": "QUET", "noi_dung": cau})
+            # D7 BR-100: lượt Điều phối / Quản lý xác nhận hộ hiện rõ, kèm lý do và người xác nhận
+            ho = f" · xác nhận hộ: {lq.ly_do_xac_nhan_ho}" if lq.xac_nhan_ho else ""
+            cau = f"{TEN_QUET[lq.loai]} đơn {theo_ghep[lq.ghep_id]}{gps}{ho}"
+            nguoi = ten.get(lq.nguoi_xac_nhan) if lq.xac_nhan_ho else None
+            su_kien.append({"luc": lq.thoi_gian, "loai": "QUET", "noi_dung": cau, "nguoi": nguoi})
     for sc in db.scalars(select(SuCo).where(SuCo.chuyen_id == c.id)):
         cau = f"Sự cố {sc.loai}" + (f": {sc.ghi_chu}" if sc.ghi_chu else "")
         su_kien.append({"luc": sc.luc, "loai": "SU_CO", "noi_dung": cau})

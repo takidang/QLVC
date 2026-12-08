@@ -28,6 +28,7 @@ from app.modules.goi_y.router import router as goi_y_router
 from app.modules.goi_y.router import router_ngay as du_doan_tre_router
 from app.modules.nguoi_dung.router import router as nguoi_dung_router
 from app.modules.quet.router import router as quet_router
+from app.modules.quet.router import router_ho as xac_nhan_ho_router
 from app.modules.su_co.router import router as bao_su_co_router
 from app.modules.tep.router import router as tep_router
 from app.modules.thong_bao.router import router as thong_bao_router
@@ -67,6 +68,7 @@ app.include_router(nguoi_dung_router)
 app.include_router(nut_router)
 app.include_router(phu_xe_router)
 app.include_router(quet_router)
+app.include_router(xac_nhan_ho_router)
 app.include_router(quyet_toan_router)
 app.include_router(su_co_router)
 app.include_router(tai_xe_router)
