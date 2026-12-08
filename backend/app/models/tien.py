@@ -22,6 +22,7 @@ class ChiPhi(Base):
     trang_thai: Mapped[str] = mapped_column(String(20), default="CHO_DUYET")  # CHO_DUYET|DA_DUYET|TU_CHOI
     nguoi_tao: Mapped[int] = mapped_column(ForeignKey("nguoi_dung.id"))
     nguoi_duyet: Mapped[int | None] = mapped_column(ForeignKey("nguoi_dung.id"))
+    ly_do_nhap_ho: Mapped[str | None] = mapped_column(String(300))  # D7 BR-100: có khi Kế toán / Quản lý nhập hộ
     tao_luc: Mapped[datetime] = luc_tao()
 
 

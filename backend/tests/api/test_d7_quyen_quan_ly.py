@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from app.main import app
 from app.models import ChiPhi, LuotQuet, NhatKyTien, PhaiThu
+from tests.api.test_d3_toi_roi_kho import dat, dc, dung_o  # noqa: F401
 from tests.api.test_uc17_xem_chuyen import kb  # noqa: F401
 from tests.api.test_uc19_quet_lay import JPG, ch, quet, trang_thai  # noqa: F401
 from tests.api.test_uc20_quet_giao import gh, giao  # noqa: F401
@@ -73,7 +74,14 @@ def test_d7_ac2_nhap_ho_khong_tu_duyet(client, db, qt, nguoi_nhap):
     qt["dang_nhap_voi"](khac)  # người khác duyệt được
     assert duyet(client, cp_id, 45000).status_code == 200
     bang = client.get(f"/api/chuyen/{qt['id']}/quyet-toan").json()
-    assert next(k for k in bang["khoan"] if k["id"] == cp_id)["nguoi_tao"] == nd.id
+    k = next(k for k in bang["khoan"] if k["id"] == cp_id)
+    # Review #139: người duyệt thấy khoản này là nhập hộ, ai nhập, lý do; khoản tài xế tự khai thì không
+    assert (k["nguoi_tao"], k["nhap_ho_boi"], k["ly_do_nhap_ho"]) == (
+        nd.id,
+        nd.ho_ten,
+        "Tài xế mất điện thoại, nộp hóa đơn giấy",
+    )
+    assert all(x["nhap_ho_boi"] is None for x in bang["khoan"] if x["id"] != cp_id)
 
 
 @pytest.mark.parametrize(
@@ -171,3 +179,21 @@ def test_d7_ac5_khong_co_api_xoa_lich_su():
     duyệt của tài xế (đã ghi nhật ký XOA)."""
     xoa = sorted(p for p, ham in app.openapi()["paths"].items() if "delete" in ham)
     assert xoa == ["/api/auth/anh-dai-dien", "/api/toi/chi-phi/{chi_phi_id}"]
+
+
+def test_d7_ac4_xac_nhan_ho_chi_o_kho_xe_dang_dung(client, db, dc, dang_nhap_voi):
+    """Review #139: xác nhận hộ vẫn kiểm điểm dừng của chuyến (BR-38): xe còn ở Long An thì không giao hộ được đơn
+    giao ở Cần Thơ (không sinh công nợ); xe tới Cần Thơ thì được."""
+    dat(db, dc["d1"], "DA_LAY")  # Đ1 giao ở Cần Thơ
+    dung_o(db, dc["cid"], "Long An")
+    dang_nhap_voi("QUAN_LY")
+    r = xac_nhan_ho(client, dc["cid"], ma="DH-0001", loai="GIAO", ten_nguoi_nhan="Thủ kho Cần Thơ")
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-38"), r.text
+    assert "Cần Thơ" in r.json()["thong_diep"] and "Long An" in r.json()["thong_diep"]
+    assert trang_thai(db, dc["d1"]) == "DA_LAY"
+    assert db.scalar(select(func.count()).select_from(PhaiThu)) == 0
+    assert db.scalar(select(func.count()).select_from(LuotQuet)) == 0
+
+    dung_o(db, dc["cid"], "Cần Thơ")
+    r = xac_nhan_ho(client, dc["cid"], ma="DH-0001", loai="GIAO", ten_nguoi_nhan="Thủ kho Cần Thơ")
+    assert (r.status_code, r.json()["trang_thai"]) == (200, "DA_GIAO"), r.text

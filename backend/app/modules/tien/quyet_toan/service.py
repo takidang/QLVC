@@ -78,7 +78,9 @@ def _anh(db: Session, chi_phi_ids: list[int]) -> dict[int, list[int]]:
     return ra
 
 
-def _khoan_ra(cp: ChiPhi, anh: list[int]) -> dict:
+def _khoan_ra(db: Session, cp: ChiPhi, anh: list[int]) -> dict:
+    # Review #139: khoản nhập hộ ghi người nhập và lý do, để người duyệt soát kỹ (BR-100)
+    nhap_ho = db.get(NguoiDung, cp.nguoi_tao).ho_ten if cp.ly_do_nhap_ho else None
     return {
         "id": cp.id,
         "loai": cp.loai,
@@ -90,6 +92,8 @@ def _khoan_ra(cp: ChiPhi, anh: list[int]) -> dict:
         "anh": anh,
         "tao_luc": cp.tao_luc,
         "nguoi_tao": cp.nguoi_tao,  # D7: giao diện ẩn nút Duyệt với khoản do chính mình nhập hộ
+        "nhap_ho_boi": nhap_ho,
+        "ly_do_nhap_ho": cp.ly_do_nhap_ho,
     }
 
 
@@ -131,7 +135,7 @@ def duyet(db: Session, chi_phi_id: int, so_tien_duyet: int, ly_do: str | None, n
     cp.trang_thai, cp.so_tien_duyet, cp.nguoi_duyet = "DA_DUYET", so_tien_duyet, nd.id
     _nhat_ky(db, "chi_phi", cp.id, "DUYET", cu, _gia_tri(cp), ly_do or "Duyệt đúng số khai", nd)
     db.commit()
-    return _khoan_ra(cp, _anh(db, [cp.id]).get(cp.id, []))
+    return _khoan_ra(db, cp, _anh(db, [cp.id]).get(cp.id, []))
 
 
 def tu_choi(db: Session, chi_phi_id: int, ly_do: str, nd: NguoiDung) -> dict:
@@ -143,7 +147,7 @@ def tu_choi(db: Session, chi_phi_id: int, ly_do: str, nd: NguoiDung) -> dict:
     cp.trang_thai, cp.so_tien_duyet, cp.nguoi_duyet = "TU_CHOI", None, nd.id
     _nhat_ky(db, "chi_phi", cp.id, "TU_CHOI", cu, "TU_CHOI", ly_do, nd)
     db.commit()
-    return _khoan_ra(cp, _anh(db, [cp.id]).get(cp.id, []))
+    return _khoan_ra(db, cp, _anh(db, [cp.id]).get(cp.id, []))
 
 
 # ---------- Bảng quyết toán (bước 1, 3) ----------
@@ -245,7 +249,7 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None, luong_px_tay: in
         "km": km,
         "dau_tham_khao_lit": dau_tk,
         "dau_thuc_te_lit": sum((k.so_lit or Decimal(0) for k in duyet if k.loai == "DAU"), Decimal(0)),
-        "khoan": [_khoan_ra(k, anh.get(k.id, [])) for k in khoan],
+        "khoan": [_khoan_ra(db, k, anh.get(k.id, [])) for k in khoan],
         "so_cho_duyet": sum(k.trang_thai == "CHO_DUYET" for k in khoan),
         "luong_chot": luong_chot,
         "luong_tai_xe": luong,

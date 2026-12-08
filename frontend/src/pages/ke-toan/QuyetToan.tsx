@@ -384,7 +384,14 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                             {TEN_LOAI_CHI[k.loai]}
                             {k.so_lit !== null && ` · ${lit(k.so_lit)}`}
                           </td>
-                          <td>{k.ghi_chu}</td>
+                          <td>
+                            {k.ghi_chu}
+                            {k.nhap_ho_boi && (
+                              <small className="nhap-ho">
+                                Nhập hộ bởi {k.nhap_ho_boi}: {k.ly_do_nhap_ho}
+                              </small>
+                            )}
+                          </td>
                           <td>{dong(k.so_tien_khai)}</td>
                           <td>{k.so_tien_duyet === null ? '–' : dong(k.so_tien_duyet)}</td>
                           <td>

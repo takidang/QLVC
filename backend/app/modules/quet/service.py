@@ -118,8 +118,9 @@ def quet(
             ma_br, thong_diep, 409, chi_tiet=[{"ma": ma_br, "thong_diep": thong_diep, "trang_thai": d.trang_thai}]
         )
 
-    if ho is None:
-        _o_kho(db, c, d, loai)
+    # BR-38, 98 kiểm điểm dừng của chuyến, không kiểm người bấm: xác nhận hộ cũng chỉ được ở kho xe đang đứng
+    # (review #139); hộ chỉ bỏ GPS và đếm kiện
+    _o_kho(db, c, d, loai)
 
     ly_do = None
     if loai == "LAY" and ho is not None:

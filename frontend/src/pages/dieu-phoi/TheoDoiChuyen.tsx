@@ -248,7 +248,17 @@ function XacNhanHo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet) =
   const [anh, setAnh] = useState<File[]>([])
   const [loi, setLoi] = useState('')
   const [dangGui, setDangGui] = useState(false)
-  const cho = c.don.filter((d) => d.trang_thai === 'DA_GHEP' || d.trang_thai === 'DA_LAY')
+  // Review #139: chỉ đơn có việc ở kho xe đang đứng (đã "Đã tới kho", chưa "Rời kho"), như tài xế quét (BR-38)
+  const dangDung = c.diem_dung?.find((p) => p.toi_luc && !p.roi_luc)
+  const khoViec = (x: (typeof c.don)[number]) =>
+    x.trang_thai === 'DA_LAY' ? x.nut_giao_id : (x.nut_giu_id ?? x.nut_lay_id)
+  const cho = dangDung
+    ? c.don.filter(
+        (x) =>
+          (x.trang_thai === 'DA_GHEP' || x.trang_thai === 'DA_LAY') &&
+          khoViec(x) === dangDung.nut_id,
+      )
+    : []
   const d = cho.find((x) => String(x.id) === donId)
   const loai = d?.trang_thai === 'DA_LAY' ? 'GIAO' : 'LAY'
 
@@ -273,21 +283,25 @@ function XacNhanHo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet) =
       setAnh([])
       onDoi(await chiTietChuyen(c.id))
     } catch (err) {
-      setLoi(
-        err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại',
-      )
+      setLoi(err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại')
     } finally {
       setDangGui(false)
     }
   }
 
-  if (!cho.length) return null
   if (!mo)
     return (
       <p>
-        <button className="phu" onClick={() => setMo(true)}>
+        <button className="phu" disabled={!cho.length} onClick={() => setMo(true)}>
           Xác nhận hộ
-        </button>
+        </button>{' '}
+        {!cho.length && (
+          <small className="ghi-chu">
+            {dangDung
+              ? `Kho ${dangDung.nut} không còn đơn chờ lấy / giao`
+              : 'Chỉ xác nhận hộ khi xe đang ở kho (đã bấm "Đã tới kho")'}
+          </small>
+        )}
       </p>
     )
   return (
@@ -299,7 +313,7 @@ function XacNhanHo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet) =
           <option value="">– chọn –</option>
           {cho.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.ma_don} · {x.trang_thai === 'DA_LAY' ? 'giao' : 'lấy'}
+              {x.ma_don} · {x.trang_thai === 'DA_LAY' ? 'giao' : 'lấy'} ở kho {dangDung?.nut}
             </option>
           ))}
         </select>

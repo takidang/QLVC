@@ -125,10 +125,12 @@ def ghi_ho(
     ly_do = _chuan(ly_do)
     if not ly_do:
         raise LoiNghiepVu("BR-100", "Nhập chi phí hộ cần ghi lý do", 422)
-    return _tao(db, nd, c, loai, so_tien, so_lit, ghi_chu, anh, f"Nhập hộ chi phí chuyến {c.ma_chuyen}: {ly_do}")
+    return _tao(db, nd, c, loai, so_tien, so_lit, ghi_chu, anh, f"Nhập hộ chi phí chuyến {c.ma_chuyen}: {ly_do}", ly_do)
 
 
-def _tao(db, nd, c: Chuyen, loai, so_tien, so_lit, ghi_chu, anh: list[bytes], ly_do_nhat_ky: str) -> dict:
+def _tao(
+    db, nd, c: Chuyen, loai, so_tien, so_lit, ghi_chu, anh: list[bytes], ly_do_nhat_ky: str, ly_do_ho: str | None = None
+) -> dict:
     _kiem_ghi_duoc(c, "ghi")
     ghi_chu = _chuan(ghi_chu)
     _kiem_br54(loai, so_lit, ghi_chu, bool(anh))
@@ -136,7 +138,15 @@ def _tao(db, nd, c: Chuyen, loai, so_tien, so_lit, ghi_chu, anh: list[bytes], ly
 
     da_ghi: list[str] = []
     try:
-        cp = ChiPhi(chuyen_id=c.id, loai=loai, so_tien_khai=so_tien, so_lit=so_lit, ghi_chu=ghi_chu, nguoi_tao=nd.id)
+        cp = ChiPhi(
+            chuyen_id=c.id,
+            loai=loai,
+            so_tien_khai=so_tien,
+            so_lit=so_lit,
+            ghi_chu=ghi_chu,
+            nguoi_tao=nd.id,
+            ly_do_nhap_ho=ly_do_ho,  # review #139: người duyệt thấy khoản nhập hộ, ai nhập, vì sao
+        )
         db.add(cp)
         db.flush()
         for du_lieu, du in zip(anh, duoi, strict=True):

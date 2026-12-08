@@ -28,9 +28,14 @@ Quản lý đã kế thừa quyền Điều phối; 0.6 cho Quản lý thêm quy
 
 ## Ghi chú triển khai
 - Migration `b3e7c1d9f482` (sau D6 `a8d2f5c7e913`): `luot_quet.xac_nhan_ho`, `nguoi_xac_nhan`, `ly_do_xac_nhan_ho`.
-- `can_vai_tro`: có `DIEU_PHOI` hoặc `KE_TOAN` thì thêm `QUAN_LY`. Bốn test cũ khẳng định Quản lý 403 (UC-03, 23, 24, 25) bỏ `QUAN_LY` khỏi danh sách cấm.
+- `can_vai_tro`: có `DIEU_PHOI` hoặc `KE_TOAN` thì thêm `QUAN_LY`. Năm test cũ khẳng định Quản lý 403 (UC-01, 03, 23, 24, 25) bỏ `QUAN_LY` khỏi danh sách cấm.
 - Nhập hộ: `POST /api/chuyen/{id}/chi-phi-ho` dùng chung phần ghi của UC-21 (`chi_phi.service._tao`), thêm lý do; cấm tự duyệt kiểm ở `quyet_toan.service.duyet / tu_choi` (`nguoi_tao == người duyệt` → 403 `BR-100`). Khoản tài xế khai thì `nguoi_tao` là tài xế, không ảnh hưởng.
-- Xác nhận hộ: `POST /api/chuyen/{id}/xac-nhan-ho` gọi lại `quet.service.quet(..., ho=(chuyến, lý do))`: bỏ GPS, bỏ kiểm xe ở kho (BR-112) và đếm kiện; giao hộ chữ ký không bắt buộc (người nhận có thể đã đi), tên người nhận vẫn bắt buộc.
+- Xác nhận hộ: `POST /api/chuyen/{id}/xac-nhan-ho` gọi lại `quet.service.quet(..., ho=(chuyến, lý do))`: bỏ GPS, bỏ lý do kho chưa nhận hàng (BR-112) và đếm kiện; giao hộ chữ ký không bắt buộc (người nhận có thể đã đi), tên người nhận vẫn bắt buộc.
+- Sửa theo review #139 (Tài):
+  - Xác nhận hộ **vẫn kiểm xe đang đứng ở kho của việc** (BR-38, 98: điểm dừng của chuyến, không phải chỗ người bấm). Đơn ở kho khác → 422 BR-38, không đổi trạng thái, không sinh công nợ. Ô chọn đơn chỉ liệt kê đơn ở kho xe đang đứng, ghi tên kho; xe chưa "Đã tới kho" thì nút Xác nhận hộ khóa kèm ghi chú.
+  - **Giới hạn:** chưa có "tới kho hộ / rời kho hộ". Điện thoại tài xế hỏng giữa đường (chưa bấm được "Đã tới kho" ở kho tiếp theo) thì Điều phối chưa xác nhận hộ được ở kho đó; tài xế đăng nhập máy khác để bấm tới / rời kho.
+  - Chi phí nhập hộ lưu `chi_phi.ly_do_nhap_ho` (migration `d8f1b3a5c726`, chép lý do từ nhật ký tiền cho khoản cũ). Bảng quyết toán trả `nhap_ho_boi`, `ly_do_nhap_ho`; màn duyệt hiện "Nhập hộ bởi … : lý do" dưới ghi chú.
+  - Migration D7 `b3e7c1d9f482` nối sau `c4e9a2b6d815` (sửa review #138).
 - Khóa Quản lý cuối đã có từ UC-02 (`QUAN_LY_CUOI`), không làm thêm.
 
 ## Truy vết và kết quả

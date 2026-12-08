@@ -1,7 +1,7 @@
 """D7: lượt quét xác nhận hộ khi tài xế không quét được (BR-100).
 
 Revision ID: b3e7c1d9f482
-Revises: a8d2f5c7e913
+Revises: c4e9a2b6d815
 Create Date: 2026-12-09 09:00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b3e7c1d9f482"
-down_revision: Union[str, Sequence[str], None] = "a8d2f5c7e913"
+down_revision: Union[str, Sequence[str], None] = "c4e9a2b6d815"  # sau migration sửa review #138
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -19,6 +19,8 @@ export type KhoanChiQt = {
   anh: number[]
   tao_luc: string
   nguoi_tao?: number | null // D7 BR-100: không tự duyệt khoản mình nhập hộ
+  nhap_ho_boi?: string | null // review #139: khoản nhập hộ: ai nhập, lý do
+  ly_do_nhap_ho?: string | null
 }
 type DonQt = { id: number; ma_don: string; ten_khach: string; cuoc: number }
 export type BangQuyetToan = {
