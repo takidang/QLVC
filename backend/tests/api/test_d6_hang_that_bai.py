@@ -140,6 +140,28 @@ def test_d6_ac6_giao_lai_ngay_khi_chuyen_con_chay(client, db, gh, dang_nhap_voi)
     assert (d.trang_thai, d.nut_giu_id, d.cuoc_tinh) == ("CHO_GHEP", nut(db, "Cần Thơ"), gh["d1"].cuoc_tinh)
 
 
+def test_d6_lich_trinh_chuyen_cu_giu_nguyen(client, db, gh, dang_nhap_voi):
+    """Review #138: giao không được (đơn có kho giữ) rồi trả hàng (đơn đổi chiều) không viết lại lịch trình C01."""
+    tuyen_ve(db)
+    url = f"/api/chuyen/{gh['c01'].id}"
+
+    def viec_d1():
+        return sorted((p["viec"], p["nut"]) for p in client.get(url).json()["lich_trinh"] if p["ma_don"] == "DH-0001")
+
+    dang_nhap_voi("DIEU_PHOI")
+    truoc = viec_d1()
+    assert truoc == [("GIAO", "Cần Thơ"), ("LAY", "TP.HCM")]
+    dang_nhap(client)
+    assert bao_giao_khong_duoc(client).status_code == 200
+    dang_nhap_voi("DIEU_PHOI")
+    assert viec_d1() == truoc  # không thêm "Nhận ở Cần Thơ"
+    lq = db.scalar(select(LuotQuet).where(LuotQuet.loai == "GIAO_THAT_BAI"))
+    db.add(LuotQuet(ghep_id=lq.ghep_id, tai_xe_id=lq.tai_xe_id, loai="LAY"))  # gh đặt DA_LAY thẳng, không quét lấy
+    db.commit()
+    assert tra_hang(client, gh["d1"].id).status_code == 200
+    assert viec_d1() == truoc  # không thành "Giao ở TP.HCM"
+
+
 # ---------- AC7: trả hàng đổi chiều (BR-40, 90) ----------
 
 
@@ -221,6 +243,7 @@ def test_d6_ac9_ghi_sau_sau_quyet_toan(client, db, qt, dang_nhap_voi):
     d = tu_choi_d1(db, qt)
     duyet_het(client, qt)
     assert quyet_toan(client, qt["id"], **CONG_TY_TRA, luc_xu_ly=gio(-60)).status_code == 200
+    truoc = client.get(f"/api/chuyen/{qt['id']}/quyet-toan").json()
     dp = dang_nhap_voi("DIEU_PHOI")
     assert kho_nhan_lai(client, d.id).status_code == 200  # TC6-BR113-01
     gs = db.scalar(select(DoanhThuGhiSau))
@@ -231,6 +254,9 @@ def test_d6_ac9_ghi_sau_sau_quyet_toan(client, db, qt, dang_nhap_voi):
     bang = client.get(f"/api/chuyen/{qt['id']}/quyet-toan").json()
     assert (bang["doanh_thu"], bang["lai"], bang["lai_hien_thi"]) == (2240000, 590000, 590000 + 2997000)
     assert [(g["ma_don"], g["so_tien"]) for g in bang["doanh_thu_ghi_sau"]] == [(d.ma_don, 2997000)]
+    # Review #138: lãi dự kiến lúc chốt và lý do chênh lệch (có dòng Đ1 giao thất bại) như lúc khóa sổ
+    assert (bang["lai_du_kien"], bang["ly_do_lech"]) == (truoc["lai_du_kien"], truoc["ly_do_lech"])
+    assert f"Đơn {d.ma_don} giao thất bại" in [x["mo_ta"] for x in bang["ly_do_lech"]]
 
 
 def test_d6_ac9_ghi_sau_vao_thang_giao(client, db, qt, dang_nhap_voi, monkeypatch):

@@ -101,7 +101,14 @@ export default function TongQuan({ ketToan = false }: { ketToan?: boolean }) {
         <SoLieu
           nhan="Doanh thu"
           so={t?.doanh_thu}
-          phu={t ? `${t.so_chuyen} chuyến đã quyết toán` : undefined}
+          phu={
+            t
+              ? `${t.so_chuyen} chuyến đã quyết toán` +
+                (t.doanh_thu_ghi_sau
+                  ? ` · gồm ghi sau ${t.doanh_thu_ghi_sau.toLocaleString('vi-VN')} đ`
+                  : '')
+              : undefined
+          }
         />
         <SoLieu nhan="Chi phí chuyến" so={t?.tong_chi} />
         <SoLieu nhan="Lương tài xế" so={t?.luong_tai_xe} />

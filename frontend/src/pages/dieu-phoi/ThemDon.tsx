@@ -9,7 +9,7 @@ import {
   type GoiYDon,
   type GoiYThem,
 } from '../../api/chuyen'
-import { kemMaBr, LoiApi } from '../../api/goi'
+import { LoiApi } from '../../api/goi'
 
 const gio = (iso: string) =>
   new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -23,7 +23,7 @@ const ngayGio = (iso: string) =>
 const so = (s: string) => Number(s).toLocaleString('vi-VN')
 
 const loiCua = (e: unknown) =>
-  e instanceof LoiApi ? kemMaBr(e.message, e.ma) : 'Không gửi được, kiểm tra mạng rồi thử lại'
+  e instanceof LoiApi ? e.message : 'Không gửi được, kiểm tra mạng rồi thử lại'
 
 // Story D3 (Điều phối): điểm dừng (tới / rời, trễ BR-73), tải hiện tại (BR-97) và thêm đơn khi xe đang ở kho
 // (BR-79…82): gợi ý, "Không thêm" (BR-80), lý do khi có cảnh báo trễ, gỡ đơn thêm chưa lấy (BR-99)

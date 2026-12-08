@@ -2,7 +2,7 @@ import secrets
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -158,7 +158,8 @@ def truy_van_don():
     return (
         select(*_CHON)
         .join(KhachHang, KhachHang.id == DonHang.khach_hang_id)
-        .join(NutLay, NutLay.id == DonHang.nut_lay_id)
+        # D6 BR-90: đơn trả lấy ở kho đang giữ (review #138: danh sách hiện "kho giữ → kho gửi", không "gửi → gửi")
+        .join(NutLay, NutLay.id == func.coalesce(case((DonHang.chieu_tra, DonHang.nut_giu_id)), DonHang.nut_lay_id))
         .join(NutGiao, NutGiao.id == DonHang.nut_giao_id)
     )
 

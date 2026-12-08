@@ -94,7 +94,10 @@ def kb(db):
         db.add(c)
         db.flush()
         for d in ds:
-            db.add(Ghep(chuyen_id=c.id, don_hang_id=d.id, **ghep_them))
+            # kho lấy, giao chép lúc ghép như service.ghep_moi (review #138)
+            db.add(
+                Ghep(chuyen_id=c.id, don_hang_id=d.id, nut_lay_id=d.nut_lay_id, nut_giao_id=d.nut_giao_id, **ghep_them)
+            )
         db.flush()
         return c
 

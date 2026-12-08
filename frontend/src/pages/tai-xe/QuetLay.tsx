@@ -298,7 +298,7 @@ export function KhongLay({
               onChange={(e) => setNguoiKy(e.target.value)}
             />
           </label>
-          <KyTen onKy={setOKy} />
+          <KyTen onKy={setOKy} nguoi="Người của kho" />
         </>
       )}
       {loi && (

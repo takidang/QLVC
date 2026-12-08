@@ -179,15 +179,15 @@ def hieu_suat_xe(db: Session, thang: str) -> dict:
     ):
         thu_tu[tid][nid] = tt
     don_cua: dict[int, list[DonGhep]] = defaultdict(list)
-    for cid, d in db.execute(
-        select(Ghep.chuyen_id, DonHang)
+    for cid, d, g_lay, g_giao in db.execute(
+        select(Ghep.chuyen_id, DonHang, Ghep.nut_lay_id, Ghep.nut_giao_id)
         .join(DonHang, DonHang.id == Ghep.don_hang_id)
         .where(Ghep.chuyen_id.in_(ids), or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
     ):
         tt = thu_tu[tuyen_cua[cid]]
-        # Đơn ghép lại (BR-69) nhận ở kho đang giữ: lấy kho nào thuộc tuyến của chuyến này
-        lay = d.nut_lay_id if d.nut_lay_id in tt else d.nut_giu_id
-        don_cua[cid].append(DonGhep(d.id, d.ma_don, d.kg, d.m3, lay, d.nut_giao_id, d.han_giao))
+        # Kho lấy, giao lúc ghép (review #138); ghép cũ chưa có thì: đơn ghép lại (BR-69) nhận ở kho đang giữ
+        lay = g_lay or (d.nut_lay_id if d.nut_lay_id in tt else d.nut_giu_id)
+        don_cua[cid].append(DonGhep(d.id, d.ma_don, d.kg, d.m3, lay, g_giao or d.nut_giao_id, d.han_giao))
     hang = {cid: tai_lon_nhat(don, thu_tu[tuyen_cua[cid]]) for cid, don in don_cua.items()}
     lit = dict(
         db.execute(
