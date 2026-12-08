@@ -41,9 +41,15 @@ def giao(client, ma="DH-0001", anh=(JPG,), ky=PNG, ten=TEN, gps=GPS, loai="GIAO"
     return client.post("/api/toi/quet", data=data, files=files or None)
 
 
-def bao_giao_khong_duoc(client, ma="DH-0001", anh=(JPG,), ly_do_id=LY_DO_GIAO):
-    them = {} if ly_do_id is None else {"ly_do_id": ly_do_id}
-    return giao(client, ma, anh=anh, ky=None, ten=None, loai="GIAO_THAT_BAI", **them)
+KY_GIU = {"tinh_trang_hang": "Thùng móp, hàng bể", "ten_nguoi_ky_giu": "Thủ kho Cần Thơ"}  # D6 BR-88
+
+
+def bao_giao_khong_duoc(client, ma="DH-0001", anh=(JPG,), ly_do_id=LY_DO_GIAO, ky=PNG, **ky_giu):
+    """D6 BR-88: giao không được thì dỡ tại kho, người của kho ký giữ (mặc định đủ; truyền để thiếu)."""
+    them = ({} if ly_do_id is None else {"ly_do_id": ly_do_id}) | {
+        k: v for k, v in (KY_GIU | ky_giu).items() if v is not None
+    }
+    return giao(client, ma, anh=anh, ky=ky, ten=None, loai="GIAO_THAT_BAI", **them)
 
 
 def phai_thu(db) -> list[tuple]:
@@ -179,14 +185,19 @@ def test_uc20_ac6_giao_khong_duoc(client, db, gh):
     assert r.json() == {"ma_don": "DH-0001", "trang_thai": "THAT_BAI", "canh_bao": [], "lap_lai": False}
     (lq,) = luot(db, gh["d1"])
     assert (lq.loai, lq.ly_do_id, lq.ten_nguoi_nhan) == ("GIAO_THAT_BAI", LY_DO_GIAO, None)
-    assert db.scalars(select(Tep.loai).where(Tep.luot_quet_id == lq.id)).all() == ["ANH"]
+    assert db.scalars(select(Tep.loai).where(Tep.luot_quet_id == lq.id)).all() == ["ANH", "CHU_KY"]  # D6 BR-88
+    assert (lq.tinh_trang_hang, lq.ten_nguoi_ky_giu) == ("Thùng móp, hàng bể", "Thủ kho Cần Thơ")
     ly_do = db.scalar(
         select(LichSuTrangThai.ly_do).where(
             LichSuTrangThai.doi_tuong_id == gh["d1"].id, LichSuTrangThai.sang == "THAT_BAI"
         )
     )
     assert ly_do == "Người nhận vắng"
-    assert tuple(ghep_cua(db, gh["d1"])) == ("THAT_BAI", False, True)
+    # D6 BR-88: hàng dỡ tại kho nhận, ghép hết hiệu lực ngay (trước 0.6: còn hiệu lực tới khi kết thúc chuyến)
+    g = db.execute(select(Ghep.ket_qua, Ghep.giao_tre, Ghep.hieu_luc).where(Ghep.don_hang_id == gh["d1"].id)).one()
+    assert tuple(g) == ("THAT_BAI", False, False)
+    db.refresh(gh["d1"])
+    assert gh["d1"].nut_giu_id == gh["d1"].nut_giao_id
     assert phai_thu(db) == []
 
 

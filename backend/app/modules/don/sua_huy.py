@@ -4,7 +4,7 @@ kiểm lại cả chuyến (BR-67). Tách khỏi `don/service` vì cần hàm c�
 
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.domain.cuoc import kiem_br31_don_hop_le, kl_quy_doi, kl_tinh_cuoc, tinh_cuoc
@@ -69,6 +69,11 @@ def sua(db: Session, don_id: int, vao: DonSua, nguoi: NguoiDung) -> dict:
 
     if khoa_chuyen:
         c, xe, tx = khoa_chuyen
+        db.execute(  # ghép đang hiệu lực giữ kho lấy, giao theo đơn sau khi sửa (review #138)
+            update(Ghep)
+            .where(Ghep.don_hang_id == d.id, Ghep.hieu_luc)
+            .values(nut_lay_id=d.nut_giu_id or d.nut_lay_id, nut_giao_id=d.nut_giao_id)
+        )
         cu = [x for x, *_ in chuyen._dong_don_cua_chuyen(db, c.id)]
         ket_thuc, vp = chuyen.xet_ca_chuyen(db, c, xe, tx, cu, {d.id})
         if vp:
@@ -106,6 +111,8 @@ def huy(db: Session, don_id: int, ly_do: str, nguoi: NguoiDung) -> dict:
         db.commit()
         return service.lay(db, d.id)
     d, khoa_chuyen = _khoa(db, don_id, "BR-34", "hủy")
+    if d.chieu_tra:  # D6 BR-90: hàng của khách đang trên đường về, phải trả tới kho gửi
+        raise LoiNghiepVu("BR-90", f"Đơn {d.ma_don} là đơn trả hàng, không hủy được", 422)
     if khoa_chuyen:
         # Đang ghép: gỡ khỏi chuyến trước (BR-34), lịch trình tính lại như gỡ ở UC-13
         c, xe, _ = khoa_chuyen

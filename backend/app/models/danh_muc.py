@@ -170,4 +170,4 @@ class LyDo(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     ten: Mapped[str] = mapped_column(String(100))
     ap_dung: Mapped[str] = mapped_column(String(10))  # LAY|GIAO
-    phia: Mapped[str] = mapped_column(String(10))  # KHACH|SU_CO_XE (BR-37)
+    phia: Mapped[str] = mapped_column(String(10))  # KHACH|SU_CO_XE|VAN_CHUYEN (BR-37, 42)

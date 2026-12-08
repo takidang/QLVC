@@ -8,7 +8,7 @@ kiện (BR-39), đơn kho chưa ghi nhận hàng thì chọn lý do (BR-112).
 import unicodedata
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import luu_tru
@@ -44,6 +44,8 @@ LAP = {
     ("DA_LAY", "LAY"),
     ("DA_GIAO", "LAY"),
     ("DA_GIAO", "GIAO"),
+    ("TRA_HANG", "LAY"),  # D6 đơn trả đã giao về kho gửi
+    ("TRA_HANG", "GIAO"),
     ("THAT_BAI", "KHONG_LAY"),
     ("THAT_BAI", "GIAO_THAT_BAI"),
 }
@@ -63,6 +65,8 @@ def quet(
     chu_ky: bytes | None = None,
     ten_nguoi_nhan: str | None = None,
     so_kien: int | None = None,
+    tinh_trang_hang: str | None = None,
+    ten_nguoi_ky_giu: str | None = None,
 ) -> dict:
     ma = ma_don.strip().upper()
     tai_xe_id = db.scalar(select(TaiXe.id).where(TaiXe.nguoi_dung_id == nd.id))
@@ -70,7 +74,9 @@ def quet(
         select(Ghep, Chuyen.tai_xe_id)
         .join(DonHang, DonHang.id == Ghep.don_hang_id)
         .join(Chuyen, Chuyen.id == Ghep.chuyen_id)
-        .where(DonHang.ma_don == ma, Ghep.hieu_luc)
+        # D6 BR-88: giao không được thì ghép hết hiệu lực ngay; quét lặp lại vẫn tìm ra lần ghép đó (BR-45)
+        .where(DonHang.ma_don == ma, or_(Ghep.hieu_luc, Ghep.ket_qua == "THAT_BAI"))
+        .order_by(Ghep.hieu_luc.desc(), Ghep.id.desc())
     ).first()
     # Mã không có, đơn chưa ghép, đơn của chuyến người khác: cùng một câu, không lộ đơn có tồn tại (BR-38, IDOR)
     if dong is None or dong.tai_xe_id != tai_xe_id:
@@ -126,8 +132,28 @@ def quet(
             raise LoiNghiepVu("BR-41", f"Giao hàng cần có {', '.join(thieu)} của người nhận", 422)
         if luu_tru.kiem_anh(chu_ky) != ".png":  # sai loại 400, quá 500 KB 413 (api.md 3.2: chữ ký PNG)
             raise LoiNghiepVu("ANH_SAI_LOAI", "Chữ ký phải là ảnh PNG", 400)
+        tinh_trang_hang = ten_nguoi_ky_giu = None
+    elif loai == "GIAO_THAT_BAI":  # D6 BR-88: dỡ ngay tại kho, người của kho ký giữ
+        tinh_trang_hang = (tinh_trang_hang or "").strip()
+        ten_nguoi_ky_giu = unicodedata.normalize("NFC", ten_nguoi_ky_giu or "").strip()
+        thieu = [
+            ten
+            for ten, co in (
+                ("tình trạng hàng", tinh_trang_hang),
+                ("chữ ký", chu_ky),
+                ("tên người của kho ký giữ", ten_nguoi_ky_giu),
+            )
+            if not co
+        ]
+        if thieu:
+            raise LoiNghiepVu("BR-88", f"Dỡ hàng tại kho cần có {', '.join(thieu)}", 422)
+        if luu_tru.kiem_anh(chu_ky) != ".png":
+            raise LoiNghiepVu("ANH_SAI_LOAI", "Chữ ký phải là ảnh PNG", 400)
+        ten_nguoi_nhan = None
     else:
-        chu_ky, ten_nguoi_nhan = None, None
+        chu_ky, ten_nguoi_nhan, tinh_trang_hang, ten_nguoi_ky_giu = None, None, None, None
+    if sang == "DA_GIAO" and d.chieu_tra:  # D6 BR-40, 90: đơn trả giao về kho gửi → TRA_HANG, không phải thu
+        sang = "TRA_HANG"
     duoi = [luu_tru.kiem_anh(a) for a in anh]  # sai loại 400, quá 500 KB 413, trước khi ghi gì
 
     canh_bao = [] if gps else ["THIEU_GPS"]  # BR-43: vẫn cho quét
@@ -144,6 +170,8 @@ def quet(
             thieu_gps=gps is None,
             ly_do_id=ly_do.id if ly_do else None,
             ten_nguoi_nhan=ten_nguoi_nhan,
+            tinh_trang_hang=tinh_trang_hang,
+            ten_nguoi_ky_giu=ten_nguoi_ky_giu,
         )
         db.add(lq)
         db.flush()
@@ -160,7 +188,13 @@ def quet(
         )
         d.trang_thai = sang
         if sang == "THAT_BAI":
-            g.ket_qua = "THAT_BAI"  # ghép vẫn hiệu lực tới khi kết thúc chuyến (BR-36, UC-18)
+            g.ket_qua = "THAT_BAI"
+            if loai == "GIAO_THAT_BAI":  # D6 BR-36, 88: hàng dỡ ở kho, rời xe ngay (trừ tải), xử lý được ngay
+                g.hieu_luc = False
+                d.nut_giu_id, d.xe_giu_id = d.nut_giao_id, None
+            # Không lấy được: ghép vẫn hiệu lực tới khi kết thúc chuyến (BR-36, UC-18)
+        if sang == "TRA_HANG":
+            g.ket_qua = "TRA_HANG"  # không doanh thu (BR-50)
         if sang == "DA_GIAO":
             g.ket_qua = "DA_GIAO"
             if bay_gio() > d.han_giao:  # giao sau hạn vẫn giao, cước giữ nguyên (BR-72)

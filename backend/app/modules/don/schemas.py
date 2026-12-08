@@ -151,6 +151,10 @@ class DonRa(BaseModel):
     kho_nhan_hang_luc: datetime | None = None  # BR-112
     nguoi_nhan_tai_kho: str | None = None
     trang_thai_chuyen: str | None = None  # chỉ có ở danh sách: chuyến của đơn đang ghép (BR-33, 34)
+    nut_giu_id: int | None = None  # kho đang giữ hàng (BR-69, 88)
+    chieu_tra: bool = False  # D6 BR-90: đơn trả, lấy ở kho giữ, giao về kho gửi
+    nut_giao_goc_id: int | None = None  # kho nhận ban đầu của đơn trả
+    so_lan_kho_tu_choi: int = 0  # D6 BR-37, 89
 
 
 class DonCanXuLyRa(DonRa):
@@ -161,3 +165,13 @@ class DonCanXuLyRa(DonRa):
     nguong: int  # CFG-04
     ly_do_cuoi: str | None
     cho_chuyen_xong: bool  # còn ghép hiệu lực: chuyến chưa kết thúc, chưa xử lý được
+    o_kho_nhan: bool  # D6 BR-89: hàng đang ở kho nhận, Điều phối ghi kho nhận lại được
+    tren_xe_su_co: bool  # BR-69: phải dỡ ở kho trước
+
+
+class KhoVanTuChoiVao(BaseModel):
+    """D6 BR-89: Điều phối đề nghị kho nhận lại mà kho vẫn từ chối."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ly_do: str = Field(min_length=1, max_length=300)

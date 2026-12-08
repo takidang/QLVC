@@ -19,7 +19,7 @@ os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
 from app.auth.bao_mat import bam_mat_khau  # noqa: E402
 from app.db import get_engine  # noqa: E402
 from app.domain.cau_hinh import THAM_SO  # noqa: E402
-from app.domain.ly_do import LY_DO, LY_DO_LAY_KHO  # noqa: E402
+from app.domain.ly_do import LY_DO, LY_DO_LAY_KHO, LY_DO_VAN_CHUYEN  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base, NguoiDung  # noqa: E402
 
@@ -59,7 +59,7 @@ def _csdl_test():
     # Danh mục lý do (UC-19-AC12, D3 BR-112): migration nạp đúng 12 + 3 lý do như app/domain/ly_do.py
     with engine.connect() as c:
         ly_do = tuple(tuple(r) for r in c.execute(text("SELECT ten, ap_dung, phia FROM ly_do ORDER BY id")))
-    assert ly_do == LY_DO + LY_DO_LAY_KHO, "Migration lý do lệch app/domain/ly_do.py"
+    assert ly_do == LY_DO + LY_DO_LAY_KHO + LY_DO_VAN_CHUYEN, "Migration lý do lệch app/domain/ly_do.py"
     return engine
 
 
@@ -73,7 +73,7 @@ def db(_csdl_test):
         # Migration nạp sẵn CFG mặc định; xóa bảng xong thì nạp lại để test sau vẫn có
         for ma, ts in THAM_SO.items():
             c.execute(text("INSERT INTO cau_hinh (ma, gia_tri) VALUES (:ma, :gt)"), {"ma": ma, "gt": ts.mac_dinh})
-        for ten, ap_dung, phia in LY_DO + LY_DO_LAY_KHO:  # id 1…15 như migration (đã RESTART IDENTITY)
+        for ten, ap_dung, phia in LY_DO + LY_DO_LAY_KHO + LY_DO_VAN_CHUYEN:  # id 1…17 như migration
             c.execute(
                 text("INSERT INTO ly_do (ten, ap_dung, phia) VALUES (:t, :a, :p)"), {"t": ten, "a": ap_dung, "p": phia}
             )

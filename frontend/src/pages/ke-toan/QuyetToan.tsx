@@ -218,7 +218,11 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                 <div>
                   <small>Lãi chuyến{tamTinh ? ' (tạm tính)' : ''}</small>
                   <b className={bang.lai < 0 ? 'tq-am' : undefined}>{dong(bang.lai)}</b>
-                  <em>dự kiến lúc chốt {dong(bang.lai_du_kien)}</em>
+                  <em>
+                    {bang.doanh_thu_ghi_sau.length > 0
+                      ? `cộng ghi sau: ${dong(bang.lai_hien_thi)}`
+                      : `dự kiến lúc chốt ${dong(bang.lai_du_kien)}`}
+                  </em>
                 </div>
                 <div>
                   <small>Chênh lệch tạm ứng</small>
@@ -443,6 +447,24 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                       <td>Lãi dự kiến lúc chốt</td>
                       <td>{dong(bang.lai_du_kien)}</td>
                     </tr>
+                    {/* D6 BR-113: số đã khóa giữ nguyên, ghi sau là dòng thêm */}
+                    {bang.doanh_thu_ghi_sau.map((g) => (
+                      <tr key={g.don_hang_id}>
+                        <td>
+                          Doanh thu ghi sau: đơn {g.ma_don}, kho nhận lại{' '}
+                          {new Date(g.ngay_giao).toLocaleString('vi-VN')}, {g.nguoi} ghi
+                        </td>
+                        <td>+ {dong(g.so_tien)}</td>
+                      </tr>
+                    ))}
+                    {bang.doanh_thu_ghi_sau.length > 0 && (
+                      <tr>
+                        <th>Lãi chuyến hiển thị (đã khóa + ghi sau)</th>
+                        <th className={bang.lai_hien_thi < 0 ? 'loi' : ''}>
+                          {dong(bang.lai_hien_thi)}
+                        </th>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
                 {bang.ly_do_lech.length > 0 && (

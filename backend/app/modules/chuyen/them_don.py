@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.chuyen import PHUT
+from app.domain.cuoc import cuoc_doanh_thu
 from app.domain.lich_trinh import DiemDung, ket_thuc_du_kien, lich_trinh, tai_theo_doan, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DiemDungKho, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, Xe
@@ -135,7 +136,7 @@ def _xet(ctx: _Ctx, d: DonHang) -> dict:
         "kg": d.kg,
         "m3": d.m3,
         "han_giao": d.han_giao,
-        "cuoc_them": d.cuoc_tinh,
+        "cuoc_them": cuoc_doanh_thu(d.cuoc_tinh, d.chieu_tra),
         "them_diem_dung": lay not in ctx.diem,
         "tre_them_phut": int(cuoi.total_seconds() // 60) if cuoi is not None else 0,
         "canh_bao": canh_bao,
@@ -361,7 +362,7 @@ def them(db: Session, chuyen_id: int, don_id: int, ly_do: str | None, nguoi: Ngu
             422,
             chi_tiet=[{"ma": "BR-82", "thong_diep": cb} for cb in x["canh_bao"]],
         )
-    g = Ghep(chuyen_id=c.id, don_hang_id=d.id)
+    g = service.ghep_moi(c, d)
     for p in x["_ke_hoach"]:
         if p.don.id == d.id:
             setattr(g, "eta_lay_ke_hoach" if p.viec == "LAY" else "eta_giao_ke_hoach", p.eta)

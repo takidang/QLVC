@@ -45,7 +45,7 @@
 | UC-19 | Quét mã lấy hàng / báo không lấy được | Tài xế | Quét mã | M | BR-38, 39, 42, 43, 45 |
 | UC-20 | Quét mã giao hàng / báo giao không được | Tài xế | Quét mã | M | BR-35, 38, 40–43, 45, 72 |
 | UC-21 | Ghi chi phí | Tài xế | Quyết toán | M | BR-54 |
-| UC-22 | Xử lý đơn thất bại (ghép lại, trả hàng, hủy) | Điều phối | Đơn | M | BR-34, 36, 37, 69 |
+| UC-22 | Xử lý đơn thất bại (giao lại, kho nhận lại, trả hàng, hủy) | Điều phối | Đơn | M | BR-34, 36, 37, 69, 88…90, 113 |
 | UC-23 | Cấp / sửa / thu hồi tạm ứng | Kế toán | Quyết toán | M | BR-53, 62 |
 | UC-24 | Quyết toán chuyến | Kế toán | Quyết toán | M | BR-29, 50, 51, 55, 62, 68 |
 | UC-25 | Công nợ: xem nợ theo khách, đánh dấu đã thu | Kế toán | Quyết toán | S | BR-56, 62 |
@@ -191,6 +191,7 @@ Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
      - **Trả hàng** (chỉ khi đã lấy) → `TRA_HANG`.
      - **Hủy** (chỉ khi chưa lấy) → `HUY`.
 - **Ngoại lệ:** 2a. Đã đạt `CFG-04` lần giao thất bại vì lý do phía khách → nút Ghép lại bị khóa (BR-37).
+- **0.6 (story D6):** giao không được thì hàng dỡ ngay tại kho nhận, người của kho ký giữ (BR-88), nên đơn xử lý được ngay, không chờ chuyến kết thúc (không lấy được thì vẫn chờ). BR-37 đếm phía `KHACH` + `VAN_CHUYEN` và số lần kho vẫn từ chối. Hàng ở kho nhận: thêm **Kho nhận lại** (ảnh biên nhận hoặc chữ ký, tên người nhận → `DA_GIAO`, doanh thu cho chuyến đã chở tới; chuyến đó đã quyết toán thì ghi một dòng doanh thu ghi sau, BR-113) và **Kho vẫn từ chối** (lý do, đếm một lần, BR-89). **Trả hàng** đổi chiều chính đơn gốc: chờ ghép chuyến đi qua kho giữ rồi tới kho gửi (không có tuyến → báo, gợi ý tạo tuyến về), quét giao ở kho gửi → `TRA_HANG`, không cước (BR-40, 90). Hàng còn trên xe sự cố → phải dỡ ở kho trước (BR-69).
 
 ### UC-23 Cấp / sửa / thu hồi tạm ứng
 - **Tác nhân:** Kế toán

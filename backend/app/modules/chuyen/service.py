@@ -18,6 +18,7 @@ from app.domain.chuyen import (
     xet_trung_lich,
     xet_xe,
 )
+from app.domain.cuoc import cuoc_doanh_thu
 from app.domain.gio_lai import NGAY, Ca, Doan, doan_lai_ke_hoach, doan_lai_thuc, phut_dung
 from app.domain.lich_trinh import (
     DonGhep,
@@ -721,9 +722,34 @@ def dat_ket_thuc(c: Chuyen, ket_thuc: datetime, cfg05: int) -> None:
     c.hoan_thanh_du_kien = ket_thuc - timedelta(minutes=cfg05)
 
 
-def don_ghep(d: DonHang) -> DonGhep:
-    # Đơn ghép lại sau khi đã lấy hàng: xe nhận hàng ở kho đang giữ (BR-69)
-    return DonGhep(d.id, d.ma_don, d.kg, d.m3, d.nut_giu_id or d.nut_lay_id, d.nut_giao_id, d.han_giao)
+def ghep_moi(c: Chuyen, d: DonHang) -> Ghep:
+    """Bản ghi ghép, chép kho lấy (kho giữ nếu ghép lại, BR-69) và kho giao của đơn lúc ghép (review #138)."""
+    return Ghep(chuyen_id=c.id, don_hang_id=d.id, nut_lay_id=d.nut_giu_id or d.nut_lay_id, nut_giao_id=d.nut_giao_id)
+
+
+def chang_da_dong(db: Session, chuyen_id: int) -> dict[int, tuple[int, int]]:
+    """Kho lấy, giao của các ghép đã đóng của chuyến (hết hiệu lực, có kết quả): đơn sau đó có thể đổi kho giữ
+    (BR-88) hoặc đổi chiều (BR-90), lịch trình chuyến này vẫn như lúc chở (review #138). Đơn còn ghép hiệu lực
+    trong chuyến thì theo ghép đó."""
+    dong = db.execute(
+        select(Ghep.don_hang_id, Ghep.hieu_luc, Ghep.nut_lay_id, Ghep.nut_giao_id).where(
+            Ghep.chuyen_id == chuyen_id, or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None))
+        )
+    ).all()
+    song = {i for i, hl, *_ in dong if hl}
+    return {i: (lay, giao) for i, hl, lay, giao in dong if not hl and i not in song and lay and giao}
+
+
+def chieu_ve(d: DonHang, ghep_nut_giao: int | None) -> bool:
+    """D6 BR-90: lần ghép này chở đơn trả về kho gửi. Lần chở đi rồi giao không được thì không (review #138: cờ
+    `chieu_tra` là của đơn hiện tại, chuyến đi đã chở đơn vẫn có doanh thu dự kiến của nó)."""
+    return d.chieu_tra and (ghep_nut_giao or d.nut_giao_id) == d.nut_lay_id
+
+
+def don_ghep(d: DonHang, chang: dict[int, tuple[int, int]] | None = None) -> DonGhep:
+    # Đơn ghép lại sau khi đã lấy hàng: xe nhận hàng ở kho đang giữ (BR-69); ghép đã đóng: kho lúc ghép
+    lay, giao = (chang or {}).get(d.id) or (d.nut_giu_id or d.nut_lay_id, d.nut_giao_id)
+    return DonGhep(d.id, d.ma_don, d.kg, d.m3, lay, giao, d.han_giao)
 
 
 def _dong_don_cua_chuyen(db: Session, chuyen_id: int) -> list:
@@ -731,10 +757,21 @@ def _dong_don_cua_chuyen(db: Session, chuyen_id: int) -> list:
     (đơn thất bại của chuyến đã kết thúc hết hiệu lực theo BR-36 nhưng vẫn thuộc chuyến – UC-32 quyết định 4)."""
     return db.execute(
         truy_van_don()
+        .add_columns(Ghep.hieu_luc, Ghep.ket_qua, Ghep.nut_lay_id, Ghep.nut_giao_id)  # cuối dòng, xem _ra_don_cua
         .join(Ghep, Ghep.don_hang_id == DonHang.id)
         .where(Ghep.chuyen_id == chuyen_id, or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
         .order_by(DonHang.id)
     ).all()
+
+
+def _ra_don_cua(dong, ten_nut: dict[int, str]) -> dict:
+    """Đơn trong chi tiết chuyến, theo lần ghép của chuyến này (review #138): `chieu_tra` chỉ ở lần chở về; ghép đã
+    đóng hiện kho lấy, giao và kết quả lúc chở, không theo đơn hiện tại (đơn có thể đã đổi kho giữ, đổi chiều)."""
+    d, *_, hieu_luc, ket_qua, g_lay, g_giao = dong
+    ra = ra_don(dong) | {"chieu_tra": chieu_ve(d, g_giao)}
+    if not hieu_luc and ket_qua and g_lay and g_giao:
+        ra |= {"ten_kho_lay": ten_nut[g_lay], "ten_kho_giao": ten_nut[g_giao], "trang_thai": ket_qua}
+    return ra
 
 
 def chi_tiet(db: Session, chuyen_id: int) -> dict:
@@ -744,13 +781,17 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     nc = ngu_canh(db, c)
     dong = _dong_don_cua_chuyen(db, chuyen_id)
     don = [d for d, *_ in dong]
-    dg = tren_tuyen([don_ghep(d) for d in don], nc.thu_tu)
+    chang = chang_da_dong(db, chuyen_id)
+    dg = tren_tuyen([don_ghep(d, chang) for d in don], nc.thu_tu)
     diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
     kg, m3 = tai_lon_nhat(dg, nc.thu_tu)  # tải lớn nhất theo đoạn (BR-01, 02)
     t = nc.tuyen
     # Khi LAP lấy định mức, lương từ tuyến; từ khi chốt lấy số đã chốt (BR-71)
     dinh_muc, luong = dinh_muc_luong(c, t)
-    lai = lai_du_kien([d.cuoc_tinh for d in don], dinh_muc, luong)
+    lai = lai_du_kien([cuoc_doanh_thu(d.cuoc_tinh, chieu_ve(d, giao)) for d, *_, giao in dong], dinh_muc, luong)
+    ten_nut = dict(
+        db.execute(select(Nut.id, Nut.ten).where(Nut.id.in_({x for *_, a, b in dong for x in (a, b)}))).all()
+    )
     nut_tuyen = select(Nut.id, Nut.lat, Nut.lng).where(Nut.id.in_(nc.ten_nut))
     toa_do = {n: (lat, lng) for n, lat, lng in db.execute(nut_tuyen)}
     return goc | {
@@ -779,7 +820,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         "chua_ghi_kho_nhan": [d.ma_don for d in don if d.kho_nhan_hang_luc is None and d.trang_thai == "DA_GHEP"]
         if c.trang_thai in ("LAP", "DA_CHOT")
         else [],
-        "don": [ra_don(d) for d in dong],
+        "don": [_ra_don_cua(d, ten_nut) for d in dong],
         "canh_bao_gio": canh_bao_gio(db, c),
         "gio_lai_that": gio_lai_that(db, c),  # BR-83
         "tu_choi": tu_choi_dang_cho(db, c.id),  # BR-87
@@ -906,7 +947,7 @@ def ghep(db: Session, chuyen_id: int, don_ids: list[int], nguoi: NguoiDung) -> d
         # Không ghép đơn nào trong lô (UC-13 ngoại lệ 3a)
         raise LoiNghiepVu("VI_PHAM_GHEP", "Có đơn vi phạm quy tắc ghép, chưa ghép đơn nào", chi_tiet=vp)
 
-    db.add_all(Ghep(chuyen_id=c.id, don_hang_id=d.id) for d in moi)
+    db.add_all(ghep_moi(c, d) for d in moi)
     _doi_trang_thai(db, moi, "DA_GHEP", nguoi)
     # Lập chuyến khác thấy đúng khoảng chiếm (quyết định UC-13 số 4)
     dat_ket_thuc(c, ket_thuc, int(cau_hinh.lay(db, "CFG-05")))
@@ -1026,7 +1067,8 @@ def _khung_cua(db: Session, c: Chuyen) -> KhungChuyen:
 
 
 def don_dang_ghep(db: Session, chuyen_id: int) -> list[DonGhep]:
-    return [don_ghep(d) for d, *_ in _dong_don_cua_chuyen(db, chuyen_id)]
+    chang = chang_da_dong(db, chuyen_id)
+    return [don_ghep(d, chang) for d, *_ in _dong_don_cua_chuyen(db, chuyen_id)]
 
 
 def _chuyen(db: Session, chuyen_id: int) -> Chuyen:
@@ -1140,7 +1182,9 @@ def chot(
     dm = _dinh_muc(db, c, bool(don))
     luong_px = t.dm_luong_phu_xe if c.phu_xe_id is not None else None  # BR-106
     if don:  # chuyến rỗng luôn lãi âm, xác nhận chạy rỗng là đủ (quyết định UC-15 số 2)
-        lai = lai_du_kien([d.cuoc_tinh for d in don], dm.tong, t.dm_luong_tai_xe + (luong_px or 0))
+        giao = {g.don_hang_id: g.nut_giao_id for g in ghep_hl}
+        cuoc = [cuoc_doanh_thu(d.cuoc_tinh, chieu_ve(d, giao[d.id])) for d in don]
+        lai = lai_du_kien(cuoc, dm.tong, t.dm_luong_tai_xe + (luong_px or 0))
         if lai < 0 and not xac_nhan_lai_am:
             raise LoiNghiepVu("BR-52", f"Lãi dự kiến âm ({lai:,} đ)".replace(",", ".") + ", cần xác nhận")
 

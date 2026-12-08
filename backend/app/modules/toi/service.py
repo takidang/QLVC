@@ -11,7 +11,15 @@ from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, PhuXe, TaiXe, Tep, Xe
 from app.modules.chuyen import diem_dung, nhan_nghi, vi_tri
-from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, tu_choi_dang_cho, xet_bat_dau
+from app.modules.chuyen.service import (
+    chang_da_dong,
+    don_ghep,
+    ngu_canh,
+    ra_chuyen,
+    truy_van_chuyen,
+    tu_choi_dang_cho,
+    xet_bat_dau,
+)
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.modules.don.service import truy_van_don
 from app.phan_trang import PhanTrang
@@ -62,13 +70,15 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
 
     dong = db.execute(
         truy_van_don()
-        .add_columns(Ghep.eta_lay_ke_hoach, Ghep.eta_giao_ke_hoach)
+        .add_columns(Ghep.hieu_luc, Ghep.ket_qua, Ghep.eta_lay_ke_hoach, Ghep.eta_giao_ke_hoach)
         .join(Ghep, Ghep.don_hang_id == DonHang.id)
         .where(Ghep.chuyen_id == chuyen_id, _DON_CUA_CHUYEN)
         .order_by(DonHang.id)
     ).all()
     don = {d.id: d for d, *_ in dong}
     ten_khach = {d.id: k for d, k, *_ in dong}
+    # Ghép đã đóng: kết quả trên chính chuyến này, không theo đơn hiện tại (review #138: đơn có thể đã trả hàng)
+    ket_qua = {d.id: kq for d, *_, hl, kq, _, _ in dong if not hl and kq}
     # Giờ dự kiến: ETA kế hoạch lưu lúc chốt (BR-71); chưa lưu thì tính theo lịch trình hiện tại (quyết định số 4)
     eta_kh = {(d.id, "LAY"): lay for d, *_, lay, _ in dong} | {(d.id, "GIAO"): giao for d, *_, giao in dong}
     # Đơn đã quét lấy trong chính chuyến này: điểm Lấy của đơn giao thất bại vẫn là "Đã lấy" (góp ý #21).
@@ -81,7 +91,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         )
     )
     nc = ngu_canh(db, c)
-    dg = tren_tuyen([don_ghep(d) for d in don.values()], nc.thu_tu)
+    chang = chang_da_dong(db, chuyen_id)
+    dg = tren_tuyen([don_ghep(d, chang) for d in don.values()], nc.thu_tu)
     diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
 
     def ra_diem(i: int, p) -> dict:
@@ -101,7 +112,7 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "kg": d.kg,
             "m3": d.m3,
             "so_kien": d.so_kien,
-            "trang_thai_don": d.trang_thai,
+            "trang_thai_don": ket_qua.get(d.id, d.trang_thai),
             "da_lay": d.id in da_lay,
             "nguoi_lien_he": d.nguoi_lien_he_lay if lay else d.nguoi_nhan,
             "sdt": d.sdt_lay if lay else d.sdt_nhan,
@@ -244,7 +255,7 @@ def ket_thuc(db: Session, nd: NguoiDung, chuyen_id: int, km: int, anh: bytes) ->
         .where(Ghep.chuyen_id == c.id, Ghep.hieu_luc)
         .order_by(DonHang.ma_don)
     ).all()
-    con = [ma for _, ma, tt in ghep if tt not in ("DA_GIAO", "THAT_BAI")]
+    con = [ma for _, ma, tt in ghep if tt not in ("DA_GIAO", "THAT_BAI", "TRA_HANG")]  # BR-28: xe phải trống
     if con:
         raise LoiNghiepVu(
             "BR-28",
