@@ -222,7 +222,8 @@ def test_d5_ac5_khong_gan_khi_dang_chay(client, dang_nhap_voi, db, d4):
 
 
 def test_d5_ac5_doi_bo_khi_da_chot(client, dang_nhap_voi, db, kb):
-    """Chuyến đã chốt trên mốc: đổi người được (lương lấy lại theo tuyến), bỏ thì 422 BR-103. Chuyến gần bỏ được."""
+    """Chuyến đã chốt trên mốc: đổi người được (giữ lương đã chốt dù tuyến đổi lương), bỏ thì 422 BR-103.
+    Chuyến gần bỏ được."""
     sua(db, Tuyen, kb["t01"], dm_luong_phu_xe=300000)
     dang_nhap_voi("DIEU_PHOI")
     c01 = lap_c01(client, kb, "d1", "d4")
@@ -233,6 +234,7 @@ def test_d5_ac5_doi_bo_khi_da_chot(client, dang_nhap_voi, db, kb):
     px2.kho_goc_id = db.scalar(select(Nut.id).where(Nut.ten == "TP.HCM"))
     db.add(px2)
     db.commit()
+    sua(db, Tuyen, kb["t01"], dm_luong_phu_xe=350000)  # review #137: sửa lương tuyến sau chốt không đổi số đã chốt
     r = gan_phu_xe(client, c01, px2.id)
     assert (r.status_code, r.json()["ten_phu_xe"], chuyen(db, c01).luong_phu_xe_chot) == (200, "Tâm", 300000)
 
@@ -252,6 +254,11 @@ def test_d5_ac5_phu_xe_roi_giua_duong(client, dang_nhap_voi, db, d4, monkeypatch
     dp = dang_nhap_voi("DIEU_PHOI")
     ct = d4["nut"]["Cần Thơ"]
     assert client.post(f"/api/chuyen/{c.id}/phu-xe/roi", json={"nut_id": ct, "ly_do": " "}).status_code == 400
+    ngoai = Nut(ten="Bình Dương", tinh="Bình Dương", loai="TINH")  # review #137: kho ngoài lộ trình T01
+    db.add(ngoai)
+    db.commit()
+    r = client.post(f"/api/chuyen/{c.id}/phu-xe/roi", json={"nut_id": ngoai.id, "ly_do": "Đau lưng"})
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-107")
     r = client.post(f"/api/chuyen/{c.id}/phu-xe/roi", json={"nut_id": ct, "ly_do": "Đau lưng, xin về"})
     assert r.status_code == 200, r.text
     assert (r.json()["ten_phu_xe"], r.json()["phu_xe_roi_luc"] is not None) == ("Dũng", True)

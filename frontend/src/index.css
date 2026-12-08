@@ -886,6 +886,12 @@ tr.mo td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  /* D5 review #137: ô bên cạnh có dòng lỗi / danh sách dài thì không kéo cao ô, nút còn lại */
+  align-items: start;
+}
+/* Nút cạnh ô chọn có nhãn: thẳng hàng với ô chọn, không với nhãn */
+.phu-xe-chuyen .hai-cot > .nut {
+  padding-top: calc(13px * var(--ty-le-chu) * 1.5 + 5px);
 }
 /* D4 review #134: ô chọn tài xế chữ dài ("★ Gợi ý… · còn X giờ lái") không được đẩy hộp tràn ngang */
 .hai-cot > * {

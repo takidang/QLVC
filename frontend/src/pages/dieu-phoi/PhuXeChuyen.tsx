@@ -7,7 +7,6 @@ import {
   type PhuXeKhaDung,
 } from '../../api/chuyen'
 import { LoiApi, kemMaBr } from '../../api/goi'
-import { danhSachNut, type Nut } from '../../api/tuyen'
 import { ChonKhaDung, type KhaDung } from './ChuyenDanhSach'
 
 // Story D5 – khối phụ xe trong chi tiết chuyến của Điều phối: gán / đổi / bỏ khi chưa chạy (BR-105, 107),
@@ -119,17 +118,11 @@ export default function PhuXeChuyen({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen
 
 function PhuXeRoi({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
   const [mo, setMo] = useState(false)
-  const [nut, setNut] = useState<Nut[]>([])
   const [nutId, setNutId] = useState('')
   const [lyDo, setLyDo] = useState('')
   const [loi, setLoi] = useState<string[]>([])
-
-  useEffect(() => {
-    if (!mo) return
-    danhSachNut({ so_dong: 100 })
-      .then((r) => setNut(r.du_lieu))
-      .catch(() => setLoi(['Không tải được danh sách kho']))
-  }, [mo])
+  // Review #137: phụ xe chỉ rời xe ở kho xe dừng (điểm dừng của chuyến), không chọn kho ngoài lộ trình
+  const nut = c.diem_dung ?? []
 
   async function luu(e: FormEvent) {
     e.preventDefault()
@@ -161,8 +154,8 @@ function PhuXeRoi({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
           <select required value={nutId} onChange={(e) => setNutId(e.target.value)}>
             <option value="">– Chọn kho –</option>
             {nut.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.ten}
+              <option key={n.nut_id} value={n.nut_id}>
+                {n.nut}
               </option>
             ))}
           </select>
