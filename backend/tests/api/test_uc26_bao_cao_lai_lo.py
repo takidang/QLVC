@@ -10,7 +10,16 @@ from app.thoi_gian import GIO_VN, hom_nay_vn
 from tests.api.test_uc17_xem_chuyen import HAN_XA, kb  # noqa: F401 (kb là fixture)
 
 URL = "/api/bao-cao/lai-lo"
-COT_TONG = ("so_chuyen", "doanh_thu", "tong_chi", "luong_tai_xe", "lai_chuyen", "chi_phi_co_dinh", "lai")
+COT_TONG = (
+    "so_chuyen",
+    "doanh_thu",
+    "tong_chi",
+    "luong_tai_xe",
+    "luong_phu_xe",
+    "lai_chuyen",
+    "chi_phi_co_dinh",
+    "lai",
+)
 
 
 def lay(d, *khoa):
@@ -38,7 +47,7 @@ def bc(db, kb, dang_nhap_voi):
     db.add(x2)
     db.flush()
 
-    def chuyen(luc, lai=None, xe_id=x1_id, trang_thai="DA_QUYET_TOAN", doanh_thu=5_000_000):
+    def chuyen(luc, lai=None, xe_id=x1_id, trang_thai="DA_QUYET_TOAN", doanh_thu=5_000_000, luong_phu_xe=0):
         c = kb["chuyen"](kb["an"], trang_thai, 6, 22)
         c.xe_id, c.khoi_hanh_thuc_te = xe_id, luc
         if trang_thai == "DA_QUYET_TOAN":
@@ -48,6 +57,7 @@ def bc(db, kb, dang_nhap_voi):
                     doanh_thu=doanh_thu,
                     tong_chi=1_400_000,
                     luong_tai_xe=600_000,
+                    luong_phu_xe=luong_phu_xe,
                     lai=lai,
                     chenh_lech_tam_ung=0,
                     xu_ly_chenh_lech="KHONG_CHENH",
@@ -206,3 +216,14 @@ def test_uc26_ac7_tai_xe_403_chua_dang_nhap_401(client, dang_nhap_voi):
     dang_nhap_voi("TAI_XE")
     r = client.get(URL)
     assert (r.status_code, r.json()["ma"]) == (403, "KHONG_DU_QUYEN")
+
+
+# D5 BR-106: lương phụ xe có cột riêng; các ô cộng ra đúng lãi (kiểm thử 08/12 mục 2: thiếu cột thì cộng tay lệch)
+@pytest.mark.parametrize("theo", ["chuyen", "xe", "thang"])
+def test_d5_lai_lo_co_luong_phu_xe(client, bc, theo):
+    bc["chuyen"](vn(12, 5), 2_600_000, luong_phu_xe=400_000)  # 5.000.000 − 1.400.000 − 600.000 − 400.000
+    j = xem(client, theo, "2030-12", "2030-12")
+    for d in (*j["du_lieu"], j["tong"]):
+        lai = d.get("lai_chuyen", d["lai"])  # dòng chuyến không có chi phí cố định
+        assert d["doanh_thu"] - d["tong_chi"] - d["luong_tai_xe"] - d["luong_phu_xe"] == lai
+    assert j["tong"]["luong_phu_xe"] == 400_000
