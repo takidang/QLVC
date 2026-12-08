@@ -27,6 +27,9 @@ import {
   type YeuToDuDoanTre,
 } from '../../api/chuyen'
 import { ChonKhaDung, type KhaDung } from './ChuyenDanhSach'
+import { GioLaiThat, HangChieuVe, TuChoi } from './NhanNghi'
+import PhuXeChuyen from './PhuXeChuyen'
+import { hoiCanhBao, tenTaiXe } from './taiXeCanhBao'
 import { TEN_TRANG_THAI_DON, type Don } from '../../api/don'
 import { kemMaBr, LoiApi } from '../../api/goi'
 import { BangDinhNiemPhongPixel, DangTaiPixel } from '../../HieuUngPixel'
@@ -36,9 +39,11 @@ import { NoteCanhBao } from '../../NoteCanhBao'
 import { useXacNhan } from '../../xacNhanKho'
 import { CanhBaoTheoDoi, DongThoiGian, KhoiSuCo, KhoiTien } from './TheoDoiChuyen'
 import XepHang from './XepHang'
+import KhoiThemDon from './ThemDon'
+import { theoKho } from '../../lichTrinhTheoKho'
 import KhoiXe from './KhoiXe'
 import { xemTaiXe, type TaiXe } from '../../api/taiXe'
-import { xemTuyen } from '../../api/tuyen'
+import { xemTuyen, type Tuyen } from '../../api/tuyen'
 import { xemXe, type Xe } from '../../api/xe'
 
 // Bản đồ (leaflet + css) tải riêng khi mở chi tiết chuyến, không kéo theo vào màn đăng nhập
@@ -78,7 +83,7 @@ const TEN_TRANG_THAI: Record<string, string> = {
 // Trễ so ETA kế hoạch: âm là đến sớm
 const phut = (n: number) => (n >= 60 ? `${Math.floor(n / 60)} giờ ${n % 60}′` : `${n}′`)
 const tre = (n: number) => (n > 0 ? `Trễ ${phut(n)}` : n < 0 ? `Sớm ${phut(-n)}` : 'Đúng giờ')
-const XAC_NHAN: Record<string, keyof XacNhanChot> = {
+const XAC_NHAN: Record<string, 'xac_nhan_chay_rong' | 'xac_nhan_lai_am'> = {
   'BR-23': 'xac_nhan_chay_rong',
   'BR-52': 'xac_nhan_lai_am',
 }
@@ -241,9 +246,24 @@ export default function ChuyenChiTiet() {
     }
   }, [duocXemDuDoan, chuyenId, biHuy])
 
+  // 0.6 (BR-23): kho cuối chuyến; chuyến 0 đơn bắt buộc chọn, có đơn thì mặc định kho giao xa nhất
+  const [khoCuoi, setKhoCuoi] = useState('')
+  const [khoTuyen, setKhoTuyen] = useState<Tuyen['nut']>([])
+  const dangLapC = c?.trang_thai === 'LAP'
+  useEffect(() => {
+    if (!dangLapC || !tuyenId) return
+    let bo = false
+    xemTuyen(tuyenId)
+      .then((t) => !bo && setKhoTuyen(t.nut.slice(1)))
+      .catch(() => !bo && setKhoTuyen([]))
+    return () => {
+      bo = true
+    }
+  }, [dangLapC, tuyenId])
+
   // Chốt: thiếu xác nhận chạy rỗng (BR-23) hoặc lãi âm (BR-52) thì hỏi, đồng ý thì gửi lại kèm cờ
   async function chot(): Promise<Chuyen> {
-    const xn: XacNhanChot = {}
+    const xn: XacNhanChot = khoCuoi ? { kho_cuoi_id: Number(khoCuoi) } : {}
     for (;;) {
       try {
         return await chotChuyen(id, xn)
@@ -324,6 +344,7 @@ export default function ChuyenChiTiet() {
   // Điểm đang tới: điểm đầu tiên chưa có kết quả khi chuyến đang chạy
   const dangToi =
     c.trang_thai === 'DANG_CHAY' ? c.lich_trinh.find((d) => !d.ket_qua)?.thu_tu : undefined
+  const khoDung = theoKho(c.lich_trinh)
 
   // Cột trái: các chuyến cùng ngày; bấm để chuyển chuyến, không phải quay lại danh sách
   const sangChuyen = (x: number) => dieuHuong(pathname.replace(/\/\d+$/, `/${x}`))
@@ -415,7 +436,7 @@ export default function ChuyenChiTiet() {
                   <li>
                     {so(c.tai_trong.da_dung_kg)} / {dong(c.tai_trong.toi_da_kg)} kg
                   </li>
-                  <li>{c.lich_trinh.length} điểm dừng</li>
+                  <li>{khoDung.length} điểm dừng</li>
                   {km !== null && <li>{dong(km)} km</li>}
                   <li>Khởi hành {lucVN(c.khoi_hanh_du_kien)}</li>
                   <li className={c.ket_thuc_dang_chay ? 'ct-tre' : undefined}>
@@ -426,11 +447,41 @@ export default function ChuyenChiTiet() {
                     <li className="ct-tre">Lãi dự kiến âm, phải xác nhận khi chốt</li>
                   )}
                   {c.chay_rong && <li>Chạy rỗng (đã xác nhận)</li>}
+                  {!!c.chua_ghi_kho_nhan?.length && (
+                    <li className="ct-tre">
+                      Kho chưa ghi nhận hàng: {c.chua_ghi_kho_nhan.join(', ')} (BR-112, chốt vẫn
+                      được)
+                    </li>
+                  )}
+                  {/* D4: cảnh báo tài xế (chưa quen tuyến, giờ làm việc), không chặn */}
+                  {c.canh_bao_gio?.map((v) => (
+                    <li key={v.thong_diep} className="ct-tre">
+                      {kemMaBr(v.thong_diep, v.ma)}
+                    </li>
+                  ))}
                 </ul>
               </div>
               <div className="ct-hanh-dong">
+                {dangLap && lyDoHuy === null && khoTuyen.length > 0 && (
+                  <label className="kho-cuoi">
+                    Kho cuối
+                    <select value={khoCuoi} onChange={(e) => setKhoCuoi(e.target.value)}>
+                      <option value="">
+                        {c.don.length ? 'Kho giao xa nhất' : 'Chọn kho cuối'}
+                      </option>
+                      {khoTuyen.map((n) => (
+                        <option key={n.nut_id} value={n.nut_id}>
+                          {n.ten}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {dangLap && lyDoHuy === null && (
-                  <button disabled={dangGui} onClick={() => lam('chot')}>
+                  <button
+                    disabled={dangGui || (!c.don.length && !khoCuoi)}
+                    onClick={() => lam('chot')}
+                  >
                     Chốt chuyến
                   </button>
                 )}
@@ -523,6 +574,12 @@ export default function ChuyenChiTiet() {
                 }}
               />
             )}
+            {/* Story D4 PR B: từ chối chuyến (BR-87), hàng chờ chiều về (BR-101), sửa giờ lái thật (BR-83) */}
+            {/* Story D5: phụ xe (BR-103…108) */}
+            <PhuXeChuyen c={c} onLuu={setC} />
+            <TuChoi key={`tc-${c.tu_choi?.luc ?? ''}`} c={c} onLuu={setC} />
+            <HangChieuVe c={c} />
+            <GioLaiThat c={c} onLuu={setC} />
           </section>
 
           {/* Hàng 1: bản đồ lớn và lịch trình dọc */}
@@ -549,43 +606,55 @@ export default function ChuyenChiTiet() {
               <h2>
                 Lịch trình
                 <em>
-                  {c.lich_trinh.filter((d) => d.ket_qua).length} / {c.lich_trinh.length} điểm
+                  {c.lich_trinh.filter((d) => d.ket_qua).length} / {c.lich_trinh.length} việc ·{' '}
+                  {khoDung.length} kho
                 </em>
               </h2>
               {c.lich_trinh.length === 0 ? (
                 <p className="ghi-chu">Chưa có đơn – chuyến đang tính như chạy rỗng</p>
               ) : (
                 <ol className="lt">
-                  {c.lich_trinh.map((d) => {
-                    const hong = d.ket_qua === 'KHONG_LAY' || d.ket_qua === 'GIAO_THAT_BAI'
+                  {khoDung.map((k) => {
+                    const dau = k.viec[0]
+                    const hong = k.viec.some(
+                      (d) => d.ket_qua === 'KHONG_LAY' || d.ket_qua === 'GIAO_THAT_BAI',
+                    )
                     const lop = hong
                       ? 'hong'
-                      : d.ket_qua === 'BO'
+                      : k.viec.every((d) => d.ket_qua === 'BO')
                         ? 'bo'
-                        : d.ket_qua
+                        : k.viec.every((d) => d.ket_qua)
                           ? 'xong'
-                          : d.thu_tu === dangToi
+                          : k.viec.some((d) => d.thu_tu === dangToi)
                             ? 'toi'
                             : undefined
                     return (
-                      <li key={d.thu_tu} className={lop}>
+                      <li key={dau.thu_tu} className={lop}>
                         <i aria-hidden="true" />
                         <div>
-                          <strong>{d.nut}</strong>
-                          <small>
-                            {d.viec === 'LAY' ? 'Lấy' : 'Giao'} · {d.ma_don}
-                            {d.ket_qua === 'BO'
-                              ? ' · bỏ (không lấy được)'
-                              : d.ket_qua && ` · ${TEN_KET_QUA[d.ket_qua] ?? d.ket_qua}`}
-                            {d.thu_tu === dangToi && ' · đang tới'}
-                          </small>
+                          <strong>Kho {k.nut}</strong>
+                          {k.viec.map((d) => (
+                            <small key={d.thu_tu}>
+                              {d.viec === 'LAY' ? 'Nhận' : 'Giao'} · {d.ma_don}
+                              {d.ket_qua === 'BO'
+                                ? ' · bỏ (không lấy được)'
+                                : d.ket_qua && ` · ${TEN_KET_QUA[d.ket_qua] ?? d.ket_qua}`}
+                              {d.thu_tu === dangToi && ' · đang tới'}
+                              {daChay && d.thuc_te && ` · quét ${gio(d.thuc_te)}`}
+                              {daChay && d.tre_phut != null && (
+                                <span className={d.tre_phut > 15 ? 'ct-tre' : undefined}>
+                                  {' '}
+                                  · {tre(d.tre_phut)}
+                                </span>
+                              )}
+                            </small>
+                          ))}
                         </div>
                         <div className="lt-gio">
-                          <span>{gio(d.eta)}</span>
-                          {daChay && d.thuc_te && <small>quét {gio(d.thuc_te)}</small>}
-                          {daChay && d.tre_phut != null && (
-                            <small className={d.tre_phut > 15 ? 'ct-tre' : undefined}>
-                              {tre(d.tre_phut)}
+                          <span>{gio(dau.eta)}</span>
+                          {dau.roi && (
+                            <small>
+                              dừng {dau.phut_dung}′ · rời {gio(dau.roi)}
                             </small>
                           )}
                         </div>
@@ -596,6 +665,9 @@ export default function ChuyenChiTiet() {
               )}
             </section>
           </div>
+
+          {/* Story D3: điểm dừng, tải hiện tại, thêm đơn khi xe đang ở kho */}
+          {c.trang_thai === 'DANG_CHAY' && <KhoiThemDon c={c} onDoi={setC} />}
 
           <XepHang
             c={c}
@@ -796,9 +868,9 @@ function BangDon({
             {chon && <th />}
             <th>Mã đơn</th>
             <th>Khách</th>
-            <th>Lấy → giao</th>
+            <th>Kho gửi → kho nhận</th>
             <th className="so">Hàng</th>
-            <th>Khung lấy</th>
+            <th>Kho nhận hàng</th>
             <th>Hạn giao</th>
             <th className="so">Cước (đ)</th>
             {hienTrangThai && <th>Trạng thái</th>}
@@ -820,12 +892,12 @@ function BangDon({
               <td className="ma-don">{d.ma_don}</td>
               <td>{d.ten_khach}</td>
               <td>
-                {d.tinh_lay} → {d.tinh_giao}
+                {d.ten_kho_lay} → {d.ten_kho_giao}
               </td>
               <td className="so">
                 {so(d.kg)} kg, {so(d.m3)} m³
               </td>
-              <td>{d.lay_tu && d.lay_den ? `${gio(d.lay_tu)}–${gio(d.lay_den)}` : 'Cả ngày'}</td>
+              <td>{d.kho_nhan_hang_luc ? lucVN(d.kho_nhan_hang_luc) : 'Chưa ghi'}</td>
               <td>{lucVN(d.han_giao)}</td>
               <td className="so">{dong(d.cuoc_tinh)}</td>
               {hienTrangThai && (
@@ -858,6 +930,7 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
   const [xe, setXe] = useState<KhaDung<XeKhaDung>>()
   const [taiXe, setTaiXe] = useState<KhaDung<TaiXeKhaDung>>()
   const [loi, setLoi] = useState<string[]>([])
+  const hoi = useXacNhan()
   // Ghép / gỡ đơn khi khung đang mở làm đổi tải cần chở (BR-01): tải lại danh sách khả dụng
   const donGhep = c.don.map((d) => d.id).join(',')
 
@@ -898,6 +971,9 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
 
   async function luu() {
     setLoi([])
+    // D4: đổi sang người có cảnh báo thì hỏi lại (giữ nguyên tài xế cũ thì không hỏi)
+    const moi = taiXe?.ds.find((t) => String(t.id) === taiXeId)
+    if (Number(taiXeId) !== c.tai_xe_id && !(await hoiCanhBao(hoi, moi))) return
     try {
       onLuu(await phanCong(c.id, Number(xeId), Number(taiXeId)))
       setMo(false)
@@ -935,7 +1011,8 @@ function DoiXeTaiXe({ c, onLuu }: { c: Chuyen; onLuu: (c: Chuyen) => void }) {
           kq={taiXe?.khoa === xeId ? taiXe : undefined}
           gia_tri={taiXeId}
           onChon={setTaiXeId}
-          ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx})`}
+          ten={(t) => tenTaiXe(t, false)}
+          canhBao={(t) => t.canh_bao}
         />
       </div>
       {loi.length > 0 && (

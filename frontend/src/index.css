@@ -515,6 +515,11 @@ textarea {
   border: 1px solid var(--vien-o);
   border-radius: 10px;
 }
+/* select nằm trong label dạng grid: cần cả min-width 0 thì max-width mới co được (review #134) */
+select {
+  min-width: 0;
+  max-width: 100%;
+}
 input:enabled:hover,
 select:enabled:hover,
 textarea:enabled:hover {
@@ -881,6 +886,16 @@ tr.mo td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  /* D5 review #137: ô bên cạnh có dòng lỗi / danh sách dài thì không kéo cao ô, nút còn lại */
+  align-items: start;
+}
+/* Nút cạnh ô chọn có nhãn: thẳng hàng với ô chọn, không với nhãn */
+.phu-xe-chuyen .hai-cot > .nut {
+  padding-top: calc(13px * var(--ty-le-chu) * 1.5 + 5px);
+}
+/* D4 review #134: ô chọn tài xế chữ dài ("★ Gợi ý… · còn X giờ lái") không được đẩy hộp tràn ngang */
+.hai-cot > * {
+  min-width: 0;
 }
 .nut {
   display: flex;
@@ -1331,6 +1346,12 @@ tr.hang {
   font-size: calc(12.5px * var(--ty-le-chu));
   color: var(--phu);
 }
+/* Review #139: khoản chi phí nhập hộ – người duyệt cần thấy (BR-100) */
+small.nhap-ho {
+  display: block;
+  font-weight: 600;
+  color: var(--cam-chu);
+}
 .gio small.tre {
   font-weight: 600;
   color: var(--cam-chu);
@@ -1721,6 +1742,14 @@ input[type='file']::file-selector-button {
   color: var(--cam-chu);
   font-weight: 600;
 }
+/* D4: cảnh báo của tài xế đang chọn (chưa quen tuyến, giờ làm việc) – vẫn chọn được, khác màu lý do loại */
+.canh-bao-chon {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cam-chu);
+  font-size: 13px;
+}
 
 /* Khung tổng: hàng trên là ai, khi nào; hàng dưới là các số lớn */
 .ct-tong {
@@ -1812,6 +1841,16 @@ input[type='file']::file-selector-button {
   margin: 0 0 12px;
   font-size: 14px;
   font-weight: 600;
+}
+/* Story D3: bảng gợi ý thêm đơn – số hàng và hạn giao không ngắt dòng, mã đơn cách nút Gỡ */
+.them-don table {
+  width: 100%;
+}
+.them-don .lien {
+  white-space: nowrap;
+}
+.them-don li button {
+  margin-left: 10px;
 }
 .ct-khoi h2 em {
   font-style: normal;
@@ -5617,4 +5656,16 @@ dd.ma {
 }
 td.ma {
   white-space: nowrap;
+}
+
+/* Story D2: màn tài xế – dòng đầu mỗi kho (giờ tới, dừng, rời), các việc nhận / giao nằm dưới */
+.lt-dt li.kho-dau {
+  padding-bottom: 6px;
+}
+.lt-dt li.kho-dau > i {
+  margin-top: 2px;
+  border-radius: 4px;
+}
+.lt-dt li.kho-dau::before {
+  top: 18px;
 }

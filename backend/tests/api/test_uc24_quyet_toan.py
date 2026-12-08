@@ -290,6 +290,7 @@ def test_uc24_ac7_quyet_toan_c01(client, db, qt):
         "doanh_thu": 2240000,
         "tong_chi": 1050000,
         "luong_tai_xe": 600000,
+        "luong_phu_xe": 0,  # D5: tuyến chưa đặt lương phụ xe
         "lai": 590000,
         "tong_tam_ung_hieu_luc": 1000000,
         "chenh_lech_tam_ung": -50000,
@@ -451,7 +452,7 @@ def test_uc24_ac11_khoa_sau_quyet_toan(client, db, qt, dang_nhap_voi):
 
 
 # AC12 – phân quyền
-@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE", "QUAN_LY"])
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE"])  # D7 BR-100: Quản lý làm được (test_d7_*)
 def test_uc24_ac12_ghi_bi_cam(client, db, qt, dang_nhap_voi, vai_tro):
     dang_nhap_voi(vai_tro)
     assert ma(duyet(client, qt["k"]["dau"], 520000)) == (403, "KHONG_DU_QUYEN")

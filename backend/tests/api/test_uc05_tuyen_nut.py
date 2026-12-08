@@ -66,7 +66,11 @@ def test_uc05_ac2_sua_nut_va_khoa_tinh_khi_co_don(client, dang_nhap_voi, db, nut
         [
             kh,
             BangGia(
-                tinh_lay="TP.HCM", tinh_giao="Cần Thơ", don_gia_kg=1, cuoc_toi_thieu=0, hieu_luc_tu=date(2026, 1, 1)
+                kho_lay_id=nut["TP.HCM"],
+                kho_giao_id=nut["Cần Thơ"],
+                don_gia_kg=1,
+                cuoc_toi_thieu=0,
+                hieu_luc_tu=date(2026, 1, 1),
             ),
         ]
     )
@@ -79,10 +83,8 @@ def test_uc05_ac2_sua_nut_va_khoa_tinh_khi_co_don(client, dang_nhap_voi, db, nut
             m3=Decimal(1),
             so_kien=1,
             nut_lay_id=nut["TP.HCM"],
-            dia_chi_lay="a",
             sdt_lay="0901116789",
             nut_giao_id=nut["Cần Thơ"],
-            dia_chi_giao="b",
             nguoi_nhan="c",
             sdt_nhan="0901116789",
             han_giao=bay_gio() + timedelta(days=1),
@@ -173,7 +175,7 @@ def test_uc05_ac6_br66_va_trung_ma_va_nut_khong_co(client, dang_nhap_voi, db, nu
 
 def test_uc05_ac4_br66_theo_cfg07_qua_api(client, dang_nhap_voi, nut):
     dang_nhap_voi("QUAN_LY")
-    client.put("/api/cau-hinh/CFG-07", json={"gia_tri": "9/48/4"})
+    assert client.put("/api/cau-hinh/CFG-07", json={"gia_tri": "9/4"}).status_code == 200  # D4: dạng 24 giờ/liên tục
     vao = t01(
         nut,
         nut=[

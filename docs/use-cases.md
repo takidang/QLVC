@@ -28,7 +28,7 @@
 | UC-02 | Quản lý người dùng và vai trò | Quản lý | Chung | M | BR-57 |
 | UC-03 | Quản lý xe (tải trọng, thể tích, giấy tờ, lít/100 km, km đồng hồ, chi phí cố định tháng) | Điều phối (chi phí cố định: Kế toán) | Xe/Tài xế | M | BR-11…13, 60 |
 | UC-04 | Quản lý tài xế (GPLX, hạng, hạn) | Điều phối | Xe/Tài xế | M | BR-14, 15, 60 |
-| UC-05 | Quản lý tuyến (nút, phút, km, điểm nghỉ, định mức, lương khoán) | Điều phối | Chuyến | M | BR-20, 60, 66 |
+| UC-05 | Quản lý kho và tuyến (kho: địa chỉ, ngừng, mỗi khu vực một kho; tuyến: kho, phút, km, điểm nghỉ, định mức, lương khoán, tạo tuyến về) | Điều phối | Chuyến | M | BR-20, 60, 66 |
 | UC-06 | Quản lý khách hàng | Điều phối | Đơn | M | BR-60 |
 | UC-07 | Quản lý bảng giá và cấu hình | Quản lý | Đơn | M | BR-48, CFG-xx |
 | UC-08 | Tạo đơn hàng, chốt cước, in phiếu QR | Điều phối | Đơn | M | BR-31, 32, 46–48 |
@@ -45,7 +45,7 @@
 | UC-19 | Quét mã lấy hàng / báo không lấy được | Tài xế | Quét mã | M | BR-38, 39, 42, 43, 45 |
 | UC-20 | Quét mã giao hàng / báo giao không được | Tài xế | Quét mã | M | BR-35, 38, 40–43, 45, 72 |
 | UC-21 | Ghi chi phí | Tài xế | Quyết toán | M | BR-54 |
-| UC-22 | Xử lý đơn thất bại (ghép lại, trả hàng, hủy) | Điều phối | Đơn | M | BR-34, 36, 37, 69 |
+| UC-22 | Xử lý đơn thất bại (giao lại, kho nhận lại, trả hàng, hủy) | Điều phối | Đơn | M | BR-34, 36, 37, 69, 88…90, 113 |
 | UC-23 | Cấp / sửa / thu hồi tạm ứng | Kế toán | Quyết toán | M | BR-53, 62 |
 | UC-24 | Quyết toán chuyến | Kế toán | Quyết toán | M | BR-29, 50, 51, 55, 62, 68 |
 | UC-25 | Công nợ: xem nợ theo khách, đánh dấu đã thu | Kế toán | Quyết toán | S | BR-56, 62 |
@@ -63,6 +63,8 @@
 | UC-37 | Thông báo theo vai trò (chuông trên thanh đầu) | Mọi vai trò | Chung | S | BR-57, 58 |
 | UC-38 | Tổng quan hôm nay (số liệu một ngày cho trang đầu) | Quản lý, Điều phối, Kế toán | Quyết toán | S | BR-57, 73 |
 | UC-39 | Hồ sơ cá nhân và ảnh đại diện (giao diện v3: trang Tài khoản) | Mọi vai trò | Chung | C | BR-14, 15, 57 |
+| UC-43 | Quản lý phụ xe; gán phụ xe cho chuyến (0.6, story D5) | Quản lý, Điều phối | Chuyến | M | BR-17, 75, 84, 103…108 |
+| UC-47 | Chỉnh vị trí xe, tài xế; lập chuyến điều xe rỗng (0.6, story D1) | Điều phối | Chuyến | M | BR-68, 69, 74…78 |
 
 Số UC còn hiệu lực: 31 − 4 (UC-09, 14, 29, 31) + 3 (UC-32, 33, 34) + 4 (UC-35…38, thêm 12/11/2026 cho giao diện v2) + 1 (UC-39, thêm 19/11/2026 cho giao diện v3) = **35**.
 Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
@@ -90,12 +92,25 @@ Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
 - **Tiền điều kiện:** UC-11: không có. UC-12: chuyến `LAP`.
 - **Luồng chính:**
   1. Điều phối chọn tuyến và giờ khởi hành (UC-11) hoặc mở chuyến `LAP`, bấm "Đổi xe/tài xế" (UC-12).
-  2. Hệ thống chỉ liệt kê xe và tài xế **khả dụng** cho khoảng chiếm của chuyến (BR-64; đã lọc BR-11…19), kèm lý do loại với xe/tài xế bị loại.
+  2. Hệ thống liệt kê xe và tài xế kèm **nơi đang đứng** lúc chuyến rời đi; chỉ cái **khả dụng** chọn được (BR-64; đã lọc BR-11…19, nơi đứng BR-74, 75), kèm lý do loại với xe/tài xế bị loại. Kho đầu của chuyến là kho xe đang đứng; xe ở bãi thì đi từ bãi.
   3. Điều phối chọn xe và tài xế, bấm Lưu.
   4. Hệ thống kiểm lại BR-11…19 (tránh hai người gán cùng lúc); với UC-12 khi chuyến đã có đơn thì kiểm cả chuyến theo BR-67.
   5. UC-11: tạo chuyến ở `LAP` (BR-22). UC-12: lưu xe/tài xế mới.
 - **Ngoại lệ:** 4a. Vi phạm bất kỳ BR nào → báo mã BR và nội dung vi phạm, không lưu.
 - **Hậu điều kiện:** Chuyến `LAP` có xe + tài xế hợp lệ.
+
+### UC-43 Quản lý phụ xe (0.6, story D5)
+- **Tác nhân:** Quản lý, Điều phối viên (lương phụ xe của tuyến: chỉ Quản lý)
+- **Luồng chính (danh mục):** thêm / sửa phụ xe (mã, họ tên, SĐT, CCCD, ngày vào làm, kho gốc); ngừng thay cho xóa (BR-104). Phụ xe không có tài khoản: Điều phối bấm Nghỉ / Sẵn sàng hộ (BR-105).
+- **Luồng chính (gán):** 1. Ở chi tiết chuyến chưa chạy, mở ô Phụ xe: hệ thống liệt kê phụ xe kèm nơi đứng và lý do loại (BR-75, 17, 84, 105), người cũ vừa xong ở kho đầu có ★. 2. Chọn, bấm Gán (tối đa một người). 3. Chốt: chuyến có đơn trên `CFG-15` giờ lái mà không phụ xe thì chặn; tới mốc thì nhắc và ghi ai chốt (BR-103); trên 10 đơn chỉ có tài xế thì gợi ý (BR-108). Lương phụ xe chép từ tuyến lúc chốt, trừ vào lãi (BR-106).
+- **Ngoại lệ:** chuyến đang chạy không gán / đổi được; phụ xe nghỉ giữa đường: Điều phối ghi rời chuyến (kho, lý do), phụ xe sang nghỉ, Kế toán nhập tay lương phụ xe khi quyết toán (BR-107). Ngừng phụ xe còn chuyến chưa xong → báo đổi người trước.
+
+### UC-47 Chỉnh vị trí, điều xe rỗng (0.6, story D1)
+- **Tác nhân:** Điều phối viên
+- **Luồng chính (chỉnh vị trí):** 1. Chọn xe hoặc tài xế, hệ thống hiện nơi đang đứng (suy từ chuyến, BR-74, 75). 2. Chọn kho (hoặc bãi), nhập lý do, bấm Ghi. 3. Hệ thống lưu lần chỉnh kèm nơi cũ, người chỉnh, giờ (BR-77).
+- **Luồng chính (điều xe):** 1. Chọn xe, tài xế, nơi đến (kho hoặc bãi), giờ, phút và km dự kiến, lý do. 2. Hệ thống kiểm như lập chuyến (BR-11…19, 74…76; xe còn hàng sau sự cố chỉ được về kho để dỡ, BR-68) và tạo chuyến `DIEU_XE` đã chốt, không ghép đơn, định mức và lương 0.
+- **Ngoại lệ:** đang chạy chuyến → không chỉnh vị trí (BR-77); vi phạm BR → báo mã BR, không lưu.
+- **Hậu điều kiện:** vị trí mới được dùng cho lần lập chuyến sau; chuyến sau của xe/người không khớp nơi đứng thì gắn cờ `DUT_CHUOI` (BR-78).
 
 ### UC-13 Ghép / gỡ đơn khỏi chuyến
 - **Tác nhân:** Điều phối viên
@@ -176,6 +191,7 @@ Ghi chú: UC-30 chỉ **gợi ý**; module phụ hỏng thì lõi vẫn chạy.
      - **Trả hàng** (chỉ khi đã lấy) → `TRA_HANG`.
      - **Hủy** (chỉ khi chưa lấy) → `HUY`.
 - **Ngoại lệ:** 2a. Đã đạt `CFG-04` lần giao thất bại vì lý do phía khách → nút Ghép lại bị khóa (BR-37).
+- **0.6 (story D6):** giao không được thì hàng dỡ ngay tại kho nhận, người của kho ký giữ (BR-88), nên đơn xử lý được ngay, không chờ chuyến kết thúc (không lấy được thì vẫn chờ). BR-37 đếm phía `KHACH` + `VAN_CHUYEN` và số lần kho vẫn từ chối. Hàng ở kho nhận: thêm **Kho nhận lại** (ảnh biên nhận hoặc chữ ký, tên người nhận → `DA_GIAO`, doanh thu cho chuyến đã chở tới; chuyến đó đã quyết toán thì ghi một dòng doanh thu ghi sau, BR-113) và **Kho vẫn từ chối** (lý do, đếm một lần, BR-89). **Trả hàng** đổi chiều chính đơn gốc: chờ ghép chuyến đi qua kho giữ rồi tới kho gửi (không có tuyến → báo, gợi ý tạo tuyến về), quét giao ở kho gửi → `TRA_HANG`, không cước (BR-40, 90). Hàng còn trên xe sự cố → phải dỡ ở kho trước (BR-69).
 
 ### UC-23 Cấp / sửa / thu hồi tạm ứng
 - **Tác nhân:** Kế toán

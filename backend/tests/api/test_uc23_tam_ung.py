@@ -285,7 +285,7 @@ def test_uc23_ac10_nhat_ky_chi_them(client, db, c01):
 
 
 # AC11 – phân quyền
-@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE", "QUAN_LY"])
+@pytest.mark.parametrize("vai_tro", ["DIEU_PHOI", "TAI_XE"])  # D7 BR-100: Quản lý làm được (test_d7_*)
 def test_uc23_ac11_khong_phai_ke_toan_khong_ghi(client, dang_nhap_voi, db, c01, vai_tro):
     tu = cap(client, c01, 500_000).json()["id"]
     dang_nhap_voi(vai_tro)

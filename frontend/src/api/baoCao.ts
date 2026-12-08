@@ -3,7 +3,8 @@ import { goi, query } from './goi'
 // UC-26: lãi lỗ (chỉ chuyến đã quyết toán); UC-34: hiệu suất xe theo tháng (api.md 2.6)
 export type DongLaiLo = {
   so_chuyen: number
-  doanh_thu: number
+  doanh_thu: number // đã gồm doanh thu ghi sau
+  doanh_thu_ghi_sau?: number // D6 BR-113: đơn kho nhận lại sau khi chuyến đã quyết toán
   tong_chi: number
   luong_tai_xe: number
   lai_chuyen: number

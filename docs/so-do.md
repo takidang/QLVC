@@ -233,8 +233,9 @@ Phần trung tâm của đề tài. CHUYEN ở giữa; DON_HANG nối vào CHUYE
 - Các cột _chot của DON_HANG (đơn giá, cước tối thiểu, hệ số quy đổi, bước làm tròn) là bản sao lúc tạo đơn cho BR-32; BR-33 tính lại cước chỉ từ các cột này.
 - Các cột _chot của CHUYEN là định mức và lương chép từ TUYEN lúc chốt (BR-71).
 - GHEP.eta_lay_ke_hoach, eta_giao_ke_hoach: ETA kế hoạch lưu lúc chốt (BR-71); độ trễ = giờ quét − ETA kế hoạch (BR-73), cũng là dữ liệu cho AI (UC-30).
-- nut_giu_id, dia_chi_giu: nơi giữ hàng khi ghép lại đơn đã lấy (BR-69); khi có, thay điểm lấy trong BR-03, 04, 63.
-- lat/lng điểm lấy, điểm giao vẫn giữ (Điều phối chấm trên bản đồ) dù BR-44 đã bỏ, để làm lại cảnh báo vị trí sau này.
+- GHEP.nut_lay_id, nut_giao_id: kho lấy (kho giữ nếu ghép lại, BR-69) và kho giao chép lúc ghép; sửa đơn (UC-10) cập nhật ghép hiệu lực. Ghép đã đóng (hết hiệu lực, có kết quả) dựng lịch trình từ hai cột này, nên đơn đổi kho giữ (BR-88) hay đổi chiều (BR-90) sau đó không viết lại lịch trình chuyến đã chở (review #138).
+- nut_giu_id: kho giữ hàng khi ghép lại đơn đã lấy (BR-69); khi có, thay kho gửi trong BR-03, 04, 63.
+- D2 (0.6): đơn kho → kho, bỏ địa chỉ, tọa độ, khung giờ lấy và địa chỉ giữ hàng; BANG_GIA theo cặp kho (bỏ cặp tỉnh). kho_nhan_hang_luc, nguoi_nhan_tai_kho: kho gửi đã nhận hàng của khách (BR-112).
 
 ```mermaid
 erDiagram
@@ -243,6 +244,7 @@ erDiagram
   TUYEN ||--o{ CHUYEN : "theo"
   XE ||--o{ CHUYEN : "chạy"
   TAI_XE ||--o{ CHUYEN : "lái"
+  PHU_XE |o--o{ CHUYEN : "đi cùng (D5, tối đa 1)"
   NGUOI_DUNG ||--o| TAI_XE : "tài khoản"
   KHACH_HANG ||--o{ DON_HANG : "gửi"
   NUT ||--o{ DON_HANG : "lấy tại"
@@ -251,6 +253,13 @@ erDiagram
   CHUYEN ||--o{ GHEP : "chứa"
   DON_HANG ||--o{ GHEP : "được ghép"
   NGUOI_DUNG ||--o{ CAU_HINH : "sửa"
+  TUYEN |o--o| TUYEN : "tuyến về"
+  NUT ||--o| BAI : "bãi gắn kho"
+  NUT |o--o{ XE : "kho gốc"
+  NUT |o--o{ TAI_XE : "kho gốc"
+  NUT |o--o{ CHUYEN : "kho đầu, kho cuối, nơi dừng"
+  NUT |o--o{ DIEU_CHINH_VI_TRI : "chỉnh về"
+  XE |o--o{ DON_HANG : "giữ hàng sau sự cố"
 
   TUYEN {
     int id PK
@@ -260,15 +269,48 @@ erDiagram
     int dm_cau_duong
     int dm_boc_xep
     int dm_luong_tai_xe "lương khoán mỗi chuyến"
+    int dm_luong_phu_xe "D5 BR-106, Quản lý nhập"
     string trang_thai "HOAT_DONG|NGUNG"
+    int tuyen_ve_id FK "D1, tuyến chạy ngược"
+  }
+  PHU_XE {
+    int id PK
+    string ma UK
+    string ho_ten
+    string sdt UK "BR-104"
+    string cccd UK
+    date ngay_vao_lam
+    int kho_goc_id FK "BR-75"
+    string trang_thai "HOAT_DONG|NGUNG, không xóa"
+    datetime nghi_tu "BR-105: Điều phối bấm Nghỉ"
+    datetime san_sang_luc "Điều phối bấm Sẵn sàng"
   }
   NUT {
     int id PK
     string ten
-    string tinh "dùng tra bảng giá"
-    string loai "TINH|KHO"
+    string tinh "khu vực, tra bảng giá; mỗi khu vực một kho đang dùng"
+    string loai "KHO (0.6)"
+    string dia_chi
+    string trang_thai "HOAT_DONG|NGUNG, BR-60"
     decimal lat
     decimal lng
+  }
+  BAI {
+    int id PK
+    string ten
+    int nut_id FK "kho gắn bãi"
+    int phut_den_kho
+    int km_den_kho
+  }
+  DIEU_CHINH_VI_TRI {
+    int id PK
+    string doi_tuong "XE|TAI_XE"
+    int doi_tuong_id
+    int nut_cu_id FK
+    int nut_id FK "trống = bãi, BR-77"
+    string ly_do
+    int nguoi_id FK
+    datetime luc
   }
   TUYEN_NUT {
     int tuyen_id PK,FK
@@ -288,6 +330,7 @@ erDiagram
     date han_bao_hiem "BR-13"
     decimal dinh_muc_lit_100km
     int km_dong_ho "BR-70"
+    int kho_goc_id FK "D1"
     string trang_thai "HOAT_DONG|NGUNG"
   }
   TAI_XE {
@@ -297,6 +340,8 @@ erDiagram
     string hang_gplx "B|C1|C"
     date han_gplx
     string sdt
+    int kho_goc_id FK "D1"
+    datetime san_sang_luc "D4 BR-85: bấm Sẵn sàng"
     string trang_thai
   }
   NGUOI_DUNG {
@@ -320,8 +365,8 @@ erDiagram
   }
   BANG_GIA {
     int id PK
-    string tinh_lay
-    string tinh_giao
+    int kho_lay_id FK "D2: bắt buộc, cặp kho"
+    int kho_giao_id FK
     int don_gia_kg
     int cuoc_toi_thieu
     date hieu_luc_tu
@@ -334,25 +379,20 @@ erDiagram
     decimal kg
     decimal m3
     int so_kien
-    int nut_lay_id FK
-    string dia_chi_lay
-    decimal lat_lay
-    decimal lng_lay
+    int nut_lay_id FK "kho gửi"
     string nguoi_lien_he_lay
     string sdt_lay
-    datetime lay_tu "null = cả ngày"
-    datetime lay_den
-    int nut_giao_id FK
-    string dia_chi_giao
-    decimal lat_giao
-    decimal lng_giao
+    int nut_giao_id FK "kho nhận"
     string nguoi_nhan
     string sdt_nhan
     datetime han_giao
     int nut_giu_id FK "BR-69"
-    string dia_chi_giu
-    decimal lat_giu
-    decimal lng_giu
+    int xe_giu_id FK "BR-68, hàng còn trên xe sau sự cố"
+    datetime kho_nhan_hang_luc "BR-112"
+    string nguoi_nhan_tai_kho
+    bool chieu_tra "BR-90: đơn trả đổi chiều"
+    int nut_giao_goc_id FK "D6: kho nhận ban đầu của đơn trả"
+    int so_lan_kho_tu_choi "D6 BR-37, 89"
     int don_gia_chot "BR-32"
     int cuoc_toi_thieu_chot
     int he_so_quy_doi_chot
@@ -365,9 +405,21 @@ erDiagram
   CHUYEN {
     int id PK
     string ma_chuyen UK
-    int tuyen_id FK
+    string loai "TUYEN|DIEU_XE"
+    int tuyen_id FK "trống khi DIEU_XE"
+    int nut_dau_id FK "BR-74"
+    int nut_cuoi_id FK "BR-23 kho cuối"
+    int nut_dung_id FK "BR-68 nơi dừng sự cố"
+    bool tu_bai
+    bool den_bai
+    int phut_du_kien "DIEU_XE"
+    int km_du_kien "DIEU_XE"
+    datetime hoan_thanh_du_kien "BR-76"
+    bool cho_bat_dau_ngoai_khung "BR-26"
     int xe_id FK "BR-22"
     int tai_xe_id FK
+    int phu_xe_id FK "D5 BR-105"
+    datetime phu_xe_roi_luc "D5 BR-107: rời giữa đường"
     datetime khoi_hanh_du_kien
     datetime ket_thuc_du_kien "BR-64"
     datetime khoi_hanh_thuc_te
@@ -378,11 +430,15 @@ erDiagram
     int dm_cau_duong_chot
     int dm_boc_xep_chot
     int luong_tai_xe_chot
+    int luong_phu_xe_chot "D5 BR-106"
     bool chay_rong "BR-23"
     bool ket_thuc_bat_thuong "BR-68"
     string ly_do_ket_thuc
     int dieu_phoi_id FK
     string trang_thai "ST-T"
+    int phut_lai_sua "D4 BR-83: giờ lái thật đã sửa"
+    string tiep_tuc "D4 BR-85: CHAY_TIEP|NGHI"
+    datetime tiep_tuc_luc
   }
   CAU_HINH {
     string ma PK "CFG-xx"
@@ -399,6 +455,8 @@ erDiagram
     bool giao_tre "BR-72"
     datetime eta_lay_ke_hoach "BR-71, lưu lúc chốt"
     datetime eta_giao_ke_hoach "BR-71"
+    int nut_lay_id FK "kho lấy lúc ghép (kho giữ nếu ghép lại)"
+    int nut_giao_id FK "kho giao lúc ghép"
     datetime tao_luc
   }
 ```
@@ -414,6 +472,8 @@ Mỗi lần tài xế quét tạo một LUOT_QUET gắn vào lần ghép hiện 
 - loai của LUOT_QUET vẫn phân biệt KHONG_LAY và GIAO_THAT_BAI (để biết đã lấy hàng chưa), dù trạng thái đơn đều về THAT_BAI.
 - LY_DO.phia cho BR-37 biết lần thất bại có tính vào CFG-04 không.
 - TEP dùng chung: đúng một trong bốn khóa ngoại có giá trị. Tên file do server sinh.
+- DIEM_DUNG (D3): mỗi kho có việc của chuyến một dòng, tạo lúc bắt đầu chuyến; tài xế bấm "Đã tới kho" / "Rời kho" theo thứ tự lộ trình (BR-98), giờ máy chủ. Chỉ quét đơn của kho đang đứng (BR-38). Trễ tính từ giờ tới so với giờ tới dự kiến (BR-73). `LY_DO.ap_dung = LAY_KHO`: lý do quét lấy khi kho chưa ghi đã nhận hàng (BR-112).
+- TU_CHOI_CHUYEN (D4 PR B, BR-87): tài xế (hoặc Điều phối ghi hộ) từ chối chuyến chưa chạy kèm lý do; Điều phối xác nhận kèm tài xế thay (chuyến đổi `tai_xe_id`) hoặc bác. Mỗi chuyến tối đa một lần đang chờ. Trạng thái nhận / nghỉ của tài xế (BR-85) không lưu cột riêng: tính từ chuyến xong gần nhất (`tiep_tuc`), `san_sang_luc`, CFG-20, CFG-32. Lý do sửa giờ lái thật ghi ở LICH_SU_TRANG_THAI.
 
 ```mermaid
 erDiagram
@@ -425,6 +485,38 @@ erDiagram
   CHI_PHI ||--o{ TEP : "chứng từ"
   SU_CO ||--o{ TEP : "ảnh"
   CHUYEN ||--o{ TEP : "ảnh đồng hồ km"
+  CHUYEN ||--o{ DIEM_DUNG : "dừng ở (D3)"
+  NUT ||--o{ DIEM_DUNG : "là kho"
+  DIEM_DUNG {
+    int id PK
+    int chuyen_id FK "UK cùng nut_id"
+    int nut_id FK
+    int thu_tu "thứ tự kho trên tuyến"
+    datetime gio_du_kien "giờ tới theo lịch trình lúc bắt đầu"
+    datetime toi_luc "Đã tới kho, giờ server"
+    decimal toi_lat
+    decimal toi_lng
+    datetime roi_luc "Rời kho, giờ server"
+    decimal roi_lat
+    decimal roi_lng
+    int tre_phut "BR-73"
+    datetime khong_them_luc "Điều phối bấm Không thêm, BR-80"
+  }
+  CHUYEN ||--o{ TU_CHOI_CHUYEN : "bị từ chối (D4)"
+  TAI_XE ||--o{ TU_CHOI_CHUYEN : "từ chối / thay"
+  TU_CHOI_CHUYEN {
+    int id PK
+    int chuyen_id FK "UK khi ket_qua trống"
+    int tai_xe_id FK
+    string ly_do "BR-87 bắt buộc"
+    bool qua_dien_thoai "Điều phối ghi hộ"
+    int nguoi_ghi FK
+    datetime luc
+    string ket_qua "CHAP_NHAN|BAC, trống = chờ"
+    datetime xu_ly_luc
+    int nguoi_xu_ly FK
+    int tai_xe_thay_id FK
+  }
   LUOT_QUET {
     int id PK
     int ghep_id FK
@@ -437,12 +529,17 @@ erDiagram
     bool thieu_gps
     int ly_do_id FK
     string ten_nguoi_nhan
+    string tinh_trang_hang "D6 BR-88"
+    string ten_nguoi_ky_giu "D6 BR-88, chữ ký là TEP CHU_KY"
+    bool xac_nhan_ho "D7 BR-100, mặc định false"
+    int nguoi_xac_nhan FK "D7: DP / QL xác nhận hộ"
+    string ly_do_xac_nhan_ho "D7"
   }
   LY_DO {
     int id PK
     string ten
-    string ap_dung "LAY|GIAO"
-    string phia "KHACH|SU_CO_XE"
+    string ap_dung "LAY|GIAO|LAY_KHO"
+    string phia "KHACH|SU_CO_XE|VAN_CHUYEN"
   }
   SU_CO {
     int id PK
@@ -489,6 +586,8 @@ erDiagram
   CHUYEN ||--o{ TAM_UNG : "cấp cho"
   TAI_XE ||--o{ TAM_UNG : "nhận"
   CHUYEN ||--o| QUYET_TOAN : "khóa sổ"
+  CHUYEN ||--o{ DOANH_THU_GHI_SAU : "D6 BR-113 ghi sau"
+  DON_HANG ||--o| DOANH_THU_GHI_SAU : "kho nhận lại sau khóa sổ"
   DON_HANG ||--o| PHAI_THU : "sinh khi giao"
   PHIEU_THU ||--|{ PHAI_THU : "đánh dấu đã thu"
   XE ||--o{ CHI_PHI_CO_DINH_XE : "theo tháng"
@@ -522,12 +621,23 @@ erDiagram
     int tong_chi
     int luong_tai_xe "chốt hoặc nhập tay"
     string ly_do_luong_tay "BR-68"
+    int luong_phu_xe "D5 BR-106"
+    string ly_do_luong_phu_xe_tay "D5 BR-107"
     int lai "BR-51"
     int chenh_lech_tam_ung "BR-55"
     string xu_ly_chenh_lech "TAI_XE_DA_NOP|CONG_TY_DA_TRA|KHONG_CHENH"
     string hinh_thuc "TIEN_MAT|CHUYEN_KHOAN"
     datetime luc_xu_ly
     int ke_toan_id FK
+    datetime luc
+  }
+  DOANH_THU_GHI_SAU {
+    int id PK
+    int don_hang_id FK,UK "D6 BR-113, chỉ thêm"
+    int chuyen_id FK "chuyến hưởng doanh thu, đã quyết toán"
+    int so_tien
+    datetime ngay_giao "báo cáo theo tháng này"
+    int nguoi FK
     datetime luc
   }
   PHAI_THU {

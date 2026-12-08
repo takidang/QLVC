@@ -4,9 +4,15 @@ from sqlalchemy.orm import Session
 
 from app.domain.xe_tai_xe import kiem_br14_khoi_luong_toan_bo
 from app.loi import LoiNghiepVu
-from app.models import ChiPhiCoDinhXe, NguoiDung, NhatKyTien, Xe
+from app.models import ChiPhiCoDinhXe, NguoiDung, NhatKyTien, Nut, Xe
 from app.modules.danh_muc.xe.schemas import XeSua, XeVao
 from app.phan_trang import PhanTrang
+
+
+def kiem_kho_goc(db: Session, nut_id: int | None) -> None:
+    """Kho gốc (0.6, BR-74, 75) phải là kho có thật; trống = ở bãi."""
+    if nut_id is not None and db.get(Nut, nut_id) is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy kho gốc", 404)
 
 
 def _bien_so_trung(bien_so: str) -> LoiNghiepVu:
@@ -25,6 +31,7 @@ def _luu(db: Session, xe: Xe) -> Xe:
 
 def tao(db: Session, vao: XeVao) -> Xe:
     kiem_br14_khoi_luong_toan_bo(vao.tai_trong_kg, vao.ktt_toan_bo_kg)
+    kiem_kho_goc(db, vao.kho_goc_id)
     xe = Xe(**vao.model_dump())
     db.add(xe)
     return _luu(db, xe)
@@ -51,6 +58,7 @@ def danh_sach(db: Session, pt: PhanTrang, trang_thai: str | None, tim: str | Non
 def sua(db: Session, xe_id: int, vao: XeSua) -> Xe:
     xe = lay(db, xe_id, khoa=True)
     thay_doi = vao.model_dump(exclude_unset=True)
+    kiem_kho_goc(db, thay_doi.get("kho_goc_id"))
     kiem_br14_khoi_luong_toan_bo(
         thay_doi.get("tai_trong_kg", xe.tai_trong_kg), thay_doi.get("ktt_toan_bo_kg", xe.ktt_toan_bo_kg)
     )

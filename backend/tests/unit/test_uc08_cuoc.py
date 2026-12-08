@@ -46,30 +46,21 @@ BAY_GIO = datetime(2026, 10, 19, 9, 0, tzinfo=UTC)
 
 
 def hop_le(**doi):
-    gia_tri = {
-        "dia_chi_lay": "12 Nguyễn Huệ, Q.1",
-        "dia_chi_giao": "5 Hòa Bình, Ninh Kiều",
-        "lay_tu": None,
-        "lay_den": None,
-        "han_giao": BAY_GIO + timedelta(days=1),
-        "bay_gio": BAY_GIO,
-    }
+    # 0.6: đơn kho → kho, không còn địa chỉ, khung giờ lấy (story D2)
+    gia_tri = {"nut_lay_id": 1, "nut_giao_id": 5, "han_giao": BAY_GIO + timedelta(days=1), "bay_gio": BAY_GIO}
     kiem_br31_don_hop_le(**(gia_tri | doi))
 
 
-def test_uc08_ac4_don_hop_le_khong_khung_gio():
+def test_uc08_ac4_don_hop_le_kho_kho():
     hop_le()
-    hop_le(lay_tu=BAY_GIO + timedelta(hours=1), lay_den=BAY_GIO + timedelta(hours=3))
+    hop_le(han_giao=BAY_GIO + timedelta(seconds=1))  # biên: hạn sau lúc tạo 1 giây
 
 
 @pytest.mark.parametrize(
     "doi",
     [
-        {"dia_chi_giao": "  12 nguyễn huệ,   Q.1 "},  # trùng, khác hoa thường và khoảng trắng
+        {"nut_giao_id": 1},  # TC6-BR31-02: kho gửi = kho nhận
         {"han_giao": BAY_GIO},  # biên: bằng thời điểm tạo
-        {"lay_tu": BAY_GIO + timedelta(hours=1)},  # chỉ có một đầu
-        {"lay_tu": BAY_GIO + timedelta(hours=3), "lay_den": BAY_GIO + timedelta(hours=3)},  # từ = đến
-        {"lay_tu": BAY_GIO + timedelta(days=2), "lay_den": BAY_GIO + timedelta(days=3)},  # hạn giao ≤ từ
     ],
 )
 def test_uc08_ac4_br31_chan(doi):
@@ -81,5 +72,5 @@ def test_uc08_ac4_br31_chan(doi):
 
 def test_uc08_ac4_br31_gom_moi_vi_pham():
     with pytest.raises(LoiNghiepVu) as loi:
-        hop_le(dia_chi_giao="12 Nguyễn Huệ, Q.1", han_giao=BAY_GIO - timedelta(hours=1))
+        hop_le(nut_giao_id=1, han_giao=BAY_GIO - timedelta(hours=1))
     assert len(loi.value.chi_tiet) == 2

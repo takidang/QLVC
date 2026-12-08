@@ -150,7 +150,14 @@ export function GiaoHang({ maDon, onXong }: { maDon: string; onXong: (kq: KetQua
 
 // Ô ký bằng ngón tay: canvas có sẵn của trình duyệt, xuất PNG khi gửi (UC-20 quyết định 4, không thêm thư viện).
 // Báo lên form canvas đã có nét ký, hoặc null khi xóa
-function KyTen({ onKy }: { onKy: (oKy: HTMLCanvasElement | null) => void }) {
+// `nguoi`: ai ký (mặc định người nhận; D6 giao không được: người của kho ký giữ)
+export function KyTen({
+  onKy,
+  nguoi = 'Người nhận',
+}: {
+  onKy: (oKy: HTMLCanvasElement | null) => void
+  nguoi?: string
+}) {
   const oKy = useRef<HTMLCanvasElement>(null)
   const dangVe = useRef(false)
   // Hiệu ứng Pixel: cờ khung đã ký và tia quét xóa ngắn trên ô ký (chỉ phần nhìn)
@@ -192,12 +199,12 @@ function KyTen({ onKy }: { onKy: (oKy: HTMLCanvasElement | null) => void }) {
   const huPixel = dangHieuUngPixel()
   return (
     <div className={`o-ky${huPixel && daKy ? ' px-ky-xong' : ''}`}>
-      <span>Người nhận ký tên</span>
+      <span>{nguoi} ký tên</span>
       {/* Hiệu ứng Pixel: thẻ bọc .px-ky-khung (display: contents ngoài Pixel) cho nhãn Đã ký & tia quét xóa */}
       <div className="px-ky-khung">
         <canvas
           ref={oKy}
-          aria-label="Ô ký tên người nhận"
+          aria-label={`Ô ký tên ${nguoi.toLowerCase()}`}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
             dangVe.current = true

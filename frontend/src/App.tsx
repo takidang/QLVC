@@ -40,8 +40,10 @@ const KhachHangDanhSach = lazy(() => import('./pages/dieu-phoi/KhachHangDanhSach
 const NutDanhSach = lazy(() => import('./pages/dieu-phoi/NutDanhSach'))
 const PhieuDon = lazy(() => import('./pages/dieu-phoi/PhieuDon'))
 const TuyenDanhSach = lazy(() => import('./pages/dieu-phoi/TuyenDanhSach'))
+const PhuXeDanhSach = lazy(() => import('./pages/dieu-phoi/PhuXeDanhSach'))
 const TaiXeDanhSach = lazy(() => import('./pages/dieu-phoi/TaiXeDanhSach'))
 const XeDanhSach = lazy(() => import('./pages/dieu-phoi/XeDanhSach'))
+const XeCho = lazy(() => import('./pages/dieu-phoi/XeCho'))
 const ChiPhiCoDinh = lazy(() => import('./pages/ke-toan/ChiPhiCoDinh'))
 const CongNo = lazy(() => import('./pages/ke-toan/CongNo'))
 const QuyetToan = lazy(() => import('./pages/ke-toan/QuyetToan'))
@@ -79,9 +81,11 @@ const TRANG_CON: Partial<
     { duong_dan: 'don/:id/phieu', ten: 'Phiếu đơn', trang: <PhieuDon />, an: true },
     { duong_dan: 'xe', ten: 'Xe', trang: <XeDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'tai-xe', ten: 'Tài xế', trang: <TaiXeDanhSach />, nhom: 'Danh mục' },
+    { duong_dan: 'phu-xe', ten: 'Phụ xe', trang: <PhuXeDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'khach-hang', ten: 'Khách hàng', trang: <KhachHangDanhSach />, nhom: 'Vận hành' },
-    { duong_dan: 'nut', ten: 'Nút', trang: <NutDanhSach />, nhom: 'Danh mục' },
+    { duong_dan: 'nut', ten: 'Kho', trang: <NutDanhSach />, nhom: 'Danh mục' },
     { duong_dan: 'tuyen', ten: 'Tuyến', trang: <TuyenDanhSach />, nhom: 'Danh mục' },
+    { duong_dan: 'xe-cho', ten: 'Xe chờ', trang: <XeCho />, nhom: 'Vận hành' },
   ],
   KE_TOAN: [
     { duong_dan: 'tong-quan', ten: 'Tổng quan', trang: <TongQuan ketToan /> },
@@ -100,9 +104,16 @@ const TRANG_CON: Partial<
     { duong_dan: 'nguoi-dung', ten: 'Người dùng', trang: <NguoiDungDanhSach />, nhom: 'Quản trị' },
     { duong_dan: 'bang-gia', ten: 'Bảng giá', trang: <BangGiaDanhSach />, nhom: 'Quản trị' },
     { duong_dan: 'cau-hinh', ten: 'Cấu hình', trang: <CauHinh />, nhom: 'Quản trị' },
-    // Quản lý chỉ xem tiền (nghiep-vu.md mục 8): ẩn nút ghi; quyền thật do máy chủ kiểm
-    { duong_dan: 'cong-no', ten: 'Công nợ', trang: <CongNo chiXem />, nhom: 'Tài chính' },
-    { duong_dan: 'quyet-toan', ten: 'Quyết toán', trang: <QuyetToan chiXem />, nhom: 'Tài chính' },
+    // D7 BR-100: Quản lý kế thừa quyền Kế toán (không tự duyệt khoản mình nhập hộ, máy chủ kiểm)
+    {
+      duong_dan: 'chi-phi-xe',
+      ten: 'Chi phí cố định xe',
+      trang: <ChiPhiCoDinh />,
+      nhom: 'Tài chính',
+    },
+    { duong_dan: 'cong-no', ten: 'Công nợ', trang: <CongNo />, nhom: 'Tài chính' },
+    { duong_dan: 'quyet-toan', ten: 'Quyết toán', trang: <QuyetToan />, nhom: 'Tài chính' },
+    { duong_dan: 'tam-ung', ten: 'Tạm ứng', trang: <TamUng />, nhom: 'Tài chính' },
   ],
   TAI_XE: [
     { duong_dan: 'chuyen', ten: 'Chuyến của tôi', trang: <ChuyenCuaToi /> },

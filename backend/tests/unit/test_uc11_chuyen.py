@@ -1,14 +1,13 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime
 
 import pytest
 
 from app.domain.chuyen import (
+    GioNguoi,
     LichChuyen,
     TaiXeXet,
     XeXet,
     ket_thuc_chay_rong,
-    phut_lai_theo_ngay,
-    phut_lai_theo_tuan,
     xet_gio_lai,
     xet_tai_xe,
     xet_trung_lich,
@@ -37,19 +36,6 @@ def ma(vp: list[dict]) -> list[str]:
 def test_uc11_ac1_ket_thuc_chay_rong():
     assert ket_thuc_chay_rong(KH, 270, 60) == KT  # TC-BR64-02
     assert ket_thuc_chay_rong(KH, 270, 0) == luc(10, 30)
-
-
-def test_uc11_ac1_gio_lai_theo_ngay():
-    assert phut_lai_theo_ngay(KH, 270) == {NGAY: 270}  # TC-BR65-01
-    # TC-BR65-02: 22:00 chia 120′ cho 20/10, 150′ cho 21/10
-    assert phut_lai_theo_ngay(luc(22), 270) == {NGAY: 120, date(2026, 10, 21): 150}
-    # Giờ UTC vẫn chia theo ngày Việt Nam: 15:00 UTC = 22:00 giờ VN
-    assert phut_lai_theo_ngay(datetime(2026, 10, 20, 15, tzinfo=UTC), 270) == {NGAY: 120, date(2026, 10, 21): 150}
-
-
-def test_uc11_ac1_gio_lai_theo_tuan_thu_hai_den_chu_nhat():
-    chu_nhat = date(2026, 10, 25)
-    assert phut_lai_theo_tuan(luc(22, ngay=chu_nhat), 270) == {date(2026, 10, 19): 120, date(2026, 10, 26): 150}
 
 
 # AC2 – BR-11, 12, 13
@@ -120,52 +106,37 @@ def test_uc11_ac4_trung_lich(lich, so_vp):
         assert "C02" in xet_trung_lich("BR-16", "Xe X1", KH, KT, lich)[0]["thong_diep"]
 
 
-# AC5 – BR-18, 19
+# AC5 – BR-18 (0.6: 24 giờ liên tiếp, story D4); BR-19 0.6 chỉ cảnh báo, test ở tests/unit/test_d4_gio_lai.py
+def gio_lai(lich: list[LichChuyen], gio_24: int = 10):
+    moi = LichChuyen("C01", KH, KT, 270)
+    return xet_gio_lai("An", moi.cac_doan(), moi.ca(), lich, GioNguoi(lai_24=gio_24, dot=99))
+
+
 @pytest.mark.parametrize(
-    ("phut_khac", "gio_ngay", "mong_doi"),
+    ("phut_khac", "gio_24", "mong_doi"),
     [
         (360, 10, ["BR-18"]),  # TC-BR18-01: 4,5 + 6 = 10,5 > 10
         (330, 10, []),  # TC-BR18-02 biên: đúng 10 giờ
-        (330, 9, ["BR-18"]),  # CFG-07 = 9/48/4
+        (330, 9, ["BR-18"]),  # CFG-07 = 9/4
     ],
 )
-def test_uc11_ac5_gio_lai_ngay(phut_khac, gio_ngay, mong_doi):
+def test_uc11_ac5_gio_lai_24_gio(phut_khac, gio_24, mong_doi):
     lich = [chuyen(14, phut_lai=phut_khac)]  # 14:00 cùng ngày, không chồng giờ
-    assert ma(xet_gio_lai("An", KH, 270, lich, gio_ngay, 48)) == mong_doi
+    assert ma(gio_lai(lich, gio_24)[0]) == mong_doi
 
 
-def test_uc11_ac5_gio_lai_ngay_qua_dem_chi_tinh_phan_trong_ngay():
-    # Chuyến kia 19/10 22:00, 8 giờ lái: 2 giờ thuộc 19/10, 6 giờ thuộc 20/10 → 6 + 4,5 > 10
+def test_uc11_ac5_qua_dem_tinh_ca_24_gio():
+    # 0.5 chỉ tính 6 giờ thuộc 20/10; 0.6 tính cả 8 giờ trong 24 giờ liên tiếp → 8 + 4,5 = 12,5 giờ
     lich = [LichChuyen("C00", luc(22, ngay=date(2026, 10, 19)), luc(6), 480)]
-    vp = xet_gio_lai("An", KH, 270, lich, 10, 48)
-    assert ma(vp) == ["BR-18"] and "10,5 giờ" in vp[0]["thong_diep"]
+    vp = gio_lai(lich)[0]
+    assert ma(vp) == ["BR-18"] and "12 giờ 30" in vp[0]["thong_diep"]
 
 
-def tuan_da_co(gio: float) -> list[LichChuyen]:
-    """Các chuyến 9 giờ lái/ngày vào các ngày khác 20/10 trong tuần 19–25/10, tổng `gio` giờ."""
-    lich, con = [], int(gio * 60)
-    for ngay in (19, 21, 22, 23, 24, 25):
-        if con <= 0:
-            break
-        p = min(con, 540)
-        kh = luc(6, ngay=date(2026, 10, ngay))
-        lich.append(LichChuyen(f"C{ngay}", kh, kh + timedelta(minutes=p + 60), p))
-        con -= p
-    return lich
-
-
-@pytest.mark.parametrize(
-    ("gio", "mong_doi"),
-    [(44, ["BR-19"]), (43.5, [])],  # TC-BR19-01: 48,5 > 48; TC-BR19-02 biên: đúng 48
-)
-def test_uc11_ac5_gio_lai_tuan(gio, mong_doi):
-    assert ma(xet_gio_lai("An", KH, 270, tuan_da_co(gio), 10, 48)) == mong_doi
-
-
-def test_uc11_ac5_tuan_truoc_khong_tinh():
-    # 44 giờ ở tuần 12–18/10 không ảnh hưởng tuần 19–25/10
+def test_uc11_ac5_khong_con_chan_48_gio_lai_tuan():
+    # 0.5 chặn BR-19 khi 48 giờ lái/tuần; 0.6 không chặn (chỉ cảnh báo giờ làm việc, BR-111)
     lich = [
-        LichChuyen(c.ma_chuyen, c.khoi_hanh - timedelta(days=7), c.ket_thuc - timedelta(days=7), c.phut_lai)
-        for c in tuan_da_co(44)
+        LichChuyen(f"C{d}", luc(6, ngay=date(2026, 10, d)), luc(16, ngay=date(2026, 10, d)), 540)
+        for d in (19, 21, 22, 23, 24, 25)
     ]
-    assert xet_gio_lai("An", KH, 270, lich, 10, 48) == []
+    vp, canh_bao, _ = gio_lai(lich)
+    assert "BR-19" not in ma(vp) and "BR-19" in ma(canh_bao)

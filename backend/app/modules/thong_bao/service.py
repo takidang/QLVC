@@ -8,8 +8,23 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import ChiPhi, Chuyen, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, NhatKyTien, SuCo, TaiXe, TamUng
+from app.models import (
+    ChiPhi,
+    Chuyen,
+    DonHang,
+    Ghep,
+    LichSuTrangThai,
+    LuotQuet,
+    NguoiDung,
+    NhatKyTien,
+    Nut,
+    SuCo,
+    TaiXe,
+    TamUng,
+    TuChoiChuyen,
+)
 from app.modules.canh_bao import service as canh_bao
+from app.modules.chuyen import diem_dung, them_don
 from app.modules.don import that_bai
 from app.thoi_gian import GIO_VN, bay_gio
 
@@ -166,6 +181,80 @@ def _dieu_phoi(db: Session, nay: datetime) -> list[dict]:
                 "DON",
                 d["id"],
                 luc_tb.get(d["id"], d["tao_luc"]),
+            )
+        )
+    return ra + _them_don(db) + _tu_choi(db)
+
+
+def _them_don(db: Session) -> list[dict]:
+    """Story D3 PR B: xe đang chờ Điều phối xét thêm đơn (BR-80); đơn về chờ ghép vì xe không ghé kho (BR-99)."""
+    ra = []
+    for c in db.scalars(select(Chuyen).where(Chuyen.trang_thai == "DANG_CHAY").order_by(Chuyen.id)):
+        p = diem_dung.dang_dung(db, c.id)
+        han = them_don.cho_toi(db, c, p) if p else None
+        if han:
+            kho = db.scalar(select(Nut.ten).where(Nut.id == p.nut_id))
+            ra.append(
+                _tb(
+                    "CHO_THEM_DON",
+                    KHAN,
+                    f"Chuyến {c.ma_chuyen} đang chờ ở kho {kho}: có đơn thêm được",
+                    f'Thêm đơn hoặc bấm "Không thêm"; quá {_gio(han)} xe tự rời được',
+                    "CHUYEN",
+                    c.id,
+                    p.toi_luc,
+                )
+            )
+    moi_nhat = (
+        select(func.max(LichSuTrangThai.id))
+        .where(LichSuTrangThai.doi_tuong == "DON")
+        .group_by(LichSuTrangThai.doi_tuong_id)
+    )
+    for ls, ma in db.execute(
+        select(LichSuTrangThai, DonHang.ma_don)
+        .join(DonHang, DonHang.id == LichSuTrangThai.doi_tuong_id)
+        .where(
+            LichSuTrangThai.id.in_(moi_nhat),
+            LichSuTrangThai.sang == "CHO_GHEP",
+            LichSuTrangThai.ly_do.startswith(them_don.BO_KHO),
+            DonHang.trang_thai == "CHO_GHEP",
+        )
+        .order_by(LichSuTrangThai.id)
+    ):
+        ra.append(
+            _tb(
+                "DON_BO_KHO",
+                CAN_LAM,
+                f"Đơn {ma} về chờ ghép, cần xếp chuyến khác",
+                ls.ly_do,
+                "DON",
+                ls.doi_tuong_id,
+                ls.luc,
+            )
+        )
+    return ra
+
+
+def _tu_choi(db: Session) -> list[dict]:
+    """Story D4 PR B (BR-87): tài xế từ chối chuyến, chờ Điều phối xác nhận kèm người thay hoặc bác."""
+    ra = []
+    for t, ma, ten in db.execute(
+        select(TuChoiChuyen, Chuyen.ma_chuyen, NguoiDung.ho_ten)
+        .join(Chuyen, Chuyen.id == TuChoiChuyen.chuyen_id)
+        .join(TaiXe, TaiXe.id == TuChoiChuyen.tai_xe_id)
+        .join(NguoiDung, NguoiDung.id == TaiXe.nguoi_dung_id)
+        .where(TuChoiChuyen.ket_qua.is_(None), Chuyen.trang_thai.in_(("LAP", "DA_CHOT")))
+        .order_by(TuChoiChuyen.id)
+    ):
+        ra.append(
+            _tb(
+                "TU_CHOI_CHUYEN",
+                KHAN,
+                f"{ten} từ chối chuyến {ma}, cần chọn người thay",
+                t.ly_do,
+                "CHUYEN",
+                t.chuyen_id,
+                t.luc,
             )
         )
     return ra

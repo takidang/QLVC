@@ -18,6 +18,9 @@ export type KhoanChiQt = {
   trang_thai: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI'
   anh: number[]
   tao_luc: string
+  nguoi_tao?: number | null // D7 BR-100: không tự duyệt khoản mình nhập hộ
+  nhap_ho_boi?: string | null // review #139: khoản nhập hộ: ai nhập, lý do
+  ly_do_nhap_ho?: string | null
 }
 type DonQt = { id: number; ma_don: string; ten_khach: string; cuoc: number }
 export type BangQuyetToan = {
@@ -49,11 +52,26 @@ export type BangQuyetToan = {
   luong_tai_xe: number
   can_luong_tay: boolean
   ly_do_luong_tay: string | null
+  // D5: lương phụ xe (BR-106); phụ xe rời giữa đường thì nhập tay (BR-107)
+  ten_phu_xe?: string | null
+  luong_phu_xe_chot?: number
+  luong_phu_xe?: number
+  can_luong_phu_xe_tay?: boolean
+  ly_do_luong_phu_xe_tay?: string | null
   tong_tam_ung_hieu_luc: number
   chenh_lech_tam_ung: number
   xu_ly_goi_y: XuLy
   lai: number
   lai_du_kien: number
+  // D6 BR-113: đơn kho nhận lại sau khi khóa sổ; lãi hiển thị = lãi đã khóa + Σ ghi sau
+  doanh_thu_ghi_sau: {
+    don_hang_id: number
+    ma_don: string
+    so_tien: number
+    ngay_giao: string
+    nguoi: string
+  }[]
+  lai_hien_thi: number
   ly_do_lech: { mo_ta: string; so_tien: number }[]
   xu_ly_chenh_lech: XuLy | null
   hinh_thuc: HinhThuc | null
@@ -66,6 +84,8 @@ export type QuyetToanVao = {
   luc_xu_ly?: string
   luong_tay?: number
   ly_do_luong_tay?: string
+  luong_phu_xe_tay?: number
+  ly_do_luong_phu_xe_tay?: string
 }
 
 export const bangQuyetToan = (chuyen_id: number) =>
@@ -76,5 +96,26 @@ export const duyetChi = (id: number, so_tien_duyet: number, ly_do?: string) =>
   guiJson<KhoanChiQt>(`/api/chi-phi/${id}/duyet`, 'POST', { so_tien_duyet, ly_do: ly_do || null })
 export const tuChoiChi = (id: number, ly_do: string) =>
   guiJson<KhoanChiQt>(`/api/chi-phi/${id}/tu-choi`, 'POST', { ly_do })
+// D7 BR-100: Kế toán / Quản lý nhập chi phí hộ tài xế (ảnh, lý do bắt buộc); người khác duyệt
+export function nhapChiPhiHo(
+  chuyen_id: number,
+  vao: {
+    loai: string
+    so_tien: number
+    so_lit?: string
+    ghi_chu: string
+    ly_do: string
+    anh: Blob[]
+  },
+) {
+  const form = new FormData()
+  form.append('loai', vao.loai)
+  form.append('so_tien', String(vao.so_tien))
+  if (vao.so_lit) form.append('so_lit', vao.so_lit)
+  form.append('ghi_chu', vao.ghi_chu)
+  form.append('ly_do', vao.ly_do)
+  vao.anh.forEach((a, i) => form.append('anh', a, `chung-tu-${i + 1}.jpg`))
+  return goi<unknown>(`/api/chuyen/${chuyen_id}/chi-phi-ho`, { method: 'POST', body: form })
+}
 // Link ảnh có hạn 5 phút (NFR-SEC-04): lấy ngay lúc bấm xem
 export const linkAnh = (tep_id: number) => goi<{ url: string }>(`/api/tep/${tep_id}/link`)

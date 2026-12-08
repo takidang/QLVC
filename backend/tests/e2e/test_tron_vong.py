@@ -16,10 +16,12 @@ from sqlalchemy import select
 from app import luu_tru
 from app.auth.bao_mat import bam_mat_khau
 from app.main import app
-from app.models import BangGia, KhachHang, NguoiDung, TaiXe
+from app.models import BangGia, KhachHang, NguoiDung, Nut, TaiXe
 from app.thoi_gian import GIO_VN
 from tests.api.test_uc13_ghep_don import kb  # noqa: F401 (kb là fixture)
 from tests.api.test_uc19_quet_lay import GPS, JPG, LY_DO_GIAO, PNG
+
+LY_DO_KHO_QUEN_GHI = 13  # nhóm LAY_KHO (BR-112), id theo thứ tự nạp
 
 MK = "matkhau123"
 # T01 trong kb: lương 600.000; định mức = dầu 550.000 + cầu đường 200.000 + bốc xếp 250.000
@@ -46,7 +48,12 @@ def vong(db, kb, tao_nguoi_dung, tmp_path, monkeypatch):
     monkeypatch.setattr(luu_tru, "THU_MUC", tmp_path)
     hom_qua = datetime.now(GIO_VN).date() - timedelta(days=30)  # ngày theo giờ VN, không theo giờ máy (CI chạy UTC)
     for lay, giao, gia in (("TP.HCM", "Cần Thơ", 1500), ("TP.HCM", "Tiền Giang", 1000)):
-        db.add(BangGia(tinh_lay=lay, tinh_giao=giao, don_gia_kg=gia, cuoc_toi_thieu=50000, hieu_luc_tu=hom_qua))
+        kho = {t: db.scalar(select(Nut.id).where(Nut.ten == t)) for t in (lay, giao)}
+        db.add(
+            BangGia(
+                kho_lay_id=kho[lay], kho_giao_id=kho[giao], don_gia_kg=gia, cuoc_toi_thieu=50000, hieu_luc_tu=hom_qua
+            )
+        )
     for tx in (kb["an"], kb["dung"]):  # tài xế của kb chưa có mật khẩu
         nd = db.get(NguoiDung, db.get(TaiXe, tx).nguoi_dung_id)
         nd.mat_khau_bam = bam_mat_khau(MK)
@@ -78,10 +85,8 @@ def tao_don(dp, v, giao, kg, m3, han) -> dict:
                 "m3": m3,
                 "so_kien": 4,
                 "nut_lay_id": v["nut"]["TP.HCM"],
-                "dia_chi_lay": "12 Nguyễn Huệ, Q.1",
                 "sdt_lay": "0901116789",
                 "nut_giao_id": v["nut"][giao],
-                "dia_chi_giao": f"5 Đường số 1, {giao}",
                 "nguoi_nhan": "Chị Lan",
                 "sdt_nhan": "0907778888",
                 "han_giao": han.isoformat(),
@@ -102,9 +107,15 @@ def trang_thai_chuyen(dp, cid) -> str:
 
 def quet(tx, ma, loai, **them):
     files = [("anh", ("a.jpg", JPG, "image/jpeg"))]
-    if loai == "GIAO":
+    if loai in ("GIAO", "GIAO_THAT_BAI"):
         files.append(("chu_ky", ("ky.png", PNG, "image/png")))
+    if loai == "GIAO_THAT_BAI":  # D6 BR-88: dỡ tại kho, người của kho ký giữ
+        them = {"tinh_trang_hang": "Thùng móp, hàng bể", "ten_nguoi_ky_giu": "Thủ kho Cần Thơ", **them}
     return tx.post("/api/toi/quet", data={"ma_don": ma, "loai": loai, **GPS, **them}, files=files)
+
+
+def toi_kho(tx, cid, nut_id, buoc):
+    kiem(tx.post(f"/api/toi/chuyen/{cid}/toi-kho", json={"nut_id": nut_id}), 200, f"{buoc}: tới kho")
 
 
 def anh_dong_ho():
@@ -146,6 +157,9 @@ def test_e2e_tron_vong(vong):
     cid = c["id"]
     assert trang_thai_chuyen(dp, cid) == "LAP", "bước 2: chuyến LAP"
 
+    # D5: chuyến 4 giờ 30 trên mốc tuyến gần phải có phụ xe (BR-103)
+    kiem(dp.put(f"/api/chuyen/{cid}/phu-xe", json={"phu_xe_id": kb["px_dung"]}), 200, "bước 2: gán phụ xe")
+
     # Bước 3 – ghép 2 đơn
     kiem(dp.post(f"/api/chuyen/{cid}/ghep", json={"don_ids": [a["id"], b["id"]]}), 200, "bước 3: ghép")
     assert trang_thai_don(dp, a["id"]) == trang_thai_don(dp, b["id"]) == "DA_GHEP", "bước 3: đơn đã ghép"
@@ -173,11 +187,16 @@ def test_e2e_tron_vong(vong):
     kiem(an.post(f"/api/toi/chuyen/{cid}/bat-dau", data={"km_bat_dau": km0}, files=anh_dong_ho()), 200, "bước 6")
     assert trang_thai_chuyen(dp, cid) == "DANG_CHAY", "bước 6: chuyến DANG_CHAY"
 
-    # Bước 7 – quét lấy 2 đơn; tài xế khác quét đơn của chuyến này → 403 BR-38
-    loi(quet(dung, a["ma_don"], "LAY"), 403, "BR-38", "bước 7: tài xế khác quét")
+    # Bước 7 – quét lấy 2 đơn ở TP.HCM; tài xế khác quét đơn của chuyến này → 403 BR-38. D3: chưa bấm "Đã tới kho"
+    # thì chưa quét được (BR-38); đơn chưa ghi kho đã nhận hàng thì chọn lý do (BR-112); đếm đủ 4 kiện (BR-39)
+    lay = {"so_kien": 4, "ly_do_id": LY_DO_KHO_QUEN_GHI}
+    loi(quet(dung, a["ma_don"], "LAY", **lay), 403, "BR-38", "bước 7: tài xế khác quét")
+    loi(quet(an, a["ma_don"], "LAY", **lay), 422, "BR-38", "bước 7: chưa tới kho")
+    toi_kho(an, cid, vong["nut"]["TP.HCM"], "bước 7")
     for d in (a, b):
-        kiem(quet(an, d["ma_don"], "LAY"), 200, f"bước 7: lấy {d['ma_don']}")
+        kiem(quet(an, d["ma_don"], "LAY", **lay), 200, f"bước 7: lấy {d['ma_don']}")
         assert trang_thai_don(dp, d["id"]) == "DA_LAY", f"bước 7: {d['ma_don']} DA_LAY"
+    kiem(an.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}), 200, "bước 7: rời TP.HCM")
 
     # Bước 8 – chưa xong điểm thì chưa kết thúc được (BR-28)
     r = an.post(f"/api/toi/chuyen/{cid}/ket-thuc", data={"km_ket_thuc": km0 + 300}, files=anh_dong_ho())
@@ -185,10 +204,15 @@ def test_e2e_tron_vong(vong):
     assert {x["ma_don"] for x in r.json()["chi_tiet"]} == {a["ma_don"], b["ma_don"]}, "bước 8: đơn còn thiếu"
 
     # Bước 9 – B giao không được, lý do phía khách + ảnh (BR-42); A giao kèm ảnh, chữ ký, tên (BR-41)
+    toi_kho(an, cid, vong["nut"]["Tiền Giang"], "bước 9")
+    loi(an.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}), 422, "BR-98", "bước 9: rời khi B chưa xử lý")
     kiem(quet(an, b["ma_don"], "GIAO_THAT_BAI", ly_do_id=LY_DO_GIAO), 200, "bước 9: B giao không được")
     assert trang_thai_don(dp, b["id"]) == "THAT_BAI", "bước 9: B THAT_BAI"
+    kiem(an.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}), 200, "bước 9: rời Tiền Giang")
+    toi_kho(an, cid, vong["nut"]["Cần Thơ"], "bước 9")
     kiem(quet(an, a["ma_don"], "GIAO", ten_nguoi_nhan="Chị Lan"), 200, "bước 9: giao A")
     assert trang_thai_don(dp, a["id"]) == "DA_GIAO", "bước 9: A DA_GIAO"
+    kiem(an.post(f"/api/toi/chuyen/{cid}/roi-kho", json={}), 200, "bước 9: rời Cần Thơ")
 
     # Bước 10 – công nợ: A sinh đúng một khoản phải thu bằng cước, B không (BR-56)
     pt = kiem(kt.get("/api/phai-thu", params={"khach_hang_id": vong["kh"]}), 200, "bước 10")["du_lieu"]

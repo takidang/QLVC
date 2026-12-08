@@ -1,5 +1,5 @@
 import type { Chuyen } from './chuyen'
-import { goi, query } from './goi'
+import { goi, guiJson, query } from './goi'
 import type { DanhSach } from './xe'
 
 // Trang tài xế (UC-17). shortcut: kiểu viết tay, thay bằng kiểu sinh từ OpenAPI (kien-truc.md KT-06)
@@ -9,7 +9,9 @@ export type DiemCuaToi = {
   thu_tu: number
   nut: string
   viec: 'LAY' | 'GIAO'
-  eta: string
+  eta: string // giờ tới kho (mọi việc cùng kho chung giờ)
+  roi: string | null // giờ rời kho dự kiến
+  phut_dung: number
   don_id: number
   ma_don: string
   ten_khach: string
@@ -19,21 +21,59 @@ export type DiemCuaToi = {
   so_kien: number
   trang_thai_don: string
   da_lay: boolean // đã quét lấy trong chuyến này
-  dia_chi: string
   nguoi_lien_he: string | null
   sdt: string
-  lay_tu: string | null
-  lay_den: string | null
   han_giao: string
+}
+// Story D3: kho có việc của chuyến đang chạy – tới / rời thật (BR-98), giờ tới mới khi trễ (BR-73)
+export type DiemDung = {
+  nut_id: number
+  nut: string
+  thu_tu: number
+  gio_du_kien: string
+  gio_toi_moi: string
+  toi_luc: string | null
+  roi_luc: string | null
+  tre_phut: number | null
+  tre: boolean // trễ quá CFG-09
+  bo_qua_duoc?: boolean // BR-99: kho chỉ còn việc nhận đơn thêm, tài xế được bỏ
+}
+// BR-97: trên xe, giữ chỗ, còn nhận được (kg, m³)
+export type TaiHienTai = {
+  tren_xe_kg: string
+  tren_xe_m3: string
+  giu_cho_kg: string
+  giu_cho_m3: string
+  con_nhan_kg: string
+  con_nhan_m3: string
+  cap_nhat_luc: string | null
 }
 export type ChuyenCuaToiChiTiet = ChuyenCuaToi & {
   luong_tai_xe_chot: number | null
   lich_trinh: DiemCuaToi[]
+  diem_dung: DiemDung[]
+  tai_hien_tai: TaiHienTai | null
+  tu_choi_cho: boolean // D4 BR-87: đã gửi từ chối, chờ Điều phối
+  ten_phu_xe?: string | null // D5: phụ xe đi cùng
+  sdt_phu_xe?: string | null
 }
 
 export const chuyenCuaToi = (loc: { nhom: NhomChuyen; trang?: number; so_dong?: number }) =>
   goi<DanhSach<ChuyenCuaToi>>(`/api/toi/chuyen?${query(loc)}`)
 export const chuyenCuaToiChiTiet = (id: number) => goi<ChuyenCuaToiChiTiet>(`/api/toi/chuyen/${id}`)
+
+// Story D4 PR B (BR-85): chạy tiếp hay nghỉ sau chuyến vừa xong, "Sẵn sàng nhận chuyến"; từ chối chuyến (BR-87)
+export type TrangThaiNhan = {
+  trang_thai: 'DANG_CHAY' | 'SAN_SANG' | 'NGHI' | 'CHO_TRA_LOI'
+  hoi: { chuyen_id: number; ma_chuyen: string; han: string } | null
+  nghi_den: string | null
+}
+export const nhanChuyen = () => goi<TrangThaiNhan>('/api/toi/nhan-chuyen')
+export const traLoi = (id: number, chay_tiep: boolean) =>
+  guiJson<TrangThaiNhan>(`/api/toi/chuyen/${id}/tiep-tuc`, 'POST', { chay_tiep })
+export const sanSang = () => goi<TrangThaiNhan>('/api/toi/san-sang', { method: 'POST' })
+export const tuChoi = (id: number, ly_do: string) =>
+  guiJson<void>(`/api/toi/chuyen/${id}/tu-choi`, 'POST', { ly_do })
 
 export const TEN_TRANG_THAI: Record<string, string> = {
   DA_CHOT: 'Chờ chạy',
@@ -68,6 +108,13 @@ export function ghiKm(id: number, viec: 'bat-dau' | 'ket-thuc', km: number, anh:
   return goi<ChuyenCuaToiChiTiet>(`/api/toi/chuyen/${id}/${viec}`, { method: 'POST', body: form })
 }
 
+// Story D3 (BR-98): "Đã tới kho" ở kho kế tiếp / "Rời kho"; giờ do máy chủ ghi, chỉ gửi kho và tọa độ
+const toaDo = (gps: Gps | null) => (gps ? { lat: gps.lat.toFixed(6), lng: gps.lng.toFixed(6) } : {})
+export const toiKho = (id: number, nut_id: number, gps: Gps | null) =>
+  guiJson<ChuyenCuaToiChiTiet>(`/api/toi/chuyen/${id}/toi-kho`, 'POST', { nut_id, ...toaDo(gps) })
+export const roiKho = (id: number, gps: Gps | null) =>
+  guiJson<ChuyenCuaToiChiTiet>(`/api/toi/chuyen/${id}/roi-kho`, 'POST', toaDo(gps))
+
 // UC-19: quét mã lấy / báo không lấy được – multipart; giờ quét do máy chủ ghi, chỉ gửi mã, tọa độ, ảnh
 export type LoaiQuet = 'LAY' | 'KHONG_LAY' | 'GIAO' | 'GIAO_THAT_BAI'
 // `loai` không do máy chủ trả: gắn thêm ở đây để câu báo phân biệt lấy / giao
@@ -78,11 +125,11 @@ export type KetQuaQuet = {
   lap_lai: boolean
   loai: LoaiQuet
 }
-export type LyDo = { id: number; ten: string; ap_dung: 'LAY' | 'GIAO'; phia: 'KHACH' | 'SU_CO_XE' }
+export type ApDungLyDo = 'LAY' | 'GIAO' | 'LAY_KHO' // LAY_KHO: kho chưa ghi đã nhận hàng (BR-112)
+export type LyDo = { id: number; ten: string; ap_dung: ApDungLyDo; phia: 'KHACH' | 'SU_CO_XE' }
 export type Gps = { lat: number; lng: number; do_chinh_xac_m: number }
 
-export const lyDo = (ap_dung: 'LAY' | 'GIAO') =>
-  goi<LyDo[]>(`/api/danh-muc/ly-do?ap_dung=${ap_dung}`)
+export const lyDo = (ap_dung: ApDungLyDo) => goi<LyDo[]>(`/api/danh-muc/ly-do?ap_dung=${ap_dung}`)
 
 export function quetMa(vao: {
   ma_don: string
@@ -92,6 +139,9 @@ export function quetMa(vao: {
   ly_do_id?: number
   chu_ky?: Blob // UC-20: ảnh PNG người nhận ký (BR-41)
   ten_nguoi_nhan?: string
+  so_kien?: number // D3 (BR-39): số kiện đếm được khi quét lấy
+  tinh_trang_hang?: string // D6 (BR-88): giao không được, dỡ tại kho, người của kho ký giữ (chữ ký ở chu_ky)
+  ten_nguoi_ky_giu?: string
 }) {
   const form = new FormData()
   form.append('ma_don', vao.ma_don)
@@ -105,6 +155,9 @@ export function quetMa(vao: {
   if (vao.ly_do_id !== undefined) form.append('ly_do_id', String(vao.ly_do_id))
   if (vao.chu_ky) form.append('chu_ky', vao.chu_ky, 'chu-ky.png')
   if (vao.ten_nguoi_nhan !== undefined) form.append('ten_nguoi_nhan', vao.ten_nguoi_nhan)
+  if (vao.so_kien !== undefined) form.append('so_kien', String(vao.so_kien))
+  if (vao.tinh_trang_hang !== undefined) form.append('tinh_trang_hang', vao.tinh_trang_hang)
+  if (vao.ten_nguoi_ky_giu !== undefined) form.append('ten_nguoi_ky_giu', vao.ten_nguoi_ky_giu)
   return goi<Omit<KetQuaQuet, 'loai'>>('/api/toi/quet', { method: 'POST', body: form }).then(
     (kq): KetQuaQuet => ({ ...kq, loai: vao.loai }),
   )

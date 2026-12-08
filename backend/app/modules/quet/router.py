@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from sqlalchemy.orm import Session
@@ -14,7 +14,22 @@ from app.modules.quet.schemas import LoaiQuet, QuetRa
 
 # Cùng tiền tố trang tài xế (api.md 3.2) nhưng tách module, không đụng toi/ (UC-17, 18)
 router = APIRouter(prefix="/api/toi", tags=["quet"])
-TRUONG = {"ma_don", "loai", "lat", "lng", "do_chinh_xac_m", "anh", "ly_do_id", "chu_ky", "ten_nguoi_nhan"}
+router_ho = APIRouter(prefix="/api/chuyen", tags=["quet"])  # D7 xác nhận hộ
+LoaiHo = Literal["LAY", "GIAO"]
+TRUONG = {
+    "ma_don",
+    "loai",
+    "lat",
+    "lng",
+    "do_chinh_xac_m",
+    "anh",
+    "ly_do_id",
+    "chu_ky",
+    "ten_nguoi_nhan",
+    "so_kien",
+    "tinh_trang_hang",
+    "ten_nguoi_ky_giu",
+}
 SO_ANH_TOI_DA = 5  # review PR #15: chặn gửi hàng loạt ảnh làm đầy ổ đĩa (security-rules)
 
 
@@ -39,6 +54,10 @@ def quet(
     ly_do_id: Annotated[int | None, Form()] = None,
     chu_ky: Annotated[UploadFile | None, File()] = None,  # UC-20: ảnh PNG người nhận ký (BR-41)
     ten_nguoi_nhan: Annotated[str | None, Form(max_length=100)] = None,
+    so_kien: Annotated[int | None, Form(ge=0, le=100_000)] = None,  # D3 (BR-39): số kiện đếm được khi quét lấy
+    # D6 (BR-88): giao không được – tình trạng hàng, người của kho ký giữ (chữ ký gửi ở `chu_ky`)
+    tinh_trang_hang: Annotated[str | None, Form(max_length=300)] = None,
+    ten_nguoi_ky_giu: Annotated[str | None, Form(max_length=100)] = None,
 ):
     if (lat is None) != (lng is None):  # quyết định 5: gửi một nửa tọa độ là lỗi, không phải thiếu GPS
         raise LoiNghiepVu("DU_LIEU_KHONG_HOP_LE", "Cần gửi đủ cả vĩ độ và kinh độ", 400)
@@ -48,4 +67,27 @@ def quet(
     # Đọc tối đa giới hạn + 1 byte mỗi ảnh: đủ để biết ảnh quá lớn mà không nạp cả file lớn vào bộ nhớ
     du_lieu = [a.file.read(KICH_THUOC_TOI_DA + 1) for a in anh or []]
     ky = chu_ky.file.read(KICH_THUOC_TOI_DA + 1) if chu_ky else None
-    return service.quet(db, nd, ma_don, loai, gps, du_lieu, ly_do_id, ky, ten_nguoi_nhan)
+    return service.quet(
+        db, nd, ma_don, loai, gps, du_lieu, ly_do_id, ky, ten_nguoi_nhan, so_kien, tinh_trang_hang, ten_nguoi_ky_giu
+    )
+
+
+@router_ho.post("/{chuyen_id}/xac-nhan-ho", response_model=QuetRa)
+def xac_nhan_ho(
+    chuyen_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    nd: Annotated[NguoiDung, Depends(can_vai_tro("DIEU_PHOI"))],  # Quản lý kế thừa; tài xế dùng /api/toi/quet
+    ma_don: Annotated[str, Form(min_length=1, max_length=50)],
+    loai: Annotated[LoaiHo, Form()],
+    ly_do: Annotated[str, Form(max_length=300)] = "",
+    anh: Annotated[list[UploadFile] | None, File()] = None,
+    chu_ky: Annotated[UploadFile | None, File()] = None,
+    ten_nguoi_nhan: Annotated[str | None, Form(max_length=100)] = None,
+):
+    """D7 BR-100: tài xế không quét được (điện thoại hỏng…), Điều phối / Quản lý xác nhận hộ lấy / giao.
+    Lý do, ảnh bắt buộc; không GPS; lượt quét ghi `xac_nhan_ho` và người xác nhận."""
+    if len(anh or []) > SO_ANH_TOI_DA:
+        raise LoiNghiepVu("QUA_NHIEU_ANH", f"Tối đa {SO_ANH_TOI_DA} ảnh mỗi lần quét", 400)
+    du_lieu = [a.file.read(KICH_THUOC_TOI_DA + 1) for a in anh or []]
+    ky = chu_ky.file.read(KICH_THUOC_TOI_DA + 1) if chu_ky else None
+    return service.quet(db, nd, ma_don, loai, None, du_lieu, None, ky, ten_nguoi_nhan, ho=(chuyen_id, ly_do))

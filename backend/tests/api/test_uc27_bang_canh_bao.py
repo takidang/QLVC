@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (kb, dang_chay là fixture nhập từ test UC-13, UC-32, dùng làm tham số)
-"""UC-27 Bảng cảnh báo. Chuyến trễ dùng kịch bản mục 11: quét lấy Đ2 trễ 30′ → kết thúc 14:00 chồng C00 13:45."""
+"""UC-27 Bảng cảnh báo. Chuyến trễ dùng kịch bản mục 11: quét lấy Đ2 trễ 30′ → kết thúc 14:30 chồng C00 14:15."""
 
 from datetime import date, datetime, timedelta
 
@@ -87,7 +87,7 @@ def test_uc27_ac1_giay_to(client, db, dang_nhap_voi, tao_nguoi_dung):
 # AC2 – chuyến trễ, chồng chuyến kế tiếp (BR-73, CFG-09 = 15)
 def test_uc27_ac2_chuyen_tre_chong_lich(client, db, kb, dang_chay):
     c01 = dang_chay["c01"]
-    c00 = chuyen_ke_tiep(db, kb, dang_chay["dp"], 13, 45)
+    c00 = chuyen_ke_tiep(db, kb, dang_chay["dp"], 14, 15)  # 0.6 (D2): kết thúc dự kiến 14:00 (BR-64, 76)
     assert xem(client)["chuyen_tre"] == []  # đang chạy nhưng chưa trễ
     quet(db, kb, c01, "d2", "LAY", tre_phut=30)  # TC-BR73-02
     [t] = xem(client)["chuyen_tre"]
@@ -98,7 +98,7 @@ def test_uc27_ac2_chuyen_tre_chong_lich(client, db, kb, dang_chay):
         "51C-111.11",
         "An",
     )
-    assert datetime.fromisoformat(t["ket_thuc_dang_chay"]) == luc(14)
+    assert datetime.fromisoformat(t["ket_thuc_dang_chay"]) == luc(14, 30)
 
 
 @pytest.mark.parametrize(("tre", "co"), [(15, False), (16, True)])

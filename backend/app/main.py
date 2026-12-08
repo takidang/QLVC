@@ -13,11 +13,13 @@ from app.modules.bao_cao.router import router as bao_cao_router
 from app.modules.canh_bao.router import router as canh_bao_router
 from app.modules.chuyen.router import router as chuyen_router
 from app.modules.chuyen.router import router_su_co as su_co_router
+from app.modules.chuyen.vi_tri_router import router as vi_tri_router
 from app.modules.danh_muc.bang_gia.router import router as bang_gia_router
 from app.modules.danh_muc.cau_hinh.router import router as cau_hinh_router
 from app.modules.danh_muc.khach_hang.router import router as khach_hang_router
 from app.modules.danh_muc.ly_do.router import router as ly_do_router
 from app.modules.danh_muc.nut.router import router as nut_router
+from app.modules.danh_muc.phu_xe.router import router as phu_xe_router
 from app.modules.danh_muc.tai_xe.router import router as tai_xe_router
 from app.modules.danh_muc.tuyen.router import router as tuyen_router
 from app.modules.danh_muc.xe.router import router as xe_router
@@ -26,6 +28,7 @@ from app.modules.goi_y.router import router as goi_y_router
 from app.modules.goi_y.router import router_ngay as du_doan_tre_router
 from app.modules.nguoi_dung.router import router as nguoi_dung_router
 from app.modules.quet.router import router as quet_router
+from app.modules.quet.router import router_ho as xac_nhan_ho_router
 from app.modules.su_co.router import router as bao_su_co_router
 from app.modules.tep.router import router as tep_router
 from app.modules.thong_bao.router import router as thong_bao_router
@@ -63,7 +66,9 @@ app.include_router(khach_hang_router)
 app.include_router(ly_do_router)
 app.include_router(nguoi_dung_router)
 app.include_router(nut_router)
+app.include_router(phu_xe_router)
 app.include_router(quet_router)
+app.include_router(xac_nhan_ho_router)
 app.include_router(quyet_toan_router)
 app.include_router(su_co_router)
 app.include_router(tai_xe_router)
@@ -75,6 +80,7 @@ app.include_router(tong_quan_router)
 app.include_router(toi_router)
 app.include_router(tra_cuu_router)
 app.include_router(tuyen_router)
+app.include_router(vi_tri_router)
 app.include_router(xe_router)
 
 

@@ -8,10 +8,7 @@ from app.kieu import ChuBatBuoc, SoDienThoai
 
 SoKg = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
 SoKhoi = Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
-DiaChi = Annotated[ChuBatBuoc, Field(max_length=300)]
 Ten = Annotated[ChuBatBuoc, Field(max_length=100)]
-ViDo = Annotated[Decimal, Field(ge=-90, le=90, max_digits=9, decimal_places=6)]
-KinhDo = Annotated[Decimal, Field(ge=-180, le=180, max_digits=9, decimal_places=6)]
 TrangThaiDon = Literal["CHO_GHEP", "DA_GHEP", "DA_LAY", "DA_GIAO", "THAT_BAI", "TRA_HANG", "HUY"]  # ST-O
 
 
@@ -40,22 +37,32 @@ class DonVao(BaseModel):
     m3: SoKhoi
     so_kien: Annotated[int, Field(ge=1)]
 
-    nut_lay_id: int
-    dia_chi_lay: DiaChi
-    lat_lay: ViDo | None = None
-    lng_lay: KinhDo | None = None
-    nguoi_lien_he_lay: Ten | None = None
+    # 0.6: đơn kho → kho (story D2); khách mang hàng tới kho gửi, người nhận tới kho nhận
+    nut_lay_id: int  # kho gửi
+    nguoi_lien_he_lay: Ten | None = None  # người gửi
     sdt_lay: SoDienThoai
-    lay_tu: AwareDatetime | None = None
-    lay_den: AwareDatetime | None = None
-
-    nut_giao_id: int
-    dia_chi_giao: DiaChi
-    lat_giao: ViDo | None = None
-    lng_giao: KinhDo | None = None
+    nut_giao_id: int  # kho nhận
     nguoi_nhan: Ten
     sdt_nhan: SoDienThoai
     han_giao: AwareDatetime
+    # BR-112: kho đã nhận hàng của khách (ghi lúc tạo nếu khách đã mang tới); có thì phải đủ cả hai
+    kho_nhan_hang_luc: AwareDatetime | None = None
+    nguoi_nhan_tai_kho: Ten | None = None
+
+    @model_validator(mode="after")
+    def _kho_nhan_du_hai(self):
+        if (self.kho_nhan_hang_luc is None) != (self.nguoi_nhan_tai_kho is None):
+            raise ValueError("Kho nhận hàng lúc và người nhận tại kho phải có cả hai hoặc để trống cả hai")
+        return self
+
+
+class KhoNhanHangVao(BaseModel):
+    """BR-112: Điều phối ghi kho đã nhận hàng của khách (sau khi tạo đơn)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kho_nhan_hang_luc: AwareDatetime
+    nguoi_nhan_tai_kho: Ten
 
 
 class DonSua(BaseModel):
@@ -67,16 +74,8 @@ class DonSua(BaseModel):
     kg: SoKg | None = None
     m3: SoKhoi | None = None
     so_kien: Annotated[int, Field(ge=1)] | None = None
-    dia_chi_lay: DiaChi | None = None
-    lat_lay: ViDo | None = None
-    lng_lay: KinhDo | None = None
     nguoi_lien_he_lay: Ten | None = None
     sdt_lay: SoDienThoai | None = None
-    lay_tu: AwareDatetime | None = None
-    lay_den: AwareDatetime | None = None
-    dia_chi_giao: DiaChi | None = None
-    lat_giao: ViDo | None = None
-    lng_giao: KinhDo | None = None
     nguoi_nhan: Ten | None = None
     sdt_nhan: SoDienThoai | None = None
     han_giao: AwareDatetime | None = None
@@ -85,14 +84,12 @@ class DonSua(BaseModel):
     def _kiem(self):
         if not self.model_fields_set:
             raise ValueError("Không có trường nào để sửa")
-        # Chỉ cột cho phép trống mới nhận null (xóa khung giờ lấy, tọa độ, mô tả, người liên hệ)
+        # Chỉ cột cho phép trống mới nhận null (mô tả, người gửi)
         cam_null = {
             "kg",
             "m3",
             "so_kien",
-            "dia_chi_lay",
             "sdt_lay",
-            "dia_chi_giao",
             "nguoi_nhan",
             "sdt_nhan",
             "han_giao",
@@ -116,10 +113,7 @@ class GhepLaiVao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     han_giao: AwareDatetime | None = None
-    nut_giu_id: int | None = None
-    dia_chi_giu: DiaChi | None = None
-    lat_giu: ViDo | None = None
-    lng_giu: KinhDo | None = None
+    nut_giu_id: int | None = None  # kho đang giữ hàng (BR-69)
 
 
 class TraHangVao(BaseModel):
@@ -139,16 +133,14 @@ class DonRa(BaseModel):
     kg: Decimal
     m3: Decimal
     so_kien: int
-    nut_lay_id: int
+    nut_lay_id: int  # kho gửi
+    ten_kho_lay: str
     tinh_lay: str
-    dia_chi_lay: str
     nguoi_lien_he_lay: str | None
     sdt_lay: str
-    lay_tu: datetime | None
-    lay_den: datetime | None
-    nut_giao_id: int
+    nut_giao_id: int  # kho nhận
+    ten_kho_giao: str
     tinh_giao: str
-    dia_chi_giao: str
     nguoi_nhan: str
     sdt_nhan: str
     han_giao: datetime
@@ -156,7 +148,13 @@ class DonRa(BaseModel):
     cuoc_tinh: int
     trang_thai: str
     tao_luc: datetime
+    kho_nhan_hang_luc: datetime | None = None  # BR-112
+    nguoi_nhan_tai_kho: str | None = None
     trang_thai_chuyen: str | None = None  # chỉ có ở danh sách: chuyến của đơn đang ghép (BR-33, 34)
+    nut_giu_id: int | None = None  # kho đang giữ hàng (BR-69, 88)
+    chieu_tra: bool = False  # D6 BR-90: đơn trả, lấy ở kho giữ, giao về kho gửi
+    nut_giao_goc_id: int | None = None  # kho nhận ban đầu của đơn trả
+    so_lan_kho_tu_choi: int = 0  # D6 BR-37, 89
 
 
 class DonCanXuLyRa(DonRa):
@@ -167,3 +165,13 @@ class DonCanXuLyRa(DonRa):
     nguong: int  # CFG-04
     ly_do_cuoi: str | None
     cho_chuyen_xong: bool  # còn ghép hiệu lực: chuyến chưa kết thúc, chưa xử lý được
+    o_kho_nhan: bool  # D6 BR-89: hàng đang ở kho nhận, Điều phối ghi kho nhận lại được
+    tren_xe_su_co: bool  # BR-69: phải dỡ ở kho trước
+
+
+class KhoVanTuChoiVao(BaseModel):
+    """D6 BR-89: Điều phối đề nghị kho nhận lại mà kho vẫn từ chối."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ly_do: str = Field(min_length=1, max_length=300)

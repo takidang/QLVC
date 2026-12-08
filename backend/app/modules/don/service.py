@@ -2,16 +2,16 @@ import secrets
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.domain.cuoc import kiem_br31_don_hop_le, kl_quy_doi, kl_tinh_cuoc, tinh_cuoc
 from app.loi import LoiNghiepVu
-from app.models import Chuyen, DonHang, Ghep, KhachHang, LichSuTrangThai, NguoiDung, Nut
+from app.models import Chuyen, DonHang, Ghep, KhachHang, LichSuTrangThai, NguoiDung, Nut, Tuyen, TuyenNut
 from app.modules.danh_muc.bang_gia.service import tra_gia
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
-from app.modules.don.schemas import DonVao
+from app.modules.don.schemas import DonVao, KhoNhanHangVao
 from app.phan_trang import PhanTrang
 from app.thoi_gian import bay_gio, hom_nay_vn
 
@@ -37,16 +37,16 @@ class BaoGia:
 def _nut(db: Session, nut_id: int) -> Nut:
     nut = db.get(Nut, nut_id)
     if nut is None:
-        raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy nút {nut_id}", 404)
+        raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy kho {nut_id}", 404)
     return nut
 
 
 def bao_gia(db: Session, nut_lay_id: int, nut_giao_id: int, kg: Decimal, m3: Decimal) -> BaoGia:
-    """Tính cước theo giá đang hiệu lực hôm nay của cặp tỉnh và CFG hiện hành (BR-46…48)."""
+    """Tính cước theo giá đang hiệu lực hôm nay của cặp kho và CFG hiện hành (BR-46…48)."""
     lay, giao = _nut(db, nut_lay_id), _nut(db, nut_giao_id)
-    bg = tra_gia(db, lay.tinh, giao.tinh, hom_nay_vn())
+    bg = tra_gia(db, lay.id, giao.id, hom_nay_vn())
     if bg is None:
-        raise LoiNghiepVu("BR-48", f"Chưa có bảng giá {lay.tinh} → {giao.tinh}, không tạo được đơn")
+        raise LoiNghiepVu("BR-48", f"Chưa có bảng giá kho {lay.ten} → kho {giao.ten}, không tạo được đơn")
     he_so, buoc = int(cau_hinh.lay(db, "CFG-01")), int(cau_hinh.lay(db, "CFG-06"))
     kl_qd = kl_quy_doi(m3, he_so)
     kl_tc = kl_tinh_cuoc(kg, kl_qd)
@@ -67,7 +67,12 @@ def tao(db: Session, vao: DonVao, nguoi: NguoiDung) -> DonHang:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy khách hàng", 404)
     if kh.trang_thai != "HOAT_DONG":
         raise LoiNghiepVu("KHACH_NGUNG", f"Khách hàng {kh.ten} đã ngừng, không tạo đơn được")
-    kiem_br31_don_hop_le(vao.dia_chi_lay, vao.dia_chi_giao, vao.lay_tu, vao.lay_den, vao.han_giao, bay_gio())
+    luc = bay_gio()
+    kiem_br31_don_hop_le(vao.nut_lay_id, vao.nut_giao_id, vao.han_giao, luc)
+    kiem_kho_dang_dung(db, vao.nut_lay_id, vao.nut_giao_id)
+    kiem_tuyen_noi_thang(db, vao.nut_lay_id, vao.nut_giao_id)
+    if vao.kho_nhan_hang_luc is not None and vao.kho_nhan_hang_luc > luc:
+        raise LoiNghiepVu("BR-112", "Giờ kho nhận hàng không được ở tương lai")
     bg = bao_gia(db, vao.nut_lay_id, vao.nut_giao_id, vao.kg, vao.m3)
 
     for _ in range(3):  # mã ngẫu nhiên trùng (rất hiếm) thì sinh lại
@@ -94,17 +99,58 @@ def tao(db: Session, vao: DonVao, nguoi: NguoiDung) -> DonHang:
     raise LoiNghiepVu("LOI_MA_DON", "Không sinh được mã đơn, vui lòng thử lại", 409)
 
 
+def kiem_kho_dang_dung(db: Session, *kho_id: int) -> None:
+    """BR-60: kho đã ngừng không nhận đơn mới."""
+    for k in kho_id:
+        if _nut(db, k).trang_thai != "HOAT_DONG":
+            raise LoiNghiepVu("BR-60", f"Kho {db.get(Nut, k).ten} đã ngừng, không nhận đơn mới")
+
+
+def kiem_tuyen_noi_thang(db: Session, kho_gui: int, kho_nhan: int) -> None:
+    """BR-31 (0.6): có ít nhất một tuyến đang hoạt động đi qua kho gửi rồi tới kho nhận (hàng không đổi xe)."""
+    a, b = aliased(TuyenNut), aliased(TuyenNut)
+    co = db.scalar(
+        select(a.tuyen_id)
+        .join(b, b.tuyen_id == a.tuyen_id)
+        .join(Tuyen, Tuyen.id == a.tuyen_id)
+        .where(a.nut_id == kho_gui, b.nut_id == kho_nhan, a.thu_tu < b.thu_tu, Tuyen.trang_thai == "HOAT_DONG")
+        .limit(1)
+    )
+    if co is None:
+        gui, nhan = db.get(Nut, kho_gui).ten, db.get(Nut, kho_nhan).ten
+        raise LoiNghiepVu(
+            "BR-31",
+            f"Chưa có tuyến từ kho {gui} tới kho {nhan}, không tạo được đơn; muốn nhận thì lập tuyến đi qua cả hai kho",
+        )
+
+
+def ghi_kho_nhan_hang(db: Session, don_id: int, vao: KhoNhanHangVao) -> dict:
+    """BR-112: ghi kho đã nhận hàng của khách. Chỉ khi hàng chưa lên xe (chờ ghép, đã ghép); giờ không ở tương lai."""
+    d = db.get(DonHang, don_id, with_for_update=True)
+    if d is None:
+        raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy đơn hàng", 404)
+    if d.trang_thai not in ("CHO_GHEP", "DA_GHEP"):
+        raise LoiNghiepVu("BR-112", f"Đơn {d.ma_don} đã lấy hoặc đã kết thúc, không ghi kho nhận hàng được", 409)
+    if vao.kho_nhan_hang_luc > bay_gio():
+        raise LoiNghiepVu("BR-112", "Giờ kho nhận hàng không được ở tương lai")
+    d.kho_nhan_hang_luc, d.nguoi_nhan_tai_kho = vao.kho_nhan_hang_luc, vao.nguoi_nhan_tai_kho
+    db.commit()
+    return lay(db, d.id)
+
+
 NutLay, NutGiao = aliased(Nut), aliased(Nut)
-_CHON = (DonHang, KhachHang.ten, NutLay.tinh, NutGiao.tinh)
+_CHON = (DonHang, KhachHang.ten, NutLay.tinh, NutGiao.tinh, NutLay.ten, NutGiao.ten)
 
 
 def ra_don(dong) -> dict:
-    don, ten_khach, tinh_lay, tinh_giao = dong
+    don, ten_khach, tinh_lay, tinh_giao, kho_lay, kho_giao = dong[:6]
     return {
         **{c: getattr(don, c) for c in DonHang.__mapper__.columns.keys()},
         "ten_khach": ten_khach,
         "tinh_lay": tinh_lay,
         "tinh_giao": tinh_giao,
+        "ten_kho_lay": kho_lay,
+        "ten_kho_giao": kho_giao,
     }
 
 
@@ -112,7 +158,8 @@ def truy_van_don():
     return (
         select(*_CHON)
         .join(KhachHang, KhachHang.id == DonHang.khach_hang_id)
-        .join(NutLay, NutLay.id == DonHang.nut_lay_id)
+        # D6 BR-90: đơn trả lấy ở kho đang giữ (review #138: danh sách hiện "kho giữ → kho gửi", không "gửi → gửi")
+        .join(NutLay, NutLay.id == func.coalesce(case((DonHang.chieu_tra, DonHang.nut_giu_id)), DonHang.nut_lay_id))
         .join(NutGiao, NutGiao.id == DonHang.nut_giao_id)
     )
 

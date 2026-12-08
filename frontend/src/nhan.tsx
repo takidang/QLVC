@@ -33,10 +33,26 @@ const DUONG = {
       <circle cx="17" cy="17.5" r="1.8" />
     </>
   ),
+  // D4 BR-101: xe chờ ở kho – xe kèm đồng hồ
+  'xe-cho': (
+    <>
+      <path d="M3 8.5h9v8H3zM12 11h3.5l3 3v2.5H12" />
+      <circle cx="6.5" cy="17.5" r="1.6" />
+      <circle cx="15" cy="17.5" r="1.6" />
+      <circle cx="18" cy="6" r="3" />
+      <path d="M18 4.6V6l1 .8" />
+    </>
+  ),
   'tai-xe': (
     <>
       <circle cx="12" cy="8" r="3.6" />
       <path d="M4.5 20c.6-3.6 3.6-5.5 7.5-5.5s6.9 1.9 7.5 5.5" />
+    </>
+  ),
+  'phu-xe': (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20c.5-3.3 3-5 6-5s5.5 1.7 6 5M16 5.5a3 3 0 0 1 0 5.8M18 14.5c1.7.6 2.8 2.4 3 5" />
     </>
   ),
   'khach-hang': <path d="M5 20V5.5h9V20M14 10h5v10M3.5 20h17M8 9h3M8 12.5h3M8 16h3" />,

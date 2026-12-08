@@ -63,15 +63,13 @@ def _chuyen_tre(db: Session, nguong: int) -> list[dict]:
         td = _theo_doi(db, c, nguong)  # cùng cách tính với bảng chuyến trong ngày (UC-32)
         if not {"TRE", "CHONG_LICH"} & set(td["co"]):
             continue
-        da_quet = [p for p in td["diem"].values() if p["tre_phut"] is not None]
-        gan_nhat = max(da_quet, key=lambda p: p["thuc_te"], default=None)
         ra.append(
             {
                 "chuyen_id": c.id,
                 "ma_chuyen": c.ma_chuyen,
                 "bien_so": bien_so,
                 "ten_tai_xe": ten,
-                "tre_phut": gan_nhat["tre_phut"] if gan_nhat else None,  # lượt quét gần nhất, như BR-73
+                "tre_phut": td["tre_phut"],  # như bảng chuyến trong ngày (BR-73)
                 "ket_thuc_dang_chay": td["ket_thuc_dang_chay"],
                 "chong": td["chong"],
             }

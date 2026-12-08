@@ -12,13 +12,13 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.domain.lich_trinh import ty_le_lap_day
+from app.domain.lich_trinh import DonGhep, tai_lon_nhat, ty_le_lap_day
 from app.loi import LoiNghiepVu
-from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DonHang, Ghep, QuyetToan, Tuyen, Xe
+from app.models import ChiPhi, ChiPhiCoDinhXe, Chuyen, DoanhThuGhiSau, DonHang, Ghep, QuyetToan, Tuyen, TuyenNut, Xe
 from app.thoi_gian import GIO_VN
 
 SO_THANG_TOI_DA = 12
-COT = ("doanh_thu", "tong_chi", "luong_tai_xe")
+COT = ("doanh_thu", "tong_chi", "luong_tai_xe", "luong_phu_xe")
 
 
 def _so(thang: str) -> int:
@@ -42,7 +42,30 @@ def _cong(dong: dict, qt: QuyetToan) -> None:
 
 
 def _dong_trong(**khoa) -> dict:
-    return khoa | {"so_chuyen": 0, **dict.fromkeys(COT, 0), "lai_chuyen": 0, "chi_phi_co_dinh": 0, "lai": 0}
+    return khoa | {
+        "so_chuyen": 0,
+        **dict.fromkeys(COT, 0),
+        "doanh_thu_ghi_sau": 0,
+        "lai_chuyen": 0,
+        "chi_phi_co_dinh": 0,
+        "lai": 0,
+    }
+
+
+def _ghi_sau(db: Session, a: int, b: int) -> list:
+    """D6 BR-113: doanh thu ghi sau thuộc tháng giao được (giờ VN), tháng của chuyến đã khóa không đổi."""
+    return db.execute(
+        select(DoanhThuGhiSau.so_tien, DoanhThuGhiSau.ngay_giao, Chuyen.xe_id, Xe.bien_so)
+        .join(Chuyen, Chuyen.id == DoanhThuGhiSau.chuyen_id)
+        .join(Xe, Xe.id == Chuyen.xe_id)
+        .where(DoanhThuGhiSau.ngay_giao >= _dau_thang(a), DoanhThuGhiSau.ngay_giao < _dau_thang(b + 1))
+    ).all()
+
+
+def _cong_ghi_sau(dong: dict, so_tien: int) -> None:
+    dong["doanh_thu"] += so_tien
+    dong["doanh_thu_ghi_sau"] += so_tien
+    dong["lai_chuyen"] += so_tien
 
 
 def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
@@ -58,7 +81,7 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         select(Chuyen, QuyetToan, Xe.bien_so, Tuyen.ten)
         .join(QuyetToan, QuyetToan.chuyen_id == Chuyen.id)
         .join(Xe, Xe.id == Chuyen.xe_id)
-        .join(Tuyen, Tuyen.id == Chuyen.tuyen_id)
+        .outerjoin(Tuyen, Tuyen.id == Chuyen.tuyen_id)  # chuyến điều xe không tuyến, lãi âm vẫn tính (BR-77)
         .where(Chuyen.trang_thai == "DA_QUYET_TOAN", trong_khoang)
         .order_by(Chuyen.khoi_hanh_thuc_te.desc(), Chuyen.id.desc())
     ).all()
@@ -109,6 +132,8 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         dong: dict = {}
         for c, qt, bien_so, _ in ds:
             _cong(dong.setdefault(c.xe_id, _dong_trong(xe_id=c.xe_id, bien_so=bien_so)), qt)
+        for so_tien, _, xe_id, bien_so in _ghi_sau(db, a, b):
+            _cong_ghi_sau(dong.setdefault(xe_id, _dong_trong(xe_id=xe_id, bien_so=bien_so)), so_tien)
         for xe_id, bien_so, _, so_tien in co_dinh:  # xe không chạy mà có chi phí cố định vẫn có dòng (lỗ)
             dong.setdefault(xe_id, _dong_trong(xe_id=xe_id, bien_so=bien_so))["chi_phi_co_dinh"] += so_tien
         du_lieu = sorted(dong.values(), key=lambda x: x["bien_so"])
@@ -116,6 +141,8 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
         dong = {t: _dong_trong(thang=t) for t in cac_thang}  # đủ mọi tháng, kể cả tháng trống (để vẽ biểu đồ)
         for c, qt, _, _ in ds:
             _cong(dong[thang_cua(c)], qt)
+        for so_tien, ngay_giao, _, _ in _ghi_sau(db, a, b):
+            _cong_ghi_sau(dong[ngay_giao.astimezone(GIO_VN).strftime("%Y-%m")], so_tien)
         for _, _, thang, so_tien in co_dinh:
             dong[thang]["chi_phi_co_dinh"] += so_tien
         du_lieu = list(dong.values())
@@ -123,7 +150,7 @@ def lai_lo(db: Session, theo: str, tu: str, den: str) -> dict:
     tong = _dong_trong()
     for d in du_lieu:
         d["lai"] = d["lai_chuyen"] - d["chi_phi_co_dinh"]
-        for k in ("so_chuyen", *COT, "lai_chuyen", "chi_phi_co_dinh", "lai"):
+        for k in ("so_chuyen", *COT, "doanh_thu_ghi_sau", "lai_chuyen", "chi_phi_co_dinh", "lai"):
             tong[k] += d[k]
     return ket | {"du_lieu": du_lieu, "tong": tong}
 
@@ -141,16 +168,27 @@ def hieu_suat_xe(db: Session, thang: str) -> dict:
         )
     )
     ids = [c.id for c in ds]
-    # Hàng của chuyến như UC-13: ghép còn hiệu lực hoặc đã có kết quả (gồm đơn thất bại); đơn đã gỡ không tính
-    hang = {
-        cid: (kg, m3)
-        for cid, kg, m3 in db.execute(
-            select(Ghep.chuyen_id, func.sum(DonHang.kg), func.sum(DonHang.m3))
-            .join(DonHang, DonHang.id == Ghep.don_hang_id)
-            .where(Ghep.chuyen_id.in_(ids), or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
-            .group_by(Ghep.chuyen_id)
+    # Hàng của chuyến như UC-13: ghép còn hiệu lực hoặc đã có kết quả (gồm đơn thất bại); đơn đã gỡ không tính.
+    # % đầy theo tải lớn nhất trên các đoạn (mục 2.1), không cộng tổng
+    tuyen_cua = {c.id: c.tuyen_id for c in ds}
+    thu_tu: dict[int, dict[int, int]] = defaultdict(dict)
+    for tid, nid, tt in db.execute(
+        select(TuyenNut.tuyen_id, TuyenNut.nut_id, TuyenNut.thu_tu).where(
+            TuyenNut.tuyen_id.in_({t for t in tuyen_cua.values() if t})
         )
-    }
+    ):
+        thu_tu[tid][nid] = tt
+    don_cua: dict[int, list[DonGhep]] = defaultdict(list)
+    for cid, d, g_lay, g_giao in db.execute(
+        select(Ghep.chuyen_id, DonHang, Ghep.nut_lay_id, Ghep.nut_giao_id)
+        .join(DonHang, DonHang.id == Ghep.don_hang_id)
+        .where(Ghep.chuyen_id.in_(ids), or_(Ghep.hieu_luc, Ghep.ket_qua.is_not(None)))
+    ):
+        tt = thu_tu[tuyen_cua[cid]]
+        # Kho lấy, giao lúc ghép (review #138); ghép cũ chưa có thì: đơn ghép lại (BR-69) nhận ở kho đang giữ
+        lay = g_lay or (d.nut_lay_id if d.nut_lay_id in tt else d.nut_giu_id)
+        don_cua[cid].append(DonGhep(d.id, d.ma_don, d.kg, d.m3, lay, g_giao or d.nut_giao_id, d.han_giao))
+    hang = {cid: tai_lon_nhat(don, thu_tu[tuyen_cua[cid]]) for cid, don in don_cua.items()}
     lit = dict(
         db.execute(
             select(ChiPhi.chuyen_id, func.sum(ChiPhi.so_lit))

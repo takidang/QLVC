@@ -8,7 +8,9 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.domain.cuoc import cuoc_doanh_thu
 from app.models import Chuyen
+from app.modules.chuyen import service as chuyen
 from app.modules.chuyen import theo_doi
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.thoi_gian import GIO_VN
@@ -35,7 +37,7 @@ def tong_quan(db: Session, ngay: date) -> dict:
         ghep = theo_doi._ghep(db, c.id)
         for g, d in ghep:
             don["tong"] += 1
-            doanh_thu += d.cuoc_tinh
+            doanh_thu += cuoc_doanh_thu(d.cuoc_tinh, chuyen.chieu_ve(d, g.nut_giao_id))
             if g.ket_qua == "DA_GIAO":  # kết quả trên chính chuyến này (UC-32)
                 don["da_giao"] += 1
                 kg_da_cho += d.kg

@@ -42,6 +42,10 @@ def test_demo_ac1_danh_muc(da_nap):
     }
     assert dem(db, Xe) >= 5 and dem(db, Tuyen) >= 2 and dem(db, KhachHang) >= 5 and dem(db, BangGia) >= 1
     assert dem(db, DonHang) >= 40
+    # Story D2 AC12: giá theo cặp kho, có đơn đã ghi kho nhận hàng (BR-112), có đơn chưa ghi
+    assert dem(db, BangGia, BangGia.kho_lay_id.is_(None)) == 0
+    assert dem(db, DonHang, DonHang.kho_nhan_hang_luc.is_not(None)) >= 1
+    assert dem(db, DonHang, DonHang.kho_nhan_hang_luc.is_(None)) >= 1
     for ten in ("quanly", "dieuphoi", "ketoan", "taixe", "taixe03"):
         may(ten)  # đăng nhập được bằng demo12345
 

@@ -19,10 +19,13 @@ import { kemMaBr, LoiApi, loiTheoTruong } from '../../api/goi'
 import { TEN_LOAI_SU_CO, type LoaiSuCo } from '../../api/suCo'
 import { danhSachTuyen, type Tuyen } from '../../api/tuyen'
 import { Ic, Nhan } from '../../nhan'
+import { FormChinhViTri, FormDieuXe } from './DieuXeViTri'
 import LichGio from './LichGio'
 import { dangGiamChuyenDong, NEN, phongCachDaLuu } from '../../nen'
 import { DangTaiPixel } from '../../HieuUngPixel'
 import { ThongBao } from '../../thongBao'
+import { useXacNhan } from '../../xacNhanKho'
+import { cauCanhBao, hoiCanhBao, tenTaiXe } from './taiXeCanhBao'
 import NumberFlow from '@number-flow/react'
 
 const SO_DONG = 20
@@ -139,6 +142,7 @@ async function viecHomNay(): Promise<Viec[]> {
 }
 // Mỗi vi phạm hiện kèm mã quy tắc (NFR-USA-02)
 const cauLoi = (ly_do: LyDo[]) => ly_do.map((v) => kemMaBr(v.thong_diep, v.ma))
+
 // Vạch của một chuyến trên dải đầu trang: xong đặc, đang chạy xanh, trễ cam, hủy rỗng
 const lopVach = (c: Chuyen) =>
   c.trang_thai === 'HUY'
@@ -159,6 +163,7 @@ export default function ChuyenDanhSach() {
   const [ds, setDs] = useState<{ du_lieu: Chuyen[]; tong: number } | null>(null) // null = đang tải
   const [loiTai, setLoiTai] = useState('')
   const [moForm, setMoForm] = useState(false)
+  const [moPhu, setMoPhu] = useState<'dieu-xe' | 'vi-tri' | null>(null)
   const [vuaLap, setVuaLap] = useState<Chuyen | null>(null)
   const [lanTai, setLanTai] = useState(0)
   const [tim, setTim] = useState('')
@@ -359,6 +364,12 @@ export default function ChuyenDanhSach() {
                 <Ic ten="cong" />
                 Lập chuyến
               </button>
+              <button className="phu" onClick={() => setMoPhu('dieu-xe')}>
+                Điều xe
+              </button>
+              <button className="phu" onClick={() => setMoPhu('vi-tri')}>
+                Chỉnh vị trí
+              </button>
             </div>
           </div>
           {caNgay.length > 0 && <LichGio ds={caNgay} ten={TEN_TRANG_THAI} />}
@@ -427,7 +438,8 @@ export default function ChuyenDanhSach() {
       <ThongBao
         chu={
           vuaLap
-            ? `Đã lập chuyến ${vuaLap.ma_chuyen} (${vuaLap.ma_tuyen}, ${vuaLap.bien_so}, ${vuaLap.ten_tai_xe})`
+            ? `Đã lập chuyến ${vuaLap.ma_chuyen} (${vuaLap.ma_tuyen}, ${vuaLap.bien_so}, ${vuaLap.ten_tai_xe})` +
+              cauCanhBao(vuaLap)
             : ''
         }
       />
@@ -660,6 +672,17 @@ export default function ChuyenDanhSach() {
         </div>
       )}
 
+      {moPhu === 'dieu-xe' && (
+        <FormDieuXe
+          onDong={() => setMoPhu(null)}
+          onLuu={(c) => {
+            setMoPhu(null)
+            setVuaLap(c)
+            setLanTai((n) => n + 1)
+          }}
+        />
+      )}
+      {moPhu === 'vi-tri' && <FormChinhViTri onDong={() => setMoPhu(null)} />}
       {moForm && (
         <FormLapChuyen
           onDong={() => setMoForm(false)}
@@ -688,6 +711,7 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
   const [loiTruong, setLoiTruong] = useState<Record<string, string>>({})
   const [loiChung, setLoiChung] = useState<string[]>([])
   const [dangGui, setDangGui] = useState(false)
+  const hoi = useXacNhan()
 
   useEffect(() => {
     // shortcut: tối đa 100 tuyến đang hoạt động, đủ cho nhà xe nhỏ
@@ -733,6 +757,13 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
     e.preventDefault()
     setLoiTruong({})
     setLoiChung([])
+    if (
+      !(await hoiCanhBao(
+        hoi,
+        dsTaiXe?.ds.find((t) => String(t.id) === taiXeId),
+      ))
+    )
+      return
     setDangGui(true)
     try {
       onLuu(
@@ -810,14 +841,17 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
                 setXeId(v)
                 setTaiXeId('')
               }}
-              ten={(x) => `${x.bien_so} (${x.tai_trong_kg.toLocaleString('vi-VN')} kg)`}
+              ten={(x) =>
+                `${x.bien_so} (${x.tai_trong_kg.toLocaleString('vi-VN')} kg) – ${x.vi_tri}`
+              }
             />
             <ChonKhaDung
               nhan="Tài xế"
               kq={dsTaiXe}
               gia_tri={taiXeId}
               onChon={setTaiXeId}
-              ten={(t) => `${t.ho_ten} (hạng ${t.hang_gplx})`}
+              ten={(t) => tenTaiXe(t)}
+              canhBao={(t) => t.canh_bao}
             />
           </div>
         )}
@@ -842,21 +876,26 @@ function FormLapChuyen({ onDong, onLuu }: { onDong: () => void; onLuu: (c: Chuye
   )
 }
 
-// Ô chọn xe / tài xế: cái bị loại không chọn được, lý do loại hiện bên dưới (UC-11 luồng chính bước 2)
+// Ô chọn xe / tài xế: cái bị loại không chọn được, lý do loại hiện bên dưới (UC-11 luồng chính bước 2).
+// D4: cái có cảnh báo vẫn chọn được, đánh dấu ⚠, cảnh báo của cái đang chọn hiện bên dưới (BR-110, 111)
 export function ChonKhaDung<T extends { id: number; kha_dung: boolean; ly_do: LyDo[] }>({
   nhan,
   kq,
   gia_tri,
   onChon,
   ten,
+  canhBao = () => [],
 }: {
   nhan: string
   kq: KhaDung<T> | undefined
   gia_tri: string
   onChon: (v: string) => void
   ten: (x: T) => string
+  canhBao?: (x: T) => LyDo[]
 }) {
   const biLoai = kq?.ds.filter((x) => !x.kha_dung) ?? []
+  const dangChon = kq?.ds.find((x) => String(x.id) === gia_tri)
+  const cbChon = dangChon ? canhBao(dangChon) : []
   return (
     <div>
       <label>
@@ -867,11 +906,19 @@ export function ChonKhaDung<T extends { id: number; kha_dung: boolean; ly_do: Ly
             <option key={x.id} value={x.id} disabled={!x.kha_dung}>
               {ten(x)}
               {!x.kha_dung && ' – không dùng được'}
+              {x.kha_dung && canhBao(x).length > 0 && ' – ⚠ có cảnh báo'}
             </option>
           ))}
         </select>
       </label>
       {kq?.loi && <p className="loi">{kq.loi}</p>}
+      {cbChon.length > 0 && (
+        <ul className="canh-bao-chon">
+          {cauLoi(cbChon).map((x) => (
+            <li key={x}>⚠ {x}</li>
+          ))}
+        </ul>
+      )}
       {biLoai.length > 0 && (
         <ul className="ghi-chu">
           {biLoai.map((x) => (

@@ -1,5 +1,6 @@
 # ruff: noqa: F811  (kb là fixture nhập từ test UC-13, dùng làm tham số)
 import threading
+from datetime import datetime
 from decimal import Decimal
 
 import pytest
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from app.main import app
 from app.models import Chuyen, DonHang, LichSuTrangThai, NhatKyTien
 from app.modules.don import sua_huy
+from app.thoi_gian import GIO_VN
 from tests.api.test_uc13_ghep_don import ghep, kb, luc, so_ghep, trang_thai  # noqa: F401 (kb là fixture)
 from tests.api.test_uc15_chot_chuyen import chot, chuyen, lap_c01, sua
 
@@ -66,11 +68,9 @@ def test_uc10_ac3_so_luong_khong_hop_le(client, dang_nhap_voi, db, kb, gt):
     assert don(db, kb["d4"]).kg == 800
 
 
-def test_uc10_ac3_khung_lay_va_han_giao(client, dang_nhap_voi, db, kb, monkeypatch):
+def test_uc10_ac3_han_giao(client, dang_nhap_voi, db, kb, monkeypatch):
     dang_nhap_voi("DIEU_PHOI")
     monkeypatch.setattr(sua_huy, "bay_gio", lambda: luc(5))
-    r = sua_don(client, kb["d4"], lay_tu=luc(9).isoformat(), lay_den=luc(6, 30).isoformat())
-    assert (r.status_code, r.json()["ma"]) == (422, "BR-31")
     assert (sua_don(client, kb["d4"], han_giao=luc(5).isoformat()).json()["ma"]) == "BR-31"  # = lúc sửa
     assert sua_don(client, kb["d4"], han_giao=luc(5, 1).isoformat()).status_code == 200  # sau 1 phút: biên
     assert sua_don(client, 999999, kg="1").status_code == 404
@@ -85,22 +85,22 @@ def test_uc10_ac3_han_giao_khong_doi_thi_khong_bat_sau_luc_sua(client, dang_nhap
 # AC4 – đơn đang ghép: kiểm lại cả chuyến (BR-67)
 def test_uc10_ac4_han_giao_don_dang_ghep(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
-    lap_c01(client, kb, "d1", "d2", "d4")  # ETA giao Đ2 11:50
-    r = sua_don(client, kb["d2"], han_giao=luc(11, 49).isoformat())
+    lap_c01(client, kb, "d1", "d2", "d4")  # 0.6: tới Cần Thơ 11:35
+    r = sua_don(client, kb["d2"], han_giao=luc(11, 34).isoformat())
     assert (r.status_code, r.json()["ma"]) == (422, "VI_PHAM_SUA")
     assert (kb["d2"], "BR-06") in ma_vi_pham(r)
     assert don(db, kb["d2"]).han_giao == luc(12)
-    assert sua_don(client, kb["d2"], han_giao=luc(11, 50).isoformat()).status_code == 200  # biên
+    assert sua_don(client, kb["d2"], han_giao=luc(11, 35).isoformat()).status_code == 200  # biên
 
 
 def test_uc10_ac4_tai_trong_don_dang_ghep(client, dang_nhap_voi, db, kb):
     dang_nhap_voi("DIEU_PHOI")
-    lap_c01(client, kb, "d1", "d2", "d4")  # 1.800 + 1.200 + 800 = 3.800 / 5.000 kg
+    lap_c01(client, kb, "d1", "d2", "d4")  # 0.6 theo đoạn: rời Long An 1.800 + 800 + 1.200 = 3.800 / 5.000 kg
     r = sua_don(client, kb["d1"], kg="3001")
     assert (r.status_code, r.json()["ma"]) == (422, "VI_PHAM_SUA")
     assert "BR-01" in {m for _, m in ma_vi_pham(r)}
     assert don(db, kb["d1"]).cuoc_tinh == 2997000
-    assert sua_don(client, kb["d1"], kg="3000").status_code == 200  # tổng đúng 5.000: biên
+    assert sua_don(client, kb["d1"], kg="3000").status_code == 200  # rời Long An đúng 5.000: biên
 
 
 # AC5 – trạng thái sai
@@ -124,11 +124,11 @@ def test_uc10_ac6_truong_khong_hop_le(client, dang_nhap_voi, db, kb, gt):
     assert client.patch(f"/api/don/{kb['d4']}", json=gt).status_code == 400
 
 
-def test_uc10_ac6_xoa_khung_lay_bang_null(client, dang_nhap_voi, db, kb):
+@pytest.mark.parametrize("gt", [{"lay_tu": None, "lay_den": None}, {"dia_chi_giao": "5 Hòa Bình"}, {"lat_giao": "10"}])
+def test_d2_ac3_sua_truong_dia_chi_khung_gio_cu(client, dang_nhap_voi, db, kb, gt):
+    # 0.6: đơn kho → kho, không còn địa chỉ, khung giờ lấy để sửa
     dang_nhap_voi("DIEU_PHOI")
-    r = sua_don(client, kb["d2"], lay_tu=None, lay_den=None)
-    assert r.status_code == 200, r.text
-    assert (r.json()["lay_tu"], r.json()["lay_den"]) == (None, None)
+    assert sua_don(client, kb["d2"], **gt).status_code == 400
 
 
 # AC7 – hủy đơn chờ ghép, lý do
@@ -251,3 +251,25 @@ def test_uc10_ac11_phan_quyen(client, dang_nhap_voi, db, kb, vai_tro, ma):
 def test_uc10_ac11_chua_dang_nhap(client, kb):
     assert sua_don(client, kb["d4"], kg="900").status_code == 401
     assert huy(client, kb["d8"]).status_code == 401
+
+
+# Story D2 AC9 (TC6-BR34-01): hủy đơn đã ghép đổi lộ trình theo kho
+def test_d2_ac9_huy_don_doi_lo_trinh(client, dang_nhap_voi, db, kb):
+    dang_nhap_voi("DIEU_PHOI")
+    c01 = lap_c01(client, kb, "d1", "d2", "d4")
+    assert huy(client, kb["d4"]).status_code == 200  # Đ4 là việc duy nhất ở Tiền Giang
+    c = client.get(f"/api/chuyen/{c01}").json()
+    kho = {}
+    for d in c["lich_trinh"]:
+        kho.setdefault(d["nut"], (luc_vn(d["eta"]), luc_vn(d["roi"])))
+    assert kho == {
+        "TP.HCM": ("06:00", "06:20"),
+        "Long An": ("07:20", "07:40"),
+        "Cần Thơ": ("11:10", "11:35"),
+    }
+    db.expire_all()
+    assert db.get(Chuyen, c01).ket_thuc_du_kien == luc(13, 35)  # hoàn thành 11:35 + CFG-05 120′
+
+
+def luc_vn(iso: str) -> str:
+    return datetime.fromisoformat(iso).astimezone(GIO_VN).strftime("%H:%M")
