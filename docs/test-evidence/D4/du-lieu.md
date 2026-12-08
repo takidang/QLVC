@@ -6,7 +6,7 @@ CSDL thử: nạp dữ liệu demo (`python -m seed.demo`) rồi đăng nhập `
 
 | Ca | Làm | Thấy | Ảnh |
 |---|---|---|---|
-| a | Chuyến → Lập chuyến, chọn tuyến, giờ, xe | Ô tài xế hiện "còn X giờ YY lái", người không đạt nằm dưới kèm lý do (BR-18, 75, 84…) | 01, 01b |
+| a | Chuyến → Lập chuyến, chọn tuyến, giờ, xe | Ô tài xế hiện "còn X giờ YY lái", người không đạt nằm dưới kèm lý do (BR-18, 75, 84…) | 01, 01b, 01c |
 | b | Chọn người có ⚠ (chưa quen tuyến / giờ làm việc) rồi Lưu | Hộp hỏi lại "… Vẫn xếp …?"; Hủy thì không lập, Vẫn xếp thì lập, thông báo kèm cảnh báo | 02, 03 |
 | c | Mở chuyến vừa lập | Dòng cảnh báo giờ (BR-19 / 111 / 110) trong khung tổng quan | 04 |
 
@@ -27,5 +27,5 @@ CSDL thử: nạp dữ liệu demo (`python -m seed.demo`) rồi đăng nhập `
 ## Kết quả (Tài thử 07/12/2026, review #134)
 
 - Ca d–l (AC15): đạt hết.
-- Ca a–c (AC9): logic đạt. Ảnh 01: hộp Lập chuyến tràn ngang, nút "Lập chuyến" ra ngoài màn hình (khung 1440 px). Sửa `89ef657` (`.hai-cot > * { min-width: 0 }`, `select { max-width: 100% }`): hai nút đã vào hộp (ảnh 01b) nhưng ô chọn tài xế vẫn tràn khoảng 290 px vì `select` nằm trong label dạng grid. Sửa tiếp `085bda4` (`select { min-width: 0 }`); Tài chèn thử thấy hết tràn.
+- Ca a–c (AC9): logic đạt. Ảnh 01: hộp Lập chuyến tràn ngang, nút "Lập chuyến" ra ngoài màn hình (khung 1440 px). Sửa `89ef657` (`.hai-cot > * { min-width: 0 }`, `select { max-width: 100% }`): hai nút đã vào hộp (ảnh 01b) nhưng ô chọn tài xế vẫn tràn khoảng 290 px vì `select` nằm trong label dạng grid. Sửa tiếp `085bda4` (`select { min-width: 0 }`): ảnh 01c (Tài chụp sau bản sửa cuối) hai cột vừa hộp, ô chọn tài xế không tràn, nút Lập chuyến trong hộp.
 - Ngoài D4: lý do "đang ở đang trên đường (chuyến khác)" là lỗi chữ có từ D1.
