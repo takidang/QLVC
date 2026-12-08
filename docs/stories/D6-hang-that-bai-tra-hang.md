@@ -25,7 +25,7 @@ Kho nhận từ chối hàng (hư, thiếu, sai) thì tài xế báo giao không
 | D6-AC3 | Kết thúc chuyến khi còn đơn `DA_LAY` → 422 (xe phải trống) (TC6-BR28-01) | API | BR-28 |
 | D6-AC4 | Đếm lần giao không được: 3 lần (`KHACH`, `VAN_CHUYEN`, `KHACH`) → giao lại / đề nghị nhận lại lần 4 → 422, chỉ còn trả (TC6-BR37-01); lần `SU_CO_XE` không đếm (TC6-BR37-02); 2 lần → đề nghị lần 3 được (TC6-BR37-03) | Logic + API | BR-37 |
 | D6-AC5 | Kho nhận lại (đơn ở kho nhận): Điều phối ghi thiếu ảnh biên nhận và chữ ký → 422, thiếu tên → 422, đủ → `DA_GIAO`, doanh thu cho chuyến đã chở tới (TC6-BR89-01); tài xế gọi → 403 (TC6-BR89-02); kho vẫn từ chối → ghi lý do, đếm 1 lần | API | BR-89, 50 |
-| D6-AC6 | Giao lại: đơn ở kho giữ → `CHO_GHEP`, điểm lấy mới = kho giữ, cước giữ 2.997.000 (TC6-BR36-01), xử lý ngay không chờ chuyến xong; nơi giữ "trên xe (sự cố)" → 422, phải dỡ ở kho trước (TC6-BR69-01) | API | BR-36, 69 |
+| D6-AC6 | Giao lại: đơn ở kho giữ → `CHO_GHEP`, điểm lấy mới = kho giữ, cước giữ 2.997.000 (TC6-BR36-01), xử lý ngay không chờ chuyến xong; nơi giữ "trên xe (sự cố)" → 422, phải dỡ ở kho trước (TC6-BR69-01); hàng ở kho nhận → 422 BR-89, nút Giao lại ẩn (sửa sau kiểm thử 08/12); đơn đã lấy rồi giao lại không hủy được (BR-34) | API | BR-34, 36, 69, 89 |
 | D6-AC7 | Trả hàng: không có tuyến ngược qua kho giữ rồi tới kho gửi → 422 kèm gợi ý "Tạo tuyến về" (TC6-BR90-02); đơn `DA_LAY` còn trên xe → 422 (TC6-BR90-03); có tuyến → đơn đổi chiều (`chieu_tra`), chờ ghép, không thu thêm cước, ghép vào T01-V, quét giao ở kho gửi → `TRA_HANG`, không phải thu (TC6-BR90-01, TC6-BR40-01); đơn trả không hủy được | API | BR-40, 90 |
 | D6-AC8 | Doanh thu chỉ đơn giao thành công: K13 (Đ2, Đ4, Đ9 giao, Đ1 từ chối) quyết toán C01 doanh thu 3.140.000, lãi 1.190.000 (TC6-BR50-01); quyết toán không chờ đơn thất bại (TC6-BR55-01); giao lại bằng chuyến khác tính cho chuyến đó; đơn trả 0 | API | BR-50, 55 |
 | D6-AC9 | Doanh thu ghi sau: C01 đã quyết toán, kho nhận lại Đ1 23/10 → lãi hiện 4.187.000, số khóa 1.190.000 giữ nguyên (TC6-BR113-01); nhận lại 02/11 → báo cáo tháng 10 không đổi, tháng 11 +2.997.000 (TC6-BR113-02); C01 chưa quyết toán → tính thẳng, không có dòng ghi sau (TC6-BR113-03) | API | BR-113 |
@@ -56,7 +56,7 @@ Kho nhận từ chối hàng (hư, thiếu, sai) thì tài xế báo giao không
 | D6-AC3 | API | `test_d6_ac3_ket_thuc_con_don_da_lay` | Đạt | 07/12/2026 |
 | D6-AC4 | Logic + API | `test_d6_ac4_ba_lan_chi_con_tra`, `_su_co_xe_khong_dem`, `_hai_lan_de_nghi_lan_ba_duoc`, `_kho_van_tu_choi_dem_mot_lan` | Đạt | 07/12/2026 |
 | D6-AC5 | API | `test_d6_ac5_kho_nhan_lai_thieu` (3 ca), `_du` (2 ca), `_phan_quyen` (TX, KT → 403), `_hang_khong_o_kho_nhan` | Đạt | 07/12/2026 |
-| D6-AC6 | API | `test_d6_ac6_giao_lai_ngay_khi_chuyen_con_chay`, `test_d6_ac6_tren_xe_su_co`, `test_d6_ghep_lai_dung_kho_da_ky_giu`, `test_uc22_ac1_*` | Đạt | 07/12/2026 |
+| D6-AC6 | API | `test_d6_ac6_giao_lai_ngay_khi_chuyen_con_chay`, `test_d6_ac6_tren_xe_su_co`, `test_d6_ghep_lai_dung_kho_da_ky_giu`, `test_uc22_ac1_*`; sửa 08/12: `test_d6_giao_lai_hang_o_kho_nhan`, `test_uc22_ac7_huy_sau_giao_lai` | Đạt | 08/12/2026 |
 | D6-AC7 | API | `test_d6_ac7_khong_co_tuyen_ve`, `_hang_con_tren_xe`, `_tra_hang_doi_chieu`, `_tra_hang_doi_chieu_giao_ve_kho_gui` (quét → `TRA_HANG`, không phải thu, không hủy được) | Đạt | 07/12/2026 |
 | D6-AC8 | API | `test_d6_ac8_quyet_toan_khong_cho_don_that_bai` (số UC-24, xem ghi chú) | Đạt | 07/12/2026 |
 | D6-AC9 | API | `test_d6_ac9_ghi_sau_sau_quyet_toan`, `_ghi_sau_vao_thang_giao`, `_chua_quyet_toan_tinh_thang` | Đạt | 07/12/2026 |

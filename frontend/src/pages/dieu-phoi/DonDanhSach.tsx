@@ -813,20 +813,23 @@ function DonThatBaiCanXuLy({
                               </button>
                             </>
                           )}
-                          <button
-                            className="phu"
-                            disabled={dangGui || datNguong || d.tren_xe_su_co}
-                            title={
-                              datNguong
-                                ? `Đạt ${d.nguong} lần giao không được (BR-37)`
-                                : d.tren_xe_su_co
-                                  ? 'Dỡ hàng ở kho trước (BR-69)'
-                                  : ''
-                            }
-                            onClick={() => setDangGhep(d)}
-                          >
-                            Giao lại
-                          </button>
+                          {!d.o_kho_nhan && (
+                            // BR-89: hàng đã ở kho nhận thì không chuyến nào chở tiếp được
+                            <button
+                              className="phu"
+                              disabled={dangGui || datNguong || d.tren_xe_su_co}
+                              title={
+                                datNguong
+                                  ? `Đạt ${d.nguong} lần giao không được (BR-37)`
+                                  : d.tren_xe_su_co
+                                    ? 'Dỡ hàng ở kho trước (BR-69)'
+                                    : ''
+                              }
+                              onClick={() => setDangGhep(d)}
+                            >
+                              Giao lại
+                            </button>
+                          )}
                           {d.da_lay ? (
                             <button
                               className="phu"

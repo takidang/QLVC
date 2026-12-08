@@ -297,7 +297,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-31 | ✅ *Sửa.* Đơn kho → kho: có khách, kg > 0, m³ > 0, số kiện ≥ 1, kho gửi ≠ kho nhận, hạn giao > lúc tạo; có **tuyến nối thẳng**; không có thì không tạo được đơn, báo rõ, muốn phục vụ thì lập tuyến xuyên | Chặn |
 | BR-32 | Tạo đơn chốt cước ngay, lưu bản sao giá; đổi bảng giá sau không ảnh hưởng | — |
 | BR-33 | Sửa kg/m³/kho/hạn chỉ khi hàng chưa lấy; đơn đang ghép thì kiểm cả chuyến (BR-67); cước tính lại từ bản sao | Chặn |
-| BR-34 | Hủy đơn khi `CHO_GHEP`, `DA_GHEP`, hoặc `THAT_BAI` chưa lấy. ✅ Kho không còn việc thì tự bỏ khỏi lộ trình; kho còn hàng phải giao thì vẫn ghé | Chặn |
+| BR-34 | Hủy đơn khi `CHO_GHEP`, `DA_GHEP`, hoặc `THAT_BAI` chưa lấy. ✅ Đơn đã lấy hàng rồi giao lại (về `CHO_GHEP`, `DA_GHEP`) cũng không hủy được: hàng đang ở kho công ty, chỉ giao hoặc trả. Kho không còn việc thì tự bỏ khỏi lộ trình; kho còn hàng phải giao thì vẫn ghé | Chặn |
 | BR-35 | Không giao một phần | Chặn |
 | BR-36 | ✅ *Sửa.* Đơn `THAT_BAI` đã lấy: **giao lại** hoặc **trả hàng** (nhóm L2), xử lý ngay vì hàng đã ở kho; bản ghi ghép hết hiệu lực khi dỡ. Chưa lấy: ghép lại hoặc hủy khi chuyến xong (như 0.5) | Chặn |
 | BR-37 | ✅ *Sửa.* Đếm **mọi lần giao không được** của đơn, trừ lý do sự cố xe; không lấy được thì không đếm. Một lần = xe chở tới mà kho từ chối, hoặc Điều phối đề nghị kho nhận lại mà kho vẫn từ chối (có lý do, Điều phối ghi). Đủ `CFG-04` lần → không giao lại được, chỉ còn trả hàng. Điều phối được chọn trả sớm hơn | Chặn |
@@ -416,7 +416,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | Mã | Quy tắc | Mức |
 |---|---|---|
 | BR-88 | ✅ Kho nhận chỉ từ chối vì tình trạng hàng (hư, thiếu kiện, sai). Tài xế báo giao không được (lý do, ảnh, **tình trạng hàng**) và **dỡ ngay tại kho đó**; người của kho bắt buộc ký giữ, vì kho là của công ty. Đơn `THAT_BAI`, nơi giữ = kho đó, trừ tải. Xe không chở hàng thất bại đi tiếp; chuyến sau luôn bắt đầu với xe trống | Chặn |
-| BR-89 | ✅ Điều phối chọn **giao lại** hoặc **trả hàng**. Hàng đang ở kho nhận (đường chính): kho nhận lại thì **Điều phối** ghi "kho nhận lại" – ảnh biên nhận hoặc chữ ký, tên người nhận – → `DA_GIAO`; kho vẫn từ chối thì ghi lý do, đếm một lần (BR-37). Hàng ở kho khác (chỉ có sau sự cố, kéo xe về) thì ghép chuyến chở tới kho nhận | Chặn |
+| BR-89 | ✅ Điều phối chọn **giao lại** hoặc **trả hàng**. Hàng đang ở kho nhận (đường chính): kho nhận lại thì **Điều phối** ghi "kho nhận lại" – ảnh biên nhận hoặc chữ ký, tên người nhận – → `DA_GIAO`; kho vẫn từ chối thì ghi lý do, đếm một lần (BR-37); **không giao lại** (không chuyến nào chở tiếp tới chính kho đó). Hàng ở kho khác (chỉ có sau sự cố, kéo xe về) thì ghép chuyến chở tới kho nhận | Chặn |
 | BR-90 | ✅ Trả hàng: lấy từ kho giữ, chở về kho gửi bằng **chuyến đúng chiều**, kho gửi ký nhận → `TRA_HANG`, kết thúc. **Lúc chọn "trả hàng" kiểm có tuyến ngược đi qua kho giữ rồi tới kho gửi; không có thì báo, kèm nút "Tạo tuyến về".** Tuân mọi quy tắc tải, điểm giao cố định. Không có hạn giao, đơn có hạn ưu tiên trước; chờ quá `CFG-24` thì cảnh báo. Không cước. Khách đòi trả lúc hàng trên xe: vẫn giao tới kho nhận, rồi tạo đơn mới. Hàng đã giao mà người nhận không lấy: tạo đơn mới | Chặn |
 
 ### Nhóm M – Trung chuyển
@@ -475,7 +475,7 @@ Không thêm trạng thái chuyến. Cờ mới: `DUT_CHUOI`. Bảng chuyển tr
 | THAT_BAI | CHO_GHEP | Giao lại hoặc trả hàng | BR-36, 69, 89, 90 |
 | THAT_BAI | DA_GIAO | ✅ **Điều phối** ghi "kho nhận lại" (ảnh biên nhận hoặc chữ ký, tên người nhận) | BR-89 |
 | THAT_BAI | HUY | Chưa lấy | BR-34 |
-| CHO_GHEP / DA_GHEP | HUY | Điều phối | BR-34 |
+| CHO_GHEP / DA_GHEP | HUY | Điều phối, chưa lấy | BR-34 |
 
 Đơn trả mang cờ `chieu_tra`; đơn đã ở `CHO_GHEP` với cờ này không hủy được, chỉ trả (đã nằm trong tay công ty). Thanh toán là trường riêng.
 
