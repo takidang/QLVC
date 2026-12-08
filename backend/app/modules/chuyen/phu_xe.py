@@ -124,9 +124,12 @@ def gan(db: Session, chuyen_id: int, phu_xe_id: int | None) -> dict:
             raise LoiNghiepVu(
                 "BR-103", "Chuyến đã chốt quá mốc tuyến gần: chỉ đổi phụ xe, không bỏ", 422, chi_tiet=chan
             )
+    if c.trang_thai == "DA_CHOT":  # BR-106: lương đã chép lúc chốt; đổi người giữ số đó, gán mới mới lấy theo tuyến
+        if phu_xe_id is None:
+            c.luong_phu_xe_chot = None
+        elif c.phu_xe_id is None:
+            c.luong_phu_xe_chot = db.get(Tuyen, c.tuyen_id).dm_luong_phu_xe
     c.phu_xe_id = phu_xe_id
-    if c.trang_thai == "DA_CHOT":  # BR-106: lương phụ xe theo người đang gán, lấy theo tuyến như lúc chốt
-        c.luong_phu_xe_chot = db.get(Tuyen, c.tuyen_id).dm_luong_phu_xe if phu_xe_id is not None else None
     db.commit()
     return service.chi_tiet(db, c.id)
 
@@ -143,6 +146,8 @@ def roi_chuyen(db: Session, chuyen_id: int, nut_id: int, ly_do: str, nd: NguoiDu
         raise LoiNghiepVu("BR-107", f"Chuyến {c.ma_chuyen} không còn phụ xe trên xe", 422)
     if db.get(Nut, nut_id) is None:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy kho", 404)
+    if nut_id not in service.ngu_canh(db, c).thu_tu:  # review #137: chỉ rời xe ở kho trên lộ trình của chuyến
+        raise LoiNghiepVu("BR-107", "Phụ xe chỉ rời xe ở kho trên lộ trình của chuyến", 422)
     px = db.get(PhuXe, c.phu_xe_id, with_for_update=True)
     luc = bay_gio()
     c.phu_xe_roi_luc = luc
