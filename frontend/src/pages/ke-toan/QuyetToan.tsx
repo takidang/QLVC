@@ -5,7 +5,7 @@ import { TEN_LOAI_CHI, TEN_TRANG_THAI_CHI, type LoaiChi } from '../../api/chiPhi
 import ChonTep from '../../ChonTep'
 import { nenAnh } from '../../nenAnh'
 import { danhSachChuyen, type Chuyen } from '../../api/chuyen'
-import { kemMaBr, LoiApi, loiTheoTruong } from '../../api/goi'
+import { LoiApi, loiTheoTruong } from '../../api/goi'
 import {
   bangQuyetToan,
   duyetChi,
@@ -808,9 +808,7 @@ function FormNhapHo({
       })
       onXong()
     } catch (err) {
-      setLoi(
-        err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
-      )
+      setLoi(err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại')
     } finally {
       setDangGui(false)
     }
