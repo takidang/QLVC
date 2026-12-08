@@ -3,13 +3,15 @@
 Đ4 không lấy được). Đếm lần giao không được (BR-37), kho nhận lại / vẫn từ chối (BR-89), hàng trên xe sự cố (BR-69),
 trả hàng cần tuyến về (BR-90)."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import func, select
 
-from app.models import DoanhThuGhiSau, DonHang, Ghep, LichSuTrangThai, LuotQuet, LyDo, Nut, PhaiThu, Tuyen
+from app.models import CauHinh, DoanhThuGhiSau, DonHang, Ghep, LichSuTrangThai, LuotQuet, LyDo, Nut, PhaiThu, Tuyen, Xe
 from app.modules.don import that_bai
 from tests.api.test_d6_hang_that_bai import kho_nhan_lai, van_tu_choi
-from tests.api.test_uc13_ghep_don import kb, trang_thai  # noqa: F401
+from tests.api.test_uc13_ghep_don import ghep, kb, lap, o_can_tho, trang_thai  # noqa: F401
 from tests.api.test_uc19_quet_lay import JPG  # noqa: F401
 from tests.api.test_uc22_xu_ly_don_that_bai import ghep_lai, tb, tra_hang  # noqa: F401
 
@@ -151,3 +153,21 @@ def test_d6_ac7_tra_hang_doi_chieu(client, db, kb, tb):
         nut(db, "Cần Thơ"),
     )
     assert db.scalar(select(func.count()).select_from(PhaiThu)) == 0
+    # Review #138: danh sách đơn hiện kho giữ → kho gửi, không "TP.HCM → TP.HCM"
+    assert (j["ten_kho_lay"], j["ten_kho_giao"]) == ("Cần Thơ", "TP.HCM")
+
+
+def test_d6_don_tra_khong_tinh_cuoc_vao_lai(client, db, kb, tb):
+    """Review #138: chuyến về chỉ chở đơn trả: lãi dự kiến = −định mức − lương (đơn trả không sinh doanh thu)."""
+    assert tra_hang(client, kb["d1"]).status_code == 200
+    don(db, kb["d1"]).han_giao += timedelta(days=3650)  # hạn đơn trả tính từ hôm nay, kb đặt ngày chạy ở xa
+    o_can_tho(db, (Xe, kb["x4"]))
+    cv = lap(client, kb, gio=14, xe="x4", tuyen="t01v")
+    r = ghep(client, cv, kb["d1"])
+    assert r.status_code == 200, r.text
+    r = client.get(f"/api/chuyen/{cv}")
+    assert r.json()["lai_du_kien"] == -(1 + 1 + 1) - 600000  # T01-V: dầu, cầu đường, bốc xếp 1 đ; lương 600.000
+    db.get(CauHinh, "CFG-15").gia_tri = "8"  # coi T01-V (4 giờ 30) là tuyến gần: không cần phụ xe (BR-103)
+    db.commit()
+    r = client.post(f"/api/chuyen/{cv}/chot", json={"xac_nhan_chay_rong": False, "xac_nhan_lai_am": False})
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-52"), r.text  # cước đơn trả không che lãi âm

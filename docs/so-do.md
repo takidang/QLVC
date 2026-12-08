@@ -233,6 +233,7 @@ Phần trung tâm của đề tài. CHUYEN ở giữa; DON_HANG nối vào CHUYE
 - Các cột _chot của DON_HANG (đơn giá, cước tối thiểu, hệ số quy đổi, bước làm tròn) là bản sao lúc tạo đơn cho BR-32; BR-33 tính lại cước chỉ từ các cột này.
 - Các cột _chot của CHUYEN là định mức và lương chép từ TUYEN lúc chốt (BR-71).
 - GHEP.eta_lay_ke_hoach, eta_giao_ke_hoach: ETA kế hoạch lưu lúc chốt (BR-71); độ trễ = giờ quét − ETA kế hoạch (BR-73), cũng là dữ liệu cho AI (UC-30).
+- GHEP.nut_lay_id, nut_giao_id: kho lấy (kho giữ nếu ghép lại, BR-69) và kho giao chép lúc ghép; sửa đơn (UC-10) cập nhật ghép hiệu lực. Ghép đã đóng (hết hiệu lực, có kết quả) dựng lịch trình từ hai cột này, nên đơn đổi kho giữ (BR-88) hay đổi chiều (BR-90) sau đó không viết lại lịch trình chuyến đã chở (review #138).
 - nut_giu_id: kho giữ hàng khi ghép lại đơn đã lấy (BR-69); khi có, thay kho gửi trong BR-03, 04, 63.
 - D2 (0.6): đơn kho → kho, bỏ địa chỉ, tọa độ, khung giờ lấy và địa chỉ giữ hàng; BANG_GIA theo cặp kho (bỏ cặp tỉnh). kho_nhan_hang_luc, nguoi_nhan_tai_kho: kho gửi đã nhận hàng của khách (BR-112).
 
@@ -454,6 +455,8 @@ erDiagram
     bool giao_tre "BR-72"
     datetime eta_lay_ke_hoach "BR-71, lưu lúc chốt"
     datetime eta_giao_ke_hoach "BR-71"
+    int nut_lay_id FK "kho lấy lúc ghép (kho giữ nếu ghép lại)"
+    int nut_giao_id FK "kho giao lúc ghép"
     datetime tao_luc
   }
 ```

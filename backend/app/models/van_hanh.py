@@ -142,6 +142,10 @@ class Ghep(Base):
     giao_tre: Mapped[bool] = mapped_column(default=False)  # BR-72
     eta_lay_ke_hoach: Mapped[datetime | None]  # BR-71, lưu lúc chốt
     eta_giao_ke_hoach: Mapped[datetime | None]
+    # Review #138: kho lấy (kho giữ nếu ghép lại, BR-69) và kho giao lúc ghép. Ghép đã đóng đọc từ đây, vì đơn có
+    # thể đổi kho giữ (giao không được, BR-88) hoặc đổi chiều (trả hàng, BR-90) sau đó
+    nut_lay_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))
+    nut_giao_id: Mapped[int | None] = mapped_column(ForeignKey("nut.id"))
     tao_luc: Mapped[datetime] = luc_tao()
 
 

@@ -7,6 +7,7 @@ from datetime import timedelta
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.domain.cuoc import cuoc_doanh_thu
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, Nut, SuCo, TamUng, Xe
 from app.modules.chuyen import diem_dung, service
@@ -238,7 +239,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
             "dinh_muc": dm,
             "luong": luong,
             "tam_ung_hieu_luc": int(tam_ung),
-            "doanh_thu": sum(d["cuoc_tinh"] for d in ct["don"]),
+            "doanh_thu": sum(cuoc_doanh_thu(d["cuoc_tinh"], d["chieu_tra"]) for d in ct["don"]),
         },
         "su_co": [
             {

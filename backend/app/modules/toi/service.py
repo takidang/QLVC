@@ -11,7 +11,15 @@ from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
 from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, PhuXe, TaiXe, Tep, Xe
 from app.modules.chuyen import diem_dung, nhan_nghi, vi_tri
-from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, tu_choi_dang_cho, xet_bat_dau
+from app.modules.chuyen.service import (
+    chang_da_dong,
+    don_ghep,
+    ngu_canh,
+    ra_chuyen,
+    truy_van_chuyen,
+    tu_choi_dang_cho,
+    xet_bat_dau,
+)
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
 from app.modules.don.service import truy_van_don
 from app.phan_trang import PhanTrang
@@ -81,7 +89,8 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         )
     )
     nc = ngu_canh(db, c)
-    dg = tren_tuyen([don_ghep(d) for d in don.values()], nc.thu_tu)
+    chang = chang_da_dong(db, chuyen_id)
+    dg = tren_tuyen([don_ghep(d, chang) for d in don.values()], nc.thu_tu)
     diem = lich_trinh(c.khoi_hanh_du_kien, nc.thu_tu, nc.phut, dg, nc.ts)
 
     def ra_diem(i: int, p) -> dict:

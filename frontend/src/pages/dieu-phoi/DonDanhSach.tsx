@@ -61,6 +61,7 @@ const NHAN_DON: Record<string, string> = {
 const LOC_DON: [string, string][] = [['', 'Tất cả'], ...Object.entries(TEN_TRANG_THAI_DON)]
 // Chưa giao mà đã qua hạn giao: tô cam như giờ đến trễ ở màn Chuyến
 const quaHan = (d: Don) =>
+  !d.chieu_tra &&
   ['CHO_GHEP', 'DA_GHEP', 'DA_LAY'].includes(d.trang_thai) &&
   new Date(d.han_giao).getTime() < Date.now()
 
@@ -178,8 +179,11 @@ export default function DonDanhSach() {
                   <small>{d.ten_khach}</small>
                 </td>
                 <td className="tuyen">
-                  {d.ten_kho_lay} → {d.ten_kho_giao}
-                  {SUA_DUOC.includes(d.trang_thai) && !d.kho_nhan_hang_luc && (
+                  {/* D6 BR-90: đơn trả lấy ở kho giữ, giao về kho gửi (review #138) */}
+                  {d.chieu_tra
+                    ? `${d.ten_kho_lay} (kho giữ) → ${d.ten_kho_giao} · trả hàng`
+                    : `${d.ten_kho_lay} → ${d.ten_kho_giao}`}
+                  {SUA_DUOC.includes(d.trang_thai) && !d.chieu_tra && !d.kho_nhan_hang_luc && (
                     <small>kho chưa ghi nhận hàng</small>
                   )}
                 </td>
@@ -190,7 +194,7 @@ export default function DonDanhSach() {
                   </small>
                 </td>
                 <td className="gio">
-                  {lucVN(d.han_giao)}
+                  {d.chieu_tra ? 'không hạn' : lucVN(d.han_giao)}
                   {quaHan(d) && <small className="tre">quá hạn</small>}
                 </td>
                 <td className="so">{dong(d.cuoc_tinh)}</td>
@@ -210,7 +214,8 @@ export default function DonDanhSach() {
                       {d.trang_thai_chuyen === 'DA_CHOT' ? 'Chuyến đã chốt' : 'Chuyến đã chạy'}
                     </span>
                   ) : (
-                    SUA_DUOC.includes(d.trang_thai) && (
+                    SUA_DUOC.includes(d.trang_thai) &&
+                    !d.chieu_tra && ( // đơn trả không sửa / hủy (BR-90)
                       <>
                         <button className="phu" onClick={() => setDangSua(d)}>
                           Sửa
@@ -687,7 +692,7 @@ function DonThatBaiCanXuLy({
       await traHangDon(d.id)
       onXong(`Đơn ${d.ma_don} đổi chiều trả về kho ${d.ten_kho_lay}, đang chờ ghép.`)
     } catch (e) {
-      setLoi(e instanceof LoiApi ? kemMaBr(e.message, e.ma) : 'Không lưu được, vui lòng thử lại')
+      setLoi(e instanceof LoiApi ? e.message : 'Không lưu được, vui lòng thử lại')
       setCanTuyenVe(
         e instanceof LoiApi &&
           (e.chiTiet as { goi_y?: string }[]).some((c) => c.goi_y === 'TAO_TUYEN_VE'),
@@ -708,7 +713,7 @@ function DonThatBaiCanXuLy({
       await khoVanTuChoi(d.id, lyDo.trim())
       onXong(`Đã ghi kho vẫn từ chối đơn ${d.ma_don}.`)
     } catch (e) {
-      setLoi(e instanceof LoiApi ? kemMaBr(e.message, e.ma) : 'Không lưu được, vui lòng thử lại')
+      setLoi(e instanceof LoiApi ? e.message : 'Không lưu được, vui lòng thử lại')
     } finally {
       setDangGui(false)
     }
@@ -789,6 +794,9 @@ function DonThatBaiCanXuLy({
                               <button
                                 className="phu"
                                 disabled={dangGui || datNguong}
+                                title={
+                                  datNguong ? `Đạt ${d.nguong} lần giao không được (BR-37)` : ''
+                                }
                                 onClick={() => setNhanLai(d)}
                               >
                                 Kho nhận lại
@@ -796,6 +804,9 @@ function DonThatBaiCanXuLy({
                               <button
                                 className="phu"
                                 disabled={dangGui || datNguong}
+                                title={
+                                  datNguong ? `Đạt ${d.nguong} lần giao không được (BR-37)` : ''
+                                }
                                 onClick={() => vanTuChoi(d)}
                               >
                                 Kho vẫn từ chối
@@ -897,9 +908,7 @@ function FormKhoNhanLai({
         }),
       )
     } catch (err) {
-      setLoi(
-        err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
-      )
+      setLoi(err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại')
     } finally {
       setDangGui(false)
     }

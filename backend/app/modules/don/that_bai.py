@@ -191,7 +191,9 @@ def kho_nhan_lai(
     duoi = [luu_tru.kiem_anh(a) for a in anh]
     if chu_ky is not None and luu_tru.kiem_anh(chu_ky) != ".png":
         raise LoiNghiepVu("ANH_SAI_LOAI", "Chữ ký phải là ảnh PNG", 400)
-    c = db.get(Chuyen, g.chuyen_id)
+    # Review #138: khóa chuyến như quyết toán (FOR UPDATE): hai việc cùng lúc thì việc sau thấy kết quả việc trước,
+    # đơn không lọt cả số khóa sổ lẫn doanh thu ghi sau
+    c = db.get(Chuyen, g.chuyen_id, with_for_update=True, populate_existing=True)
     da_ghi: list[str] = []
     try:
         # Bằng chứng giao lưu như một lượt giao của chuyến đã chở tới (công nợ đọc ảnh, chữ ký từ đây);

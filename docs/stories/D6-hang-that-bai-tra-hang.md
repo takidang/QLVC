@@ -39,6 +39,12 @@ Kho nhận từ chối hàng (hư, thiếu, sai) thì tài xế báo giao không
 - Giao diện: form "Giao không được" của tài xế (tình trạng, người ký giữ, ô ký – tách `KyTen` dùng chung); khối Đơn thất bại của Điều phối (Hàng ở đâu, số lần, Kho nhận lại, Kho vẫn từ chối, Giao lại với kho giữ khóa sẵn, Trả hàng + liên kết "Tạo tuyến về"); Quyết toán hiện dòng ghi sau, lãi hiển thị. Seed demo gửi đủ trường ký giữ.
 - Test cũ viết lại theo 0.6: UC-20 AC6 (ghép hết hiệu lực, có chữ ký kho), UC-22 (fixture ghi kho giữ; trả hàng → `CHO_GHEP` đổi chiều; thêm ca kho giữ cố định), UC-19 AC10/AC12 (danh mục 17 lý do), helper D3 / e2e gửi trường ký giữ.
 - AC8/AC9 dùng dữ liệu C01 của UC-24 (Đ2 1.440.000 + Đ4 800.000 giao, Đ1 2.997.000 bị từ chối; lãi khóa 590.000) thay số K13 (3.140.000 / 1.190.000 / 4.187.000): cùng quy tắc, số khác vì đơn khác. Lãi hiển thị = 590.000 + 2.997.000.
+- Sửa theo review #138 (Tài):
+  - Migration `c4e9a2b6d815` (file dùng chung): `ghep.nut_lay_id`, `nut_giao_id` chép lúc ghép (`service.ghep_moi`; sửa đơn UC-10 cập nhật ghép hiệu lực). Ghép đã đóng dựng lịch trình từ hai cột này (`chang_da_dong`), nên giao không được hay trả hàng không viết lại lịch trình chuyến đã chở. Dữ liệu cũ: ghép đầu của đơn lấy ở kho gửi, ghép sau ở kho giữ; ghép trước khi đổi chiều giao ở `nut_giao_goc_id`.
+  - `cuoc_doanh_thu` (`domain/cuoc.py`): đơn trả tính 0 vào lãi dự kiến, kiểm lãi âm khi chốt (BR-52), cước thêm (D3), doanh thu theo dõi chuyến và doanh thu dự kiến ở Tổng quan.
+  - Quyết toán: đơn ghi sau vẫn tính như thất bại trong "lãi dự kiến lúc chốt" và lý do chênh lệch (đúng như lúc khóa sổ).
+  - `kho_nhan_lai` khóa dòng chuyến (FOR UPDATE) như quyết toán. Không có test tự động cho hai việc chạy cùng lúc.
+  - Danh sách đơn: đơn trả hiện "kho giữ (kho giữ) → kho gửi · trả hàng", hạn "không hạn", không có Sửa / Hủy; API trả `ten_kho_lay` = kho giữ cho đơn trả. Lỗi không còn lặp mã BR; ô ký của form giao không được ghi "Người của kho ký tên"; Tổng quan ghi phần doanh thu ghi sau dưới Doanh thu; nút Kho nhận lại / Kho vẫn từ chối có chú thích BR-37 khi đủ ngưỡng.
 
 ## Truy vết và kết quả
 

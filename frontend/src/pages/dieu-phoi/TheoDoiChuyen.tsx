@@ -8,7 +8,7 @@ import {
 } from '../../api/chuyen'
 import ChonTep from '../../ChonTep'
 import { nenAnh } from '../../nenAnh'
-import { kemMaBr, LoiApi } from '../../api/goi'
+import { LoiApi } from '../../api/goi'
 import { danhSachNut, type Nut } from '../../api/tuyen'
 import { Nhan } from '../../nhan'
 import { useXacNhan } from '../../xacNhanKho'
@@ -185,9 +185,7 @@ function KetThucSuCo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet)
     try {
       onDoi(await ketThucSuCo(c.id, lyDo.trim(), km ? Number(km) : null, Number(noiDung)))
     } catch (err) {
-      setLoi(
-        err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
-      )
+      setLoi(err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại')
     } finally {
       setDangGui(false)
     }
@@ -276,7 +274,7 @@ function XacNhanHo({ c, onDoi }: { c: ChuyenChiTiet; onDoi: (c: ChuyenChiTiet) =
       onDoi(await chiTietChuyen(c.id))
     } catch (err) {
       setLoi(
-        err instanceof LoiApi ? kemMaBr(err.message, err.ma) : 'Không lưu được, vui lòng thử lại',
+        err instanceof LoiApi ? err.message : 'Không lưu được, vui lòng thử lại',
       )
     } finally {
       setDangGui(false)
