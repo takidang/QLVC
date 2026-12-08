@@ -113,6 +113,8 @@ def huy(db: Session, don_id: int, ly_do: str, nguoi: NguoiDung) -> dict:
     d, khoa_chuyen = _khoa(db, don_id, "BR-34", "hủy")
     if d.chieu_tra:  # D6 BR-90: hàng của khách đang trên đường về, phải trả tới kho gửi
         raise LoiNghiepVu("BR-90", f"Đơn {d.ma_don} là đơn trả hàng, không hủy được", 422)
+    if that_bai.da_lay(db, d.id):  # BR-34: hàng đã giao lại sau khi lấy vẫn nằm ở kho của công ty
+        raise LoiNghiepVu("BR-34", f"Đơn {d.ma_don} đã lấy hàng, không hủy được", 422)
     if khoa_chuyen:
         # Đang ghép: gỡ khỏi chuyến trước (BR-34), lịch trình tính lại như gỡ ở UC-13
         c, xe, _ = khoa_chuyen

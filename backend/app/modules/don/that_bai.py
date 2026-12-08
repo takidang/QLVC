@@ -106,6 +106,8 @@ def ghep_lai(db: Session, don_id: int, vao: GhepLaiVao, nguoi: NguoiDung) -> dic
         nut = db.get(Nut, nut_id)
         if nut is None:
             raise LoiNghiepVu("KHONG_TIM_THAY", f"Không tìm thấy kho {nut_id}", 404)
+        if nut.id == d.nut_giao_id:  # BR-89: hàng đã ở kho nhận, không chuyến nào chở tiếp được
+            raise LoiNghiepVu("BR-89", f"Hàng đơn {d.ma_don} đang ở kho nhận: dùng Kho nhận lại hoặc Trả hàng", 422)
         d.nut_giu_id = nut.id  # kho giữ thay kho gửi khi ghép (BR-69)
         ly_do = f"Ghép lại, giữ hàng tại kho {nut.ten}"
     elif vao.nut_giu_id is not None:
