@@ -28,6 +28,7 @@ export type Tuyen = {
   dm_cau_duong: number
   dm_boc_xep: number
   dm_luong_tai_xe: number
+  dm_luong_phu_xe: number // D5 BR-106: chỉ Quản lý sửa
   trang_thai: 'HOAT_DONG' | 'NGUNG'
   tuyen_ve_id?: number | null
   nut: (NutTuyenVao & { thu_tu: number; ten: string; tinh: string })[]
@@ -38,7 +39,7 @@ export type Tuyen = {
 export type TuyenVao = Pick<
   Tuyen,
   'ma' | 'ten' | 'dm_dau' | 'dm_cau_duong' | 'dm_boc_xep' | 'dm_luong_tai_xe'
-> & { nut: NutTuyenVao[] }
+> & { nut: NutTuyenVao[]; dm_luong_phu_xe?: number }
 
 export const danhSachNut = (loc: { tim?: string; trang?: number; so_dong?: number }) =>
   goi<DanhSach<Nut>>(`/api/nut?${query(loc)}`)

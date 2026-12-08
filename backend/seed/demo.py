@@ -103,6 +103,16 @@ TAI_XE = [
     ("taixe04", "Phạm Thị Hoa"),
     ("taixe05", "Đặng Hữu Nam"),
 ]
+# D5 (BR-104): phụ xe không tài khoản; chuyến trên 4 giờ lái phải có phụ xe (BR-103)
+PHU_XE = [
+    ("PX01", "Võ Văn Dũng"),
+    ("PX02", "Huỳnh Tấn Lộc"),
+    ("PX03", "Ngô Minh Tâm"),
+    ("PX04", "Bùi Văn Sang"),
+    ("PX05", "Lý Thành Đạt"),
+    ("PX06", "Mai Văn Phát"),
+]
+LUONG_PHU_XE = 300000  # BR-106, mỗi chuyến
 KHACH = [
     ("Cty TNHH Gia Dụng Phương Nam", "0901116789"),
     ("Cty CP Nông Sản Miền Tây", "0902227890"),
@@ -153,7 +163,7 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
     da_co_gia: set[tuple[str, str]] = set()
     for ma, ten, diem, dau, cau, boc, luong in TUYEN:
         _kiem(
-            dp.post(
+            ql.post(  # Quản lý: lương phụ xe chỉ Quản lý nhập (BR-106)
                 "/api/tuyen",
                 json={
                     "ma": ma,
@@ -162,6 +172,7 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                     "dm_cau_duong": cau,
                     "dm_boc_xep": boc,
                     "dm_luong_tai_xe": luong,
+                    "dm_luong_phu_xe": LUONG_PHU_XE,
                     "nut": [
                         {"nut_id": nut[n], "phut_tu_diem_dau": p, "km_tu_diem_dau": k, "la_diem_nghi": False}
                         for n, p, k in diem
@@ -220,6 +231,24 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
             )
     for ten, sdt in KHACH:
         _kiem(dp.post("/api/khach-hang", json={"ten": ten, "sdt": sdt, "dia_chi": f"{ten}, TP.HCM"}))
+    tao_phu_xe(dp, nut["TP.HCM"], hom_nay)
+
+
+def tao_phu_xe(dp: TestClient, kho_goc: int, hom_nay: date) -> None:
+    """D5: phụ xe ở TP.HCM; CSDL demo cũ chưa có thì doc_danh_muc gọi lại."""
+    co = {p["ma"] for p in _kiem(dp.get("/api/phu-xe?so_dong=100"))["du_lieu"]}
+    for i, (ma, ho_ten) in enumerate(PHU_XE):
+        if ma in co:
+            continue
+        vao = {
+            "ma": ma,
+            "ho_ten": ho_ten,
+            "sdt": f"09130000{i:02d}",
+            "cccd": f"0790900000{i:02d}",
+            "ngay_vao_lam": (hom_nay - timedelta(days=365)).isoformat(),
+            "kho_goc_id": kho_goc,
+        }
+        _kiem(dp.post("/api/phu-xe", json=vao))
 
 
 def doc_danh_muc(dp: TestClient) -> DanhMuc:
@@ -231,6 +260,8 @@ def doc_danh_muc(dp: TestClient) -> DanhMuc:
             ten_ve = " – ".join(reversed(ten.split(" – ")))
             _kiem(dp.post(f"/api/tuyen/{tuyen[ma]['id']}/tuyen-ve", json={"ma": f"{ma}-V", "ten": ten_ve}))
     tuyen = {t["ma"]: t for t in _kiem(dp.get("/api/tuyen?so_dong=100"))["du_lieu"]}
+    if "TP.HCM" in nut:
+        tao_phu_xe(dp, nut["TP.HCM"], date.today())
     xe = [x for x in _kiem(dp.get("/api/xe?so_dong=100"))["du_lieu"] if x["bien_so"] in dict(XE)]
     tx = {t["ten_dang_nhap"]: t for t in _kiem(dp.get("/api/tai-xe?so_dong=100"))["du_lieu"]}
     sdt_khach = {sdt for _, sdt in KHACH}
@@ -246,6 +277,14 @@ def doc_danh_muc(dp: TestClient) -> DanhMuc:
 
 
 # ---------- Một chuyến ----------
+
+
+def _gan_phu_xe(dp: TestClient, cid: int) -> None:
+    """D5: gán phụ xe khả dụng đầu tiên (người cũ được gợi ý đứng trước, BR-105); hết người thì chuyến gần vẫn chốt
+    được (BR-103), chuyến xa báo lỗi khi chốt."""
+    ds = [p for p in _kiem(dp.get(f"/api/chuyen/{cid}/phu-xe-kha-dung")) if p["kha_dung"]]
+    if ds:
+        _kiem(dp.put(f"/api/chuyen/{cid}/phu-xe", json={"phu_xe_id": ds[0]["id"]}))
 
 
 @dataclass
@@ -335,6 +374,7 @@ def chay(m: dict, dm: DanhMuc, ngay: date, kb: KichBan, so: list[int]) -> int:
         return cid
     if kb.den == "LAP":
         return cid
+    _gan_phu_xe(dp, cid)
     _kiem(dp.post(f"/api/chuyen/{cid}/chot", json={"xac_nhan_chay_rong": True, "xac_nhan_lai_am": True}))
     _kiem(
         kt.post(f"/api/chuyen/{cid}/tam-ung", json={"so_tien": _tam_ung(dm.tuyen[kb.tuyen]), "hinh_thuc": "TIEN_MAT"})
@@ -460,8 +500,9 @@ def ve_tp_hcm(m: dict, dm: DanhMuc, ngay: date) -> None:
     có lý do; story dữ liệu demo sau đợt 1 thay bằng chuyến về thật. Chuyến sớm nhất trong ngày lúc 02:00
     (chạy lệnh lúc 7:00, chuyến T−5h), chuyến muộn của ngày trước đã xong."""
     dong_ho.dat(luc(ngay, 115))
-    ly_do = "Dữ liệu demo: xe, tài xế về TP.HCM qua đêm"
-    for doi_tuong, ds in (("XE", dm.xe), ("TAI_XE", dm.tai_xe)):
+    ly_do = "Dữ liệu demo: xe, tài xế, phụ xe về TP.HCM qua đêm"
+    phu_xe = _kiem(m["dp"].get("/api/phu-xe?so_dong=100&trang_thai=HOAT_DONG"))["du_lieu"]
+    for doi_tuong, ds in (("XE", dm.xe), ("TAI_XE", dm.tai_xe), ("PHU_XE", phu_xe)):
         for x in ds:
             vao = {"doi_tuong": doi_tuong, "doi_tuong_id": x["id"], "nut_id": dm.nut["TP.HCM"], "ly_do": ly_do}
             _kiem(m["dp"].post("/api/vi-tri/chinh", json=vao))

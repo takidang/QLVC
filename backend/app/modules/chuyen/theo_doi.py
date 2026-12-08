@@ -213,11 +213,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     for p in ct["lich_trinh"]:
         p |= td["diem"].get((p["don_id"], p["viec"]), {})
     # Định mức, lương lấy như lãi dự kiến: đã chốt thì số đã chốt, đang lập thì theo tuyến (BR-52, 71)
-    if c.dm_dau_chot is not None:
-        dm, luong = c.dm_dau_chot + c.dm_cau_duong_chot + c.dm_boc_xep_chot, c.luong_tai_xe_chot
-    else:
-        t = service.ngu_canh(db, c).tuyen
-        dm, luong = (t.dm_dau + t.dm_cau_duong + t.dm_boc_xep, t.dm_luong_tai_xe) if t else (0, 0)
+    dm, luong = service.dinh_muc_luong(c, service.ngu_canh(db, c).tuyen)
     tam_ung = db.scalar(
         select(func.coalesce(func.sum(TamUng.so_tien), 0)).where(
             TamUng.chuyen_id == c.id, TamUng.trang_thai == "HIEU_LUC"

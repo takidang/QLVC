@@ -9,7 +9,7 @@ from app import luu_tru
 from app.domain.chuyen import TaiXeXet, XeXet, xet_tai_xe, xet_xe
 from app.domain.lich_trinh import lich_trinh, tren_tuyen
 from app.loi import LoiNghiepVu
-from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, TaiXe, Tep, Xe
+from app.models import Chuyen, DonHang, Ghep, LichSuTrangThai, LuotQuet, NguoiDung, PhuXe, TaiXe, Tep, Xe
 from app.modules.chuyen import diem_dung, nhan_nghi, vi_tri
 from app.modules.chuyen.service import don_ghep, ngu_canh, ra_chuyen, truy_van_chuyen, tu_choi_dang_cho, xet_bat_dau
 from app.modules.danh_muc.cau_hinh import service as cau_hinh
@@ -116,7 +116,14 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
         "diem_dung": diem_dung.ra_diem(db, c),
         "tu_choi_cho": tu_choi_dang_cho(db, c.id) is not None,  # BR-87: đã gửi, chờ Điều phối
         "tai_hien_tai": diem_dung.tai_hien_tai(db, c) if c.trang_thai == "DANG_CHAY" else None,
+        **_phu_xe(db, c),
     }
+
+
+def _phu_xe(db: Session, c: Chuyen) -> dict:
+    """D5: phụ xe đi cùng; rời giữa đường (BR-107) thì không hiện nữa."""
+    px = db.get(PhuXe, c.phu_xe_id) if c.phu_xe_id is not None and c.phu_xe_roi_luc is None else None
+    return {"ten_phu_xe": px.ho_ten if px else None, "sdt_phu_xe": px.sdt if px else None}
 
 
 # ---------- UC-18: bắt đầu / kết thúc chuyến ----------

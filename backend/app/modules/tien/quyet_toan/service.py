@@ -21,6 +21,7 @@ from app.models import (
     LichSuTrangThai,
     NguoiDung,
     NhatKyTien,
+    PhuXe,
     QuyetToan,
     TaiXe,
     TamUng,
@@ -149,7 +150,7 @@ def _don(db: Session, chuyen_id: int, ket_qua: str) -> list[dict]:
     return [{"id": i, "ma_don": m, "ten_khach": k, "cuoc": cuoc} for i, m, k, cuoc in dong]
 
 
-def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None) -> dict:
+def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None, luong_px_tay: int | None = None) -> dict:
     """Mọi con số của quyết toán; dùng cho cả xem (GET) và khóa sổ (POST) để hai bên luôn khớp."""
     xe, tuyen = db.get(Xe, c.xe_id), db.get(Tuyen, c.tuyen_id)
     ten_tai_xe = db.scalar(
@@ -187,9 +188,12 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None) -> dict:
             )
         )
     )
+    # D5 BR-106: lương phụ xe đã chốt; phụ xe rời giữa đường thì Kế toán nhập tay (BR-107)
+    luong_px_chot = (c.luong_phu_xe_chot or 0) if c.phu_xe_id is not None else 0
+    luong_px = luong_px_tay if luong_px_tay is not None else luong_px_chot
     chenh = tam_ung - tong_chi  # BR-55: dương tài xế nộp lại, âm công ty trả thêm
-    lai = doanh_thu - tong_chi - luong  # BR-51
-    lai_du_kien = doanh_thu + sum(d["cuoc"] for d in don_that_bai) - dinh_muc - luong_chot
+    lai = doanh_thu - tong_chi - luong - luong_px  # BR-51
+    lai_du_kien = doanh_thu + sum(d["cuoc"] for d in don_that_bai) - dinh_muc - luong_chot - luong_px_chot
 
     ly_do_lech = [{"mo_ta": f"Đơn {d['ma_don']} giao thất bại", "so_tien": -d["cuoc"]} for d in don_that_bai]
     for x in theo_loai:
@@ -203,6 +207,9 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None) -> dict:
             )
     if luong != luong_chot:
         ly_do_lech.append({"mo_ta": "Lương nhập tay khác lương đã chốt", "so_tien": luong_chot - luong})
+    if luong_px != luong_px_chot:
+        ly_do_lech.append({"mo_ta": "Lương phụ xe nhập tay khác đã chốt", "so_tien": luong_px_chot - luong_px})
+    px = db.get(PhuXe, c.phu_xe_id) if c.phu_xe_id is not None else None
 
     return {
         "chuyen_id": c.id,
@@ -227,6 +234,10 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None) -> dict:
         "luong_chot": luong_chot,
         "luong_tai_xe": luong,
         "can_luong_tay": c.ket_thuc_bat_thuong,
+        "ten_phu_xe": px.ho_ten if px else None,
+        "luong_phu_xe_chot": luong_px_chot,
+        "luong_phu_xe": luong_px,
+        "can_luong_phu_xe_tay": c.phu_xe_roi_luc is not None,
         "tong_tam_ung_hieu_luc": tam_ung,
         "chenh_lech_tam_ung": chenh,
         "xu_ly_goi_y": "TAI_XE_DA_NOP" if chenh > 0 else "CONG_TY_DA_TRA" if chenh < 0 else "KHONG_CHENH",
@@ -243,9 +254,15 @@ def bang(db: Session, chuyen_id: int) -> dict:
     if c.trang_thai not in XEM_DUOC:
         raise LoiNghiepVu("BR-55", f"Chuyến {c.ma_chuyen} chưa hoàn thành, chưa có bảng quyết toán", 409)
     qt = db.scalar(select(QuyetToan).where(QuyetToan.chuyen_id == c.id))
-    ra = _tinh(db, c, qt.luong_tai_xe if qt and qt.ly_do_luong_tay else None)
+    ra = _tinh(
+        db,
+        c,
+        qt.luong_tai_xe if qt and qt.ly_do_luong_tay else None,
+        qt.luong_phu_xe if qt and qt.ly_do_luong_phu_xe_tay else None,
+    )
     ra |= {
         "ly_do_luong_tay": qt.ly_do_luong_tay if qt else None,
+        "ly_do_luong_phu_xe_tay": qt.ly_do_luong_phu_xe_tay if qt else None,
         "xu_ly_chenh_lech": qt.xu_ly_chenh_lech if qt else None,
         "hinh_thuc": qt.hinh_thuc if qt else None,
         "luc_xu_ly": qt.luc_xu_ly if qt else None,
@@ -279,7 +296,14 @@ def quyet_toan(db: Session, chuyen_id: int, vao, nd: NguoiDung) -> dict:
     else:  # chuyến bình thường: bỏ qua lương tay, dùng lương đã chốt (api.md 3.3)
         luong_tay, ly_do_luong = None, None
 
-    t = _tinh(db, c, luong_tay)
+    if c.phu_xe_roi_luc is not None:  # D5 BR-107: phụ xe rời giữa đường
+        if vao.luong_phu_xe_tay is None or not vao.ly_do_luong_phu_xe_tay:
+            raise LoiNghiepVu("BR-107", "Phụ xe rời chuyến giữa đường: cần nhập lương phụ xe thực trả và lý do", 422)
+        luong_px_tay, ly_do_px = vao.luong_phu_xe_tay, vao.ly_do_luong_phu_xe_tay
+    else:
+        luong_px_tay, ly_do_px = None, None
+
+    t = _tinh(db, c, luong_tay, luong_px_tay)
     chenh, can = t["chenh_lech_tam_ung"], t["xu_ly_goi_y"]
     if vao.xu_ly_chenh_lech != can:
         raise LoiNghiepVu(
@@ -305,6 +329,8 @@ def quyet_toan(db: Session, chuyen_id: int, vao, nd: NguoiDung) -> dict:
         tong_chi=t["tong_chi"],
         luong_tai_xe=t["luong_tai_xe"],
         ly_do_luong_tay=ly_do_luong,
+        luong_phu_xe=t["luong_phu_xe"],
+        ly_do_luong_phu_xe_tay=ly_do_px,
         lai=t["lai"],
         chenh_lech_tam_ung=chenh,
         xu_ly_chenh_lech=can,
@@ -316,7 +342,7 @@ def quyet_toan(db: Session, chuyen_id: int, vao, nd: NguoiDung) -> dict:
     db.flush()
     db.add(LichSuTrangThai(doi_tuong="CHUYEN", doi_tuong_id=c.id, tu=c.trang_thai, sang="DA_QUYET_TOAN", nguoi=nd.id))
     c.trang_thai = "DA_QUYET_TOAN"  # BR-29: từ đây mọi lượt ghi tiền của chuyến trả 409
-    so = {k: t[k] for k in ("doanh_thu", "tong_chi", "luong_tai_xe", "lai", "chenh_lech_tam_ung")}
+    so = {k: t[k] for k in ("doanh_thu", "tong_chi", "luong_tai_xe", "luong_phu_xe", "lai", "chenh_lech_tam_ung")}
     _nhat_ky(
         db,
         "quyet_toan",
@@ -329,5 +355,7 @@ def quyet_toan(db: Session, chuyen_id: int, vao, nd: NguoiDung) -> dict:
     )
     if luong_tay is not None:
         _nhat_ky(db, "chuyen", c.id, "LUONG_TAY", str(t["luong_chot"]), str(luong_tay), ly_do_luong, nd)
+    if luong_px_tay is not None:
+        _nhat_ky(db, "chuyen", c.id, "LUONG_PHU_XE_TAY", str(t["luong_phu_xe_chot"]), str(luong_px_tay), ly_do_px, nd)
     db.commit()
     return so | {"chuyen_id": c.id, "tong_tam_ung_hieu_luc": t["tong_tam_ung_hieu_luc"], "xu_ly_chenh_lech": can}

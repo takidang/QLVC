@@ -54,6 +54,8 @@ export type ChuyenCuaToiChiTiet = ChuyenCuaToi & {
   diem_dung: DiemDung[]
   tai_hien_tai: TaiHienTai | null
   tu_choi_cho: boolean // D4 BR-87: đã gửi từ chối, chờ Điều phối
+  ten_phu_xe?: string | null // D5: phụ xe đi cùng
+  sdt_phu_xe?: string | null
 }
 
 export const chuyenCuaToi = (loc: { nhom: NhomChuyen; trang?: number; so_dong?: number }) =>

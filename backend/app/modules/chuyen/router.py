@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.phu_thuoc import can_vai_tro
 from app.db import get_db
 from app.models import Chuyen, NguoiDung
-from app.modules.chuyen import nhan_nghi, service, them_don, theo_doi
+from app.modules.chuyen import nhan_nghi, phu_xe, service, them_don, theo_doi
 from app.modules.chuyen.schemas import (
     ChotVao,
     ChuyenChiTiet,
@@ -17,12 +17,15 @@ from app.modules.chuyen.schemas import (
     ChuyenVao,
     DieuXeVao,
     DongSuCoVao,
+    GanPhuXeVao,
     GhepVao,
     GoDonThemVao,
     GoiYThem,
     HuyVao,
     KetThucSuCoVao,
     PhanCongVao,
+    PhuXeKhaDung,
+    PhuXeRoiVao,
     SuaGioLaiVao,
     SuCoRa,
     TaiXeKhaDung,
@@ -202,6 +205,24 @@ def xac_nhan_tu_choi(chuyen_id: int, vao: XacNhanTuChoiVao, db: Db, nd: Annotate
 @router.post("/{chuyen_id}/tu-choi/bac", response_model=ChuyenChiTiet)
 def bac_tu_choi(chuyen_id: int, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
     return nhan_nghi.bac_tu_choi(db, chuyen_id, nd)
+
+
+@router.get("/{chuyen_id}/phu-xe-kha-dung", response_model=list[PhuXeKhaDung], dependencies=[Depends(DIEU_PHOI)])
+def phu_xe_kha_dung(chuyen_id: int, db: Db):
+    """D5 BR-105: phụ xe kèm lý do loại; người cũ vừa xong ở kho đầu được gợi ý."""
+    return phu_xe.kha_dung(db, chuyen_id)
+
+
+@router.put("/{chuyen_id}/phu-xe", response_model=ChuyenChiTiet, dependencies=[Depends(DIEU_PHOI)])
+def gan_phu_xe(chuyen_id: int, vao: GanPhuXeVao, db: Db):
+    """D5 BR-105, 107: gán / đổi / bỏ phụ xe khi chuyến chưa chạy."""
+    return phu_xe.gan(db, chuyen_id, vao.phu_xe_id)
+
+
+@router.post("/{chuyen_id}/phu-xe/roi", response_model=ChuyenChiTiet)
+def phu_xe_roi(chuyen_id: int, vao: PhuXeRoiVao, db: Db, nd: Annotated[NguoiDung, Depends(DIEU_PHOI)]):
+    """D5 BR-107: phụ xe nghỉ giữa đường, xe chạy tiếp không phụ xe."""
+    return phu_xe.roi_chuyen(db, chuyen_id, vao.nut_id, vao.ly_do, nd)
 
 
 # Sự cố do tài xế báo ở UC-33 (Kiệt); Điều phối đóng ở UC-32. Đặt trong module chuyến, không tạo module su_co

@@ -36,6 +36,8 @@ class QuyetToanVao(BaseModel):
     luc_xu_ly: AwareDatetime | None = None
     luong_tay: LuongTay | None = None
     ly_do_luong_tay: LyDo | None = None
+    luong_phu_xe_tay: LuongTay | None = None  # D5 BR-107: phụ xe rời giữa đường
+    ly_do_luong_phu_xe_tay: LyDo | None = None
 
 
 class KhoanChiRa(BaseModel):
@@ -93,6 +95,11 @@ class BangQuyetToan(BaseModel):
     luong_tai_xe: int
     can_luong_tay: bool
     ly_do_luong_tay: str | None
+    ten_phu_xe: str | None = None  # D5
+    luong_phu_xe_chot: int = 0
+    luong_phu_xe: int = 0
+    can_luong_phu_xe_tay: bool = False  # BR-107
+    ly_do_luong_phu_xe_tay: str | None = None
     tong_tam_ung_hieu_luc: int
     chenh_lech_tam_ung: int
     xu_ly_goi_y: XuLyChenhLech
@@ -110,6 +117,7 @@ class QuyetToanRa(BaseModel):
     doanh_thu: int
     tong_chi: int
     luong_tai_xe: int
+    luong_phu_xe: int = 0
     lai: int
     tong_tam_ung_hieu_luc: int
     chenh_lech_tam_ung: int

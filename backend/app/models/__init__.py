@@ -1,7 +1,20 @@
 """Toàn bộ bảng theo ERD 0.5 (docs/so-do.md mục 5–7). Import ở đây để Alembic thấy đủ."""
 
 from app.models.base import Base
-from app.models.danh_muc import Bai, BangGia, CauHinh, KhachHang, LyDo, NguoiDung, Nut, TaiXe, Tuyen, TuyenNut, Xe
+from app.models.danh_muc import (
+    Bai,
+    BangGia,
+    CauHinh,
+    KhachHang,
+    LyDo,
+    NguoiDung,
+    Nut,
+    PhuXe,
+    TaiXe,
+    Tuyen,
+    TuyenNut,
+    Xe,
+)
 from app.models.tien import ChiPhi, ChiPhiCoDinhXe, LichSuTrangThai, NhatKyTien, PhaiThu, PhieuThu, QuyetToan, TamUng
 from app.models.van_hanh import (
     Chuyen,
@@ -24,6 +37,7 @@ __all__ = [
     "LyDo",
     "NguoiDung",
     "Nut",
+    "PhuXe",
     "TaiXe",
     "Tuyen",
     "TuyenNut",

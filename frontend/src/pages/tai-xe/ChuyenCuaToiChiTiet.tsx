@@ -152,6 +152,11 @@ export default function ChuyenCuaToiChiTiet() {
                 {c.luong_tai_xe_chot !== null &&
                   ` · Lương chuyến ${c.luong_tai_xe_chot.toLocaleString('vi-VN')} đ`}
               </div>
+              {c.ten_phu_xe && (
+                <div className="mo-chu">
+                  Phụ xe {c.ten_phu_xe} · <a href={`tel:${c.sdt_phu_xe}`}>{c.sdt_phu_xe}</a>
+                </div>
+              )}
             </div>
             {c.lich_trinh.length > 0 && (
               <div>

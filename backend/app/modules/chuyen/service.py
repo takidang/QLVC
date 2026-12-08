@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from fractions import Fraction
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ from app.models import (
     LichSuTrangThai,
     NguoiDung,
     Nut,
+    PhuXe,
     TaiXe,
     TamUng,
     TuChoiChuyen,
@@ -181,6 +182,7 @@ def _lich(
             func.greatest(Chuyen.ket_thuc_du_kien, func.coalesce(Chuyen.ket_thuc_thuc_te, Chuyen.ket_thuc_du_kien))
             > tu,
             Chuyen.id != (bo or 0),
+            vi_tri.con_tren_chuyen() if cot.key == "phu_xe_id" else true(),
         )
     ).all()
     b = vi_tri.bai(db)
@@ -747,10 +749,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
     kg, m3 = tai_lon_nhat(dg, nc.thu_tu)  # tải lớn nhất theo đoạn (BR-01, 02)
     t = nc.tuyen
     # Khi LAP lấy định mức, lương từ tuyến; từ khi chốt lấy số đã chốt (BR-71)
-    if c.dm_dau_chot is not None:
-        dinh_muc, luong = c.dm_dau_chot + c.dm_cau_duong_chot + c.dm_boc_xep_chot, c.luong_tai_xe_chot
-    else:
-        dinh_muc, luong = t.dm_dau + t.dm_cau_duong + t.dm_boc_xep, t.dm_luong_tai_xe
+    dinh_muc, luong = dinh_muc_luong(c, t)
     lai = lai_du_kien([d.cuoc_tinh for d in don], dinh_muc, luong)
     nut_tuyen = select(Nut.id, Nut.lat, Nut.lng).where(Nut.id.in_(nc.ten_nut))
     toa_do = {n: (lat, lng) for n, lat, lng in db.execute(nut_tuyen)}
@@ -785,6 +784,39 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         "gio_lai_that": gio_lai_that(db, c),  # BR-83
         "tu_choi": tu_choi_dang_cho(db, c.id),  # BR-87
         "don_cho_chieu_ve": don_cho_chieu_ve(db, c) if c.trang_thai in ("LAP", "DA_CHOT") else None,  # BR-101
+        **_phu_xe_ra(db, c, t),
+    }
+
+
+def luong_phu_xe(c: Chuyen, t: Tuyen | None) -> int:
+    """BR-106: lương phụ xe – đã chốt thì số đã chốt, đang lập theo tuyến; không có phụ xe thì 0."""
+    if c.phu_xe_id is None:
+        return 0
+    if c.dm_dau_chot is not None:
+        return c.luong_phu_xe_chot or 0
+    return t.dm_luong_phu_xe if t else 0
+
+
+def dinh_muc_luong(c: Chuyen, t: Tuyen | None) -> tuple[int, int]:
+    """Định mức và lương (tài xế + phụ xe) như lãi dự kiến: đã chốt thì số đã chốt, đang lập theo tuyến (BR-52, 71,
+    106)."""
+    if c.dm_dau_chot is not None:
+        dm, luong = c.dm_dau_chot + c.dm_cau_duong_chot + c.dm_boc_xep_chot, c.luong_tai_xe_chot
+    else:
+        dm, luong = (t.dm_dau + t.dm_cau_duong + t.dm_boc_xep, t.dm_luong_tai_xe) if t else (0, 0)
+    return dm, luong + luong_phu_xe(c, t)
+
+
+def _phu_xe_ra(db: Session, c: Chuyen, t: Tuyen | None) -> dict:
+    from app.modules.chuyen import phu_xe
+
+    px = db.get(PhuXe, c.phu_xe_id) if c.phu_xe_id is not None else None
+    return {
+        "phu_xe_id": c.phu_xe_id,
+        "ten_phu_xe": px.ho_ten if px else None,
+        "phu_xe_roi_luc": c.phu_xe_roi_luc,
+        "luong_phu_xe": luong_phu_xe(c, t),
+        "nhac_phu_xe": phu_xe.nhac(db, c),  # BR-103, 108
     }
 
 
@@ -1097,23 +1129,29 @@ def chot(
     ten = db.get(NguoiDung, tx.nguoi_dung_id).ho_ten
     vp += _xet_xe(db, k, [xe], c.id)[xe.id] + _xet_tai_xe(db, k, [(tx, ten)], xe.ktt_toan_bo_kg, c.id)[tx.id]
     vp += _xet_noi(db, k, xe, tx, ten, c.id)  # đứt chuỗi thì không chốt được (BR-78)
+    from app.modules.chuyen import phu_xe  # D5: module phụ xe dùng hàm của service, nhập muộn tránh vòng
+
+    chan_px, nhac_px = phu_xe.xet_khi_chot(db, c, len(don))  # BR-103, 105, 108
+    vp += chan_px
     if vp:
         raise LoiNghiepVu("VI_PHAM_CHOT", "Chuyến vi phạm quy tắc, chưa chốt", chi_tiet=vp)
 
     t = nc.tuyen
     dm = _dinh_muc(db, c, bool(don))
+    luong_px = t.dm_luong_phu_xe if c.phu_xe_id is not None else None  # BR-106
     if don:  # chuyến rỗng luôn lãi âm, xác nhận chạy rỗng là đủ (quyết định UC-15 số 2)
-        lai = lai_du_kien([d.cuoc_tinh for d in don], dm.tong, t.dm_luong_tai_xe)
+        lai = lai_du_kien([d.cuoc_tinh for d in don], dm.tong, t.dm_luong_tai_xe + (luong_px or 0))
         if lai < 0 and not xac_nhan_lai_am:
             raise LoiNghiepVu("BR-52", f"Lãi dự kiến âm ({lai:,} đ)".replace(",", ".") + ", cần xác nhận")
 
     # Lưu định mức của chuyến theo đoạn chạy, lương và ETA kế hoạch từng điểm (BR-71, mục 2.1)
     c.dm_dau_chot, c.dm_cau_duong_chot, c.dm_boc_xep_chot = dm.dau, dm.cau_duong, dm.boc_xep
-    c.luong_tai_xe_chot, c.chay_rong = t.dm_luong_tai_xe, not don
+    c.luong_tai_xe_chot, c.luong_phu_xe_chot, c.chay_rong = t.dm_luong_tai_xe, luong_px, not don
     eta = {(d.don.id, d.viec): d.eta for d in diem}
     for g in ghep_hl:
         g.eta_lay_ke_hoach, g.eta_giao_ke_hoach = eta[g.don_hang_id, "LAY"], eta[g.don_hang_id, "GIAO"]
-    _doi_trang_thai_chuyen(db, c, "DA_CHOT", nguoi)
+    # BR-103: chuyến gần chốt không phụ xe thì ghi ai chốt kèm nhắc
+    _doi_trang_thai_chuyen(db, c, "DA_CHOT", nguoi, "Chốt chuyến gần không có phụ xe" if nhac_px else None)
     db.commit()
     return chi_tiet(db, c.id)
 
@@ -1163,7 +1201,7 @@ def mo_chot(db: Session, chuyen_id: int, nguoi: NguoiDung) -> dict:
     if _con_tam_ung(db, c.id):
         raise LoiNghiepVu("BR-24", "Chuyến còn tạm ứng chưa thu hồi, cần Kế toán thu hồi tạm ứng trước", 409)
     # Về LAP thì lãi dự kiến lấy lại từ tuyến; chốt lại lưu theo số mới (BR-52, 71; quyết định UC-15 số 4)
-    c.dm_dau_chot = c.dm_cau_duong_chot = c.dm_boc_xep_chot = c.luong_tai_xe_chot = None
+    c.dm_dau_chot = c.dm_cau_duong_chot = c.dm_boc_xep_chot = c.luong_tai_xe_chot = c.luong_phu_xe_chot = None
     c.chay_rong = False
     db.execute(
         update(Ghep).where(Ghep.chuyen_id == c.id, Ghep.hieu_luc).values(eta_lay_ke_hoach=None, eta_giao_ke_hoach=None)
