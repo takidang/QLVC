@@ -70,13 +70,15 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
 
     dong = db.execute(
         truy_van_don()
-        .add_columns(Ghep.eta_lay_ke_hoach, Ghep.eta_giao_ke_hoach)
+        .add_columns(Ghep.hieu_luc, Ghep.ket_qua, Ghep.eta_lay_ke_hoach, Ghep.eta_giao_ke_hoach)
         .join(Ghep, Ghep.don_hang_id == DonHang.id)
         .where(Ghep.chuyen_id == chuyen_id, _DON_CUA_CHUYEN)
         .order_by(DonHang.id)
     ).all()
     don = {d.id: d for d, *_ in dong}
     ten_khach = {d.id: k for d, k, *_ in dong}
+    # Ghép đã đóng: kết quả trên chính chuyến này, không theo đơn hiện tại (review #138: đơn có thể đã trả hàng)
+    ket_qua = {d.id: kq for d, *_, hl, kq, _, _ in dong if not hl and kq}
     # Giờ dự kiến: ETA kế hoạch lưu lúc chốt (BR-71); chưa lưu thì tính theo lịch trình hiện tại (quyết định số 4)
     eta_kh = {(d.id, "LAY"): lay for d, *_, lay, _ in dong} | {(d.id, "GIAO"): giao for d, *_, giao in dong}
     # Đơn đã quét lấy trong chính chuyến này: điểm Lấy của đơn giao thất bại vẫn là "Đã lấy" (góp ý #21).
@@ -110,7 +112,7 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "kg": d.kg,
             "m3": d.m3,
             "so_kien": d.so_kien,
-            "trang_thai_don": d.trang_thai,
+            "trang_thai_don": ket_qua.get(d.id, d.trang_thai),
             "da_lay": d.id in da_lay,
             "nguoi_lien_he": d.nguoi_lien_he_lay if lay else d.nguoi_nhan,
             "sdt": d.sdt_lay if lay else d.sdt_nhan,
