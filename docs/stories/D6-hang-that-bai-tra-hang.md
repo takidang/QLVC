@@ -1,6 +1,6 @@
 # D6: Hàng thất bại dỡ tại kho, giao lại, trả hàng bằng chuyến về, doanh thu (việc chung đợt 2, nghiệp vụ 0.6)
 
-- **Trạng thái:** Đã duyệt – 07/12/2026, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba"
+- **Trạng thái:** Hoàn thành – 08/12/2026, 10/10 AC đạt. PR #138 gộp `dev` 08/12; Tài review ba lần, thử giao diện 13 ca, chạy 1384 passed. Duyệt 07/12, Kiệt: "mình làm hết đi rồi để tài review lại test lại bằng tay và logic", chọn "Duyệt cả ba"
 - **Tác nhân:** Tài xế (báo giao không được, quét giao đơn trả), Điều phối (kho nhận lại, giao lại, trả hàng), Kế toán (quyết toán, doanh thu ghi sau)
 - **Đặc tả:** `docs/nghiep-vu.md` 0.6: nhóm D, E, L2 (BR-28, 36, 37, 40, 42, 50, 55, 69, 88, 89, 90, 113), kịch bản K13; UC-20, UC-22, UC-24
 - **Ca test:** `docs/ca-test-br-0.6.md`, cột Story = D6: TC6-BR28-01, BR36-01, BR37-01…03, BR40-01, BR42-01, BR50-01, BR55-01, BR69-01, BR88-01, BR89-01, 02, BR90-01…03, BR113-01…03; viết lại test cũ `test_uc20_*`, `test_uc22_*`, `test_uc10_*` (mục 3)
@@ -60,4 +60,4 @@ Kho nhận từ chối hàng (hư, thiếu, sai) thì tài xế báo giao không
 | D6-AC7 | API | `test_d6_ac7_khong_co_tuyen_ve`, `_hang_con_tren_xe`, `_tra_hang_doi_chieu`, `_tra_hang_doi_chieu_giao_ve_kho_gui` (quét → `TRA_HANG`, không phải thu, không hủy được) | Đạt | 07/12/2026 |
 | D6-AC8 | API | `test_d6_ac8_quyet_toan_khong_cho_don_that_bai` (số UC-24, xem ghi chú) | Đạt | 07/12/2026 |
 | D6-AC9 | API | `test_d6_ac9_ghi_sau_sau_quyet_toan`, `_ghi_sau_vao_thang_giao`, `_chua_quyet_toan_tinh_thang` | Đạt | 07/12/2026 |
-| D6-AC10 | UI | `docs/test-evidence/D6/du-lieu.md` ca a–m, chờ Tài thử và chụp ảnh | CHƯA KIỂM | |
+| D6-AC10 | UI | `docs/test-evidence/D6/du-lieu.md` ca a–m, Tài thử (ảnh 00–16) | Đạt: 13 ca đúng luồng; bản sửa review #138 (lịch trình chuyến cũ giữ nguyên, danh sách đơn trả, tổng quan gồm ghi sau, chuyến đi đủ cước và hiện đơn theo ghép) thử lại ảnh `kiem-lai-01…08` | 08/12/2026 |
