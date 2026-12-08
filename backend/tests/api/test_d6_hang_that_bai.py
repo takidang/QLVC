@@ -151,6 +151,7 @@ def test_d6_lich_trinh_chuyen_cu_giu_nguyen(client, db, gh, dang_nhap_voi):
     dang_nhap_voi("DIEU_PHOI")
     truoc = viec_d1()
     assert truoc == [("GIAO", "Cần Thơ"), ("LAY", "TP.HCM")]
+    lai_truoc = client.get(url).json()["lai_du_kien"]
     dang_nhap(client)
     assert bao_giao_khong_duoc(client).status_code == 200
     dang_nhap_voi("DIEU_PHOI")
@@ -160,6 +161,18 @@ def test_d6_lich_trinh_chuyen_cu_giu_nguyen(client, db, gh, dang_nhap_voi):
     db.commit()
     assert tra_hang(client, gh["d1"].id).status_code == 200
     assert viec_d1() == truoc  # không thành "Giao ở TP.HCM"
+    ct = client.get(url).json()
+    assert ct["lai_du_kien"] == lai_truoc  # chuyến đi vẫn tính cước Đ1 (chỉ lần chở về mới 0)
+    d1 = next(d for d in ct["don"] if d["ma_don"] == "DH-0001")
+    assert (d1["ten_kho_lay"], d1["ten_kho_giao"], d1["trang_thai"], d1["chieu_tra"]) == (
+        "TP.HCM",
+        "Cần Thơ",
+        "THAT_BAI",
+        False,
+    )  # khối "Đơn trên xe": giao không được ở chuyến này, không phải "Trả hàng"
+    dang_nhap(client)  # màn tài xế: điểm của Đ1 theo kết quả ở chuyến này
+    lt = client.get(f"/api/toi/chuyen/{gh['c01'].id}").json()["lich_trinh"]
+    assert {p["trang_thai_don"] for p in lt if p["ma_don"] == "DH-0001"} == {"THAT_BAI"}
 
 
 # ---------- AC7: trả hàng đổi chiều (BR-40, 90) ----------
