@@ -198,10 +198,12 @@ def test_d6_don_tra_man_tai_xe_dao_lien_he(client, db, kb, tb):
     cv = lap(client, kb, gio=14, xe="x4", tuyen="t01v")
     assert ghep(client, cv, kb["d1"]).status_code == 200
     db.get(Chuyen, cv).trang_thai = "DA_CHOT"  # tài xế chỉ thấy chuyến từ Đã chốt (BR-58)
+    db.get(DonHang, kb["d1"]).nguoi_lien_he_lay = "Anh Gửi"  # kb chỉ có tên người nhận (Chị Lan)
     db.commit()
     nd = db.get(NguoiDung, db.get(TaiXe, kb["an"]).nguoi_dung_id)
     viec = {p["viec"]: p for p in toi.chi_tiet(db, nd, cv)["lich_trinh"]}
     d = don(db, kb["d1"])
-    assert (viec["LAY"]["nut"], viec["LAY"]["sdt"], viec["LAY"]["tra_hang"]) == ("Cần Thơ", d.sdt_nhan, True)
-    assert (viec["GIAO"]["nut"], viec["GIAO"]["sdt"], viec["GIAO"]["tra_hang"]) == ("TP.HCM", d.sdt_lay, True)
+    lay, giao = viec["LAY"], viec["GIAO"]
+    assert (lay["nut"], lay["nguoi_lien_he"], lay["sdt"], lay["tra_hang"]) == ("Cần Thơ", "Chị Lan", d.sdt_nhan, True)
+    assert (giao["nut"], giao["nguoi_lien_he"], giao["sdt"], giao["tra_hang"]) == ("TP.HCM", "Anh Gửi", d.sdt_lay, True)
     assert d.sdt_lay != d.sdt_nhan
