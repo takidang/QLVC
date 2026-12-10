@@ -8,8 +8,24 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.models import CauHinh, DoanhThuGhiSau, DonHang, Ghep, LichSuTrangThai, LuotQuet, LyDo, Nut, PhaiThu, Tuyen, Xe
+from app.models import (
+    CauHinh,
+    Chuyen,
+    DoanhThuGhiSau,
+    DonHang,
+    Ghep,
+    LichSuTrangThai,
+    LuotQuet,
+    LyDo,
+    NguoiDung,
+    Nut,
+    PhaiThu,
+    TaiXe,
+    Tuyen,
+    Xe,
+)
 from app.modules.don import that_bai
+from app.modules.toi import service as toi
 from tests.api.test_d6_hang_that_bai import kho_nhan_lai, van_tu_choi
 from tests.api.test_uc13_ghep_don import ghep, kb, lap, o_can_tho, trang_thai  # noqa: F401
 from tests.api.test_uc19_quet_lay import JPG  # noqa: F401
@@ -171,3 +187,23 @@ def test_d6_don_tra_khong_tinh_cuoc_vao_lai(client, db, kb, tb):
     db.commit()
     r = client.post(f"/api/chuyen/{cv}/chot", json={"xac_nhan_chay_rong": False, "xac_nhan_lai_am": False})
     assert (r.status_code, r.json()["ma"]) == (422, "BR-52"), r.text  # cước đơn trả không che lãi âm
+
+
+def test_d6_don_tra_man_tai_xe_dao_lien_he(client, db, kb, tb):
+    """Kiểm thử 08/12 mục 3: chuyến về nhận đơn trả ở kho Cần Thơ (người nhận cũ giao lại hàng) và giao ở TP.HCM cho
+    người gửi; điểm giao không hạn, không có "giao không được" (BR-90)."""
+    assert tra_hang(client, kb["d1"]).status_code == 200
+    don(db, kb["d1"]).han_giao += timedelta(days=3650)  # như test trên: kb đặt ngày chạy ở xa
+    o_can_tho(db, (Xe, kb["x4"]))
+    cv = lap(client, kb, gio=14, xe="x4", tuyen="t01v")
+    assert ghep(client, cv, kb["d1"]).status_code == 200
+    db.get(Chuyen, cv).trang_thai = "DA_CHOT"  # tài xế chỉ thấy chuyến từ Đã chốt (BR-58)
+    db.get(DonHang, kb["d1"]).nguoi_lien_he_lay = "Anh Gửi"  # kb chỉ có tên người nhận (Chị Lan)
+    db.commit()
+    nd = db.get(NguoiDung, db.get(TaiXe, kb["an"]).nguoi_dung_id)
+    viec = {p["viec"]: p for p in toi.chi_tiet(db, nd, cv)["lich_trinh"]}
+    d = don(db, kb["d1"])
+    lay, giao = viec["LAY"], viec["GIAO"]
+    assert (lay["nut"], lay["nguoi_lien_he"], lay["sdt"], lay["tra_hang"]) == ("Cần Thơ", "Chị Lan", d.sdt_nhan, True)
+    assert (giao["nut"], giao["nguoi_lien_he"], giao["sdt"], giao["tra_hang"]) == ("TP.HCM", "Anh Gửi", d.sdt_lay, True)
+    assert d.sdt_lay != d.sdt_nhan

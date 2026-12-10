@@ -481,8 +481,8 @@ export default function XepHang({
                     {d.ten_kho_lay} → {d.ten_kho_giao}
                   </span>
                   <small>
-                    {so(Number(d.kg))} kg · {so(Number(d.m3))} m³ · {d.so_kien} kiện · hạn{' '}
-                    {ngayGio(d.han_giao)}
+                    {so(Number(d.kg))} kg · {so(Number(d.m3))} m³ · {d.so_kien} kiện ·{' '}
+                    {d.chieu_tra ? 'trả về kho gửi, không hạn' : `hạn ${ngayGio(d.han_giao)}`}
                   </small>
                   {vua ? (
                     <Nhan loai="HOAN_THANH">Vừa xe</Nhan>

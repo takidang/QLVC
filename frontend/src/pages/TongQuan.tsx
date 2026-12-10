@@ -111,7 +111,15 @@ export default function TongQuan({ ketToan = false }: { ketToan?: boolean }) {
           }
         />
         <SoLieu nhan="Chi phí chuyến" so={t?.tong_chi} />
-        <SoLieu nhan="Lương tài xế" so={t?.luong_tai_xe} />
+        <SoLieu
+          nhan="Lương tài xế, phụ xe"
+          so={t ? t.luong_tai_xe + t.luong_phu_xe : undefined}
+          phu={
+            t
+              ? `tài xế ${t.luong_tai_xe.toLocaleString('vi-VN')} · phụ xe ${t.luong_phu_xe.toLocaleString('vi-VN')}`
+              : undefined
+          }
+        />
         <SoLieu nhan="Chi phí cố định xe" so={t?.chi_phi_co_dinh} />
         <SoLieu nhan="Lãi" so={t?.lai} lai />
       </div>
@@ -154,7 +162,8 @@ export default function TongQuan({ ketToan = false }: { ketToan?: boolean }) {
                       <th className="so">Chuyến</th>
                       <th className="so">Doanh thu</th>
                       <th className="so">Chi phí</th>
-                      <th className="so">Lương</th>
+                      <th className="so">Lương tài xế</th>
+                      <th className="so">Phụ xe</th>
                       <th className="so">Cố định</th>
                       <th className="so">Lãi</th>
                     </tr>
@@ -167,6 +176,7 @@ export default function TongQuan({ ketToan = false }: { ketToan?: boolean }) {
                         <td className="so">{d.doanh_thu.toLocaleString('vi-VN')}</td>
                         <td className="so">{d.tong_chi.toLocaleString('vi-VN')}</td>
                         <td className="so">{d.luong_tai_xe.toLocaleString('vi-VN')}</td>
+                        <td className="so">{d.luong_phu_xe.toLocaleString('vi-VN')}</td>
                         <td className="so">{d.chi_phi_co_dinh.toLocaleString('vi-VN')}</td>
                         <td className={d.lai < 0 ? 'so tq-am' : 'so'}>
                           {d.lai.toLocaleString('vi-VN')}
@@ -316,7 +326,8 @@ function BangLaiLo({ den: denMacDinh }: { den: string }) {
                 {xem !== 'chuyen' && <th className="so">Chuyến</th>}
                 <th className="so">Doanh thu</th>
                 <th className="so">Chi phí</th>
-                <th className="so">Lương</th>
+                <th className="so">Lương tài xế</th>
+                <th className="so">Phụ xe</th>
                 {coDinh && <th className="so">Cố định</th>}
                 <th className="so">Lãi</th>
               </tr>
@@ -350,6 +361,7 @@ function BangLaiLo({ den: denMacDinh }: { den: string }) {
                   <td className="so">{so(d.doanh_thu)}</td>
                   <td className="so">{so(d.tong_chi)}</td>
                   <td className="so">{so(d.luong_tai_xe)}</td>
+                  <td className="so">{so(d.luong_phu_xe)}</td>
                   {coDinh && <td className="so">{so(d.chi_phi_co_dinh)}</td>}
                   {lai(d.lai)}
                 </tr>
@@ -366,6 +378,7 @@ function BangLaiLo({ den: denMacDinh }: { den: string }) {
                 <td className="so">{so(kq.tong.doanh_thu)}</td>
                 <td className="so">{so(kq.tong.tong_chi)}</td>
                 <td className="so">{so(kq.tong.luong_tai_xe)}</td>
+                <td className="so">{so(kq.tong.luong_phu_xe)}</td>
                 {coDinh && <td className="so">{so(kq.tong.chi_phi_co_dinh)}</td>}
                 {lai(kq.tong.lai)}
               </tr>
@@ -539,6 +552,7 @@ function CotLai({ ds, chon }: { ds: (DongLaiLo & { thang: string })[]; chon: str
           <span>Doanh thu {dong(dangTro.doanh_thu)}</span>
           <span>Chi phí chuyến − {dong(dangTro.tong_chi)}</span>
           <span>Lương tài xế − {dong(dangTro.luong_tai_xe)}</span>
+          <span>Lương phụ xe − {dong(dangTro.luong_phu_xe)}</span>
           <span>Chi phí cố định − {dong(dangTro.chi_phi_co_dinh)}</span>
           <b className={dangTro.lai < 0 ? 'tq-am' : undefined}>
             {dangTro.lai < 0 ? 'Lỗ' : 'Lãi'} {dong(Math.abs(dangTro.lai))}

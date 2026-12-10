@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import type { VaiTro } from '../api/auth'
 import {
   CHE_DO,
-  CON_TRO,
   CO_CHU,
   GIAM_CHUYEN_DONG,
   HIEU_UNG,
@@ -12,7 +11,6 @@ import {
   PHONG_CACH,
   doiCheDo,
   apCoChu,
-  apConTro,
   apGiamChuyenDong,
   apHieuUng,
   apHieuUngPixel,
@@ -20,7 +18,6 @@ import {
   apPhongCach,
   cheDoDaLuu,
   coChuDaLuu,
-  conTroDaLuu,
   giamChuyenDongDaLuu,
   hieuUngDaLuu,
   hieuUngPixelDaLuu,
@@ -40,7 +37,6 @@ export default function CaiDat({ vaiTro }: { vaiTro: VaiTro }) {
   const [giamCD, setGiamCD] = useState(giamChuyenDongDaLuu)
   const [hieuUng, setHieuUng] = useState(hieuUngDaLuu)
   const [phongCach, setPhongCach] = useState(phongCachDaLuu)
-  const [conTro, setConTro] = useState(conTroDaLuu)
   const [hieuUngPixel, setHieuUngPixel] = useState(hieuUngPixelDaLuu)
 
   return (
@@ -328,22 +324,12 @@ export default function CaiDat({ vaiTro }: { vaiTro: VaiTro }) {
           />
           <MucCaiDat
             tieuDe="Hiệu ứng nâng cao"
-            moTa="Hạt nền, đàn con trỏ, chữ gõ ở màn đăng nhập và tổng quan. Tắt nếu máy chậm."
+            moTa="Hạt nền, chữ gõ ở màn đăng nhập và tổng quan. Tắt nếu máy chậm."
             ds={HIEU_UNG}
             giaTri={hieuUng}
             onChon={(ma) => {
               apHieuUng(ma)
               setHieuUng(hieuUngDaLuu())
-            }}
-          />
-          <MucCaiDat
-            tieuDe="Con trỏ đi theo"
-            moTa="Đàn con trỏ chạy theo thao tác trên màn hình. Cần bật Hiệu ứng nâng cao; hạt nền và chữ gõ không bị ảnh hưởng."
-            ds={CON_TRO}
-            giaTri={conTro}
-            onChon={(ma) => {
-              apConTro(ma)
-              setConTro(conTroDaLuu())
             }}
           />
         </div>

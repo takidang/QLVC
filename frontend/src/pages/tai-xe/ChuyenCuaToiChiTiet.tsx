@@ -295,8 +295,12 @@ export default function ChuyenCuaToiChiTiet() {
                         <a href={`tel:${p.sdt}`}>{p.sdt}</a>
                         <NutChep chu={p.sdt} />
                       </div>
-                      {p.viec === 'GIAO' && (
-                        <div className="ghi-chu">Hạn giao {ngayGio(p.han_giao)}</div>
+                      {p.viec === 'GIAO' && (p.tra_hang || p.han_giao) && (
+                        <div className="ghi-chu">
+                          {p.tra_hang
+                            ? 'Trả hàng về kho gửi, không hạn'
+                            : `Hạn giao ${ngayGio(p.han_giao!)}`}
+                        </div>
                       )}
                       {c.trang_thai === 'DANG_CHAY' &&
                         oKho(k.nut) &&
@@ -310,7 +314,10 @@ export default function ChuyenCuaToiChiTiet() {
                         p.trang_thai_don === 'DA_LAY' && (
                           <div className="giao-nut">
                             <GiaoHang maDon={p.ma_don} onXong={xongQuet} />
-                            <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
+                            {/* BR-90: đơn trả giao ở chính kho gửi, không ghi giao không được */}
+                            {!p.tra_hang && (
+                              <KhongLay maDon={p.ma_don} viec="GIAO" onXong={xongQuet} />
+                            )}
                           </div>
                         )}
                     </div>

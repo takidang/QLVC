@@ -118,6 +118,13 @@ def quet(
             ma_br, thong_diep, 409, chi_tiet=[{"ma": ma_br, "thong_diep": thong_diep, "trang_thai": d.trang_thai}]
         )
 
+    if loai == "GIAO_THAT_BAI" and d.chieu_tra:
+        # D6 BR-90: đơn trả giao ở chính kho gửi, hàng đã về tới nơi; ghi thất bại thì không còn lối ra nào
+        # (kho nhận lại, giao lại, trả hàng, hủy đều không hợp) – review #142
+        raise LoiNghiepVu(
+            "BR-90", f"Đơn {d.ma_don} là đơn trả về kho gửi: kho gửi nhận lại hàng, không ghi giao không được", 422
+        )
+
     # BR-38, 98 kiểm điểm dừng của chuyến, không kiểm người bấm: xác nhận hộ cũng chỉ được ở kho xe đang đứng
     # (review #139); hộ chỉ bỏ GPS và đếm kiện
     _o_kho(db, c, d, loai)
