@@ -1043,7 +1043,7 @@ function FormGhepLai({
           <button type="button" className="phu" disabled={dangGui} onClick={onDong}>
             Thôi
           </button>
-          <button disabled={dangGui}>{dangGui ? 'Đang lưu…' : 'Ghép lại'}</button>
+          <button disabled={dangGui}>{dangGui ? 'Đang lưu…' : 'Giao lại'}</button>
         </div>
       </form>
     </div>

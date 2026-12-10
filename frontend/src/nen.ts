@@ -121,18 +121,6 @@ export function apHieuUng(ma: string) {
 }
 export const dangHieuUng = () => hieuUngDaLuu() === 'bat' && !giamChuyenDong()
 
-// Con trỏ đi theo: 'bat' (mặc định) | 'tat'. Độc lập với hạt nền và chữ gõ; vẫn tắt khi Hiệu ứng nâng cao tắt hoặc giảm chuyển động.
-export const CON_TRO = HIEU_UNG
-const KHOA_CON_TRO = 'qlvc-con-tro'
-export const conTroDaLuu = (): 'bat' | 'tat' =>
-  localStorage.getItem(KHOA_CON_TRO) === 'tat' ? 'tat' : 'bat'
-export function apConTro(ma: string) {
-  localStorage.setItem(KHOA_CON_TRO, ma === 'tat' ? 'tat' : 'bat')
-}
-// Phong cách Pixel đã có hiệu ứng riêng nên không chạy đàn con trỏ (tránh trùng hiệu ứng)
-export const dangConTro = () =>
-  conTroDaLuu() === 'bat' && dangHieuUng() && phongCachDaLuu() !== 'pixel'
-
 // Hiệu ứng Pixel (chỉ có nghĩa khi Phong cách = Pixel): 'tat' thì giữ màu/viền/bóng, bỏ chuyển động riêng của Pixel
 export const HIEU_UNG_PIXEL = HIEU_UNG
 const KHOA_HU_PIXEL = 'qlvc-hieu-ung-pixel'
