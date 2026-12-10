@@ -34,6 +34,7 @@ export type BangQuyetToan = {
   ly_do_ket_thuc: string | null
   don_giao: DonQt[]
   don_that_bai: DonQt[]
+  don_tra: DonQt[] // D6 BR-90: đơn trả chở về kho gửi, 0 đồng
   doanh_thu: number
   chi_theo_loai: {
     loai: KhoanChiQt['loai']

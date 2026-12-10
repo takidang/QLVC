@@ -27,6 +27,7 @@ from app.models import (
     TuyenNut,
 )
 from app.modules.don import that_bai
+from app.modules.tien.quyet_toan.service import _tinh
 from app.thoi_gian import GIO_VN
 from tests.api.test_uc17_xem_chuyen import kb  # noqa: F401
 from tests.api.test_uc19_quet_lay import JPG, LY_DO_GIAO, PNG, ch, dang_nhap, trang_thai  # noqa: F401
@@ -173,6 +174,8 @@ def test_d6_lich_trinh_chuyen_cu_giu_nguyen(client, db, gh, dang_nhap_voi):
     dang_nhap(client)  # màn tài xế: điểm của Đ1 theo kết quả ở chuyến này
     lt = client.get(f"/api/toi/chuyen/{gh['c01'].id}").json()["lich_trinh"]
     assert {p["trang_thai_don"] for p in lt if p["ma_don"] == "DH-0001"} == {"THAT_BAI"}
+    # Kiểm thử 08/12 mục 8: hạn hiện tại của Đ1 là hạn đơn trả (1 năm), không phải hạn của chuyến đi này: không hiện
+    assert {p["han_giao"] for p in lt if p["ma_don"] == "DH-0001"} == {None}
 
 
 # ---------- AC7: trả hàng đổi chiều (BR-40, 90) ----------
@@ -219,6 +222,8 @@ def test_d6_ac7_tra_hang_doi_chieu_giao_ve_kho_gui(client, db, gh, dang_nhap_voi
     db.get(DonHang, gh["d1"].id).trang_thai = "DA_LAY"
     db.commit()
     dang_nhap(client)
+    r = bao_giao_khong_duoc(client)  # review #142: đơn trả về tới kho gửi, ghi thất bại thì không còn lối ra
+    assert (r.status_code, r.json()["ma"]) == (422, "BR-90"), r.text
     r = giao(client, "DH-0001")
     assert r.status_code == 200, r.text
     assert r.json()["trang_thai"] == "TRA_HANG"
@@ -226,6 +231,9 @@ def test_d6_ac7_tra_hang_doi_chieu_giao_ve_kho_gui(client, db, gh, dang_nhap_voi
     g = db.scalar(select(Ghep).where(Ghep.don_hang_id == gh["d1"].id, Ghep.hieu_luc))
     assert g.ket_qua == "TRA_HANG"
     assert giao(client, "DH-0001").json()["lap_lai"] is True
+    # Kiểm thử 08/12 mục 7: quyết toán liệt kê đơn trả (0 đồng), không ghi "Chuyến chạy rỗng"
+    bang = _tinh(db, db.get(Chuyen, gh["c01"].id))
+    assert [d["ma_don"] for d in bang["don_tra"]] == ["DH-0001"]
 
 
 # ---------- AC8, AC9: doanh thu (BR-50, 55, 113) ----------

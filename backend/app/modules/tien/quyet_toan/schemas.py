@@ -93,6 +93,7 @@ class BangQuyetToan(BaseModel):
     ly_do_ket_thuc: str | None
     don_giao: list[DonRa]
     don_that_bai: list[DonRa]
+    don_tra: list[DonRa] = []
     doanh_thu: int
     chi_theo_loai: list[LoaiChiRa]
     dinh_muc: int

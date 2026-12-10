@@ -898,7 +898,7 @@ function BangDon({
                 {so(d.kg)} kg, {so(d.m3)} m³
               </td>
               <td>{d.kho_nhan_hang_luc ? lucVN(d.kho_nhan_hang_luc) : 'Chưa ghi'}</td>
-              <td>{lucVN(d.han_giao)}</td>
+              <td>{d.chieu_tra ? 'không hạn' : lucVN(d.han_giao)}</td>
               <td className="so">{dong(d.cuoc_tinh)}</td>
               {hienTrangThai && (
                 <td>

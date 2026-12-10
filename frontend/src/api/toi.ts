@@ -23,7 +23,8 @@ export type DiemCuaToi = {
   da_lay: boolean // đã quét lấy trong chuyến này
   nguoi_lien_he: string | null
   sdt: string
-  han_giao: string
+  han_giao: string | null
+  tra_hang: boolean // D6 BR-90: chở đơn trả về kho gửi (không hạn, kho gửi nhận lại)
 }
 // Story D3: kho có việc của chuyến đang chạy – tới / rời thật (BR-98), giờ tới mới khi trễ (BR-73)
 export type DiemDung = {

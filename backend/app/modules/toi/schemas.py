@@ -34,7 +34,8 @@ class DiemCuaToi(BaseModel):
     da_lay: bool  # đã quét lấy trong chuyến này (nhãn điểm Lấy khi đơn giao thất bại)
     nguoi_lien_he: str | None
     sdt: str
-    han_giao: datetime
+    han_giao: datetime | None
+    tra_hang: bool = False  # D6 BR-90: lần ghép chở đơn trả về kho gửi (không hạn, không giao không được)
 
 
 class ChuyenCuaToiChiTiet(ChuyenCuaToi):

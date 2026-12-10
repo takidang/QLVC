@@ -19,7 +19,6 @@ import { toast } from 'sonner'
 import { KhungThongBao } from './thongBao'
 import BatLoiTrang from './BatLoiTrang'
 import ChuongThongBao from './ChuongThongBao'
-import DanConTro from './DanConTro'
 import DongDauPixel from './DongDauPixel'
 import { HopXacNhan } from './HopXacNhan'
 import MenuTaiKhoan from './MenuTaiKhoan'
@@ -240,7 +239,6 @@ function KhungTrang({
           </BatLoiTrang>
         </main>
       </div>
-      <DanConTro pathname={pathname} />
     </div>
   )
 }
