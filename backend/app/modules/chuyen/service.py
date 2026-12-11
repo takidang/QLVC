@@ -816,6 +816,7 @@ def chi_tiet(db: Session, chuyen_id: int) -> dict:
         "lai_du_kien": lai,
         "canh_bao_lai_am": lai < 0,  # chỉ cảnh báo khi ghép; xác nhận ở lúc chốt (quyết định UC-13 số 6)
         "chay_rong": c.chay_rong,
+        "cho_bat_dau_ngoai_khung": c.cho_bat_dau_ngoai_khung,  # BR-26: Điều phối đã cho bắt đầu ngoài khung
         # BR-112: đơn chưa ghi kho đã nhận hàng → cảnh báo khi chốt, không chặn
         "chua_ghi_kho_nhan": [d.ma_don for d in don if d.kho_nhan_hang_luc is None and d.trang_thai == "DA_GHEP"]
         if c.trang_thai in ("LAP", "DA_CHOT")

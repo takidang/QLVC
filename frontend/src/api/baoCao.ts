@@ -7,6 +7,7 @@ export type DongLaiLo = {
   doanh_thu_ghi_sau?: number // D6 BR-113: đơn kho nhận lại sau khi chuyến đã quyết toán
   tong_chi: number
   luong_tai_xe: number
+  luong_phu_xe: number // D5 BR-106
   lai_chuyen: number
   chi_phi_co_dinh: number
   lai: number

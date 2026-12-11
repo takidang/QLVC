@@ -262,20 +262,28 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...bang.don_giao, ...bang.don_that_bai].map((d) => {
+                    {[...bang.don_giao, ...bang.don_that_bai, ...bang.don_tra].map((d) => {
                       const giao = bang.don_giao.includes(d)
+                      const tra = bang.don_tra.includes(d)
                       return (
                         <tr key={d.id}>
                           <td className="ma-don">{d.ma_don}</td>
                           <td>{d.ten_khach}</td>
                           <td>{dong(d.cuoc)}</td>
                           <td>
-                            {giao ? dong(d.cuoc) : <span className="loi">0 – giao thất bại</span>}
+                            {giao ? (
+                              dong(d.cuoc)
+                            ) : tra ? (
+                              '0 – trả hàng về kho gửi'
+                            ) : (
+                              <span className="loi">0 – giao thất bại</span>
+                            )}
                           </td>
                         </tr>
                       )
                     })}
-                    {bang.don_giao.length + bang.don_that_bai.length === 0 && (
+                    {bang.don_giao.length + bang.don_that_bai.length + bang.don_tra.length ===
+                      0 && (
                       <tr>
                         <td colSpan={4} className="trong">
                           Chuyến chạy rỗng

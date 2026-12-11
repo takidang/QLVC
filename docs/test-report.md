@@ -1,20 +1,25 @@
 # Báo cáo kiểm thử theo tiêu chí chấp nhận
 
-> Sinh từ bảng "Truy vết và kết quả" của các story trong `docs/stories/` (lệnh `story report` của skill `story-flow`), chỉ lấy số liệu từ story, không ước lượng. Cập nhật 21/11/2026 theo `dev`. Story còn **Nháp** (chưa duyệt tiêu chí) không tính. Chuỗi truy vết: use case → tiêu chí chấp nhận (AC) → test case → bằng chứng; mỗi AC loại Logic / API có test tự động, loại UI có ảnh chụp trong `docs/test-evidence/`.
+> Sinh từ bảng "Truy vết" của các story trong `docs/stories/` (lệnh `story report` của skill `story-flow`), chỉ lấy số liệu từ story, không ước lượng. Cập nhật 10/12/2026 theo `dev` (sau #146: sửa lỗi còn lại của kiểm thử 08/12, D6 thêm AC11). Story còn **Nháp** (chưa duyệt tiêu chí) không tính. Chuỗi truy vết: use case → tiêu chí chấp nhận (AC) → test case → bằng chứng; mỗi AC loại Logic / API có test tự động, loại UI có ảnh chụp trong `docs/test-evidence/`.
 
 ## Tổng hợp
 
-- **38 story**, **371 tiêu chí** (AC): **371 đạt**, **0 chưa kiểm**, **0 không đạt**.
-- Story hoàn thành: 38/38.
+- **45 story**, **456 tiêu chí** (AC): **456 đạt**, **0 chưa kiểm**, **0 không đạt**.
+- Story hoàn thành: 45/45.
+- Test tự động: backend 1409 passed (bản #146, gồm E2E trọn vòng); frontend vitest 30 passed; CI (backend, frontend, quét bí mật) xanh ở #142, #143, #144, #146.
+- Kiểm thử khám phá trước khi lên `main`: `docs/test-evidence/kiem-thu-kham-pha/bao-cao-2026-12-08.md` (trọn vòng 0.6 trên giao diện 4 vai trò, phá thử D1–D7 36 ca, chạy lại bộ 26/11).
 
 ## Theo loại tiêu chí
 
 | Loại | Số AC | Đạt | Chưa kiểm | Không đạt |
 |---|---|---|---|---|
-| API | 295 | 295 | 0 | 0 |
-| UI | 46 | 46 | 0 | 0 |
-| Logic | 26 | 26 | 0 | 0 |
-| Dữ liệu | 3 | 3 | 0 | 0 |
+| API | 341 | 341 | 0 | 0 |
+| UI | 54 | 54 | 0 | 0 |
+| Logic | 38 | 38 | 0 | 0 |
+| Logic + API | 13 | 13 | 0 | 0 |
+| Dữ liệu | 7 | 7 | 0 | 0 |
+| Dữ liệu + API | 1 | 1 | 0 | 0 |
+| API + UI | 1 | 1 | 0 | 0 |
 | Tài liệu | 1 | 1 | 0 | 0 |
 
 ## Theo use case
@@ -56,7 +61,14 @@
 | UC-37 | Thông báo theo vai trò | 5 | 5 | 0 | 0 | Hoàn thành |
 | UC-38 | Tổng quan hôm nay | 6 | 6 | 0 | 0 | Hoàn thành |
 | UC-39 | Hồ sơ cá nhân và ảnh đại diện | 7 | 7 | 0 | 0 | Hoàn thành |
-| DEMO | Dữ liệu mẫu cho buổi demo | 6 | 6 | 0 | 0 | Hoàn thành |
+| D1 | Kho, tuyến về, vị trí xe và người | 14 | 14 | 0 | 0 | Hoàn thành |
+| D2 | Đơn kho → kho, giá cặp kho, lịch trình theo kho, tải theo đoạn | 13 | 13 | 0 | 0 | Hoàn thành |
+| D3 | Tới/rời kho, quét theo kho, tải hiện tại, thêm đơn khi xe ở kho | 16 | 16 | 0 | 0 | Hoàn thành |
+| D4 | Giờ lái 24 giờ, đợt làm việc, giờ làm việc, bộ lọc tài xế | 15 | 15 | 0 | 0 | Hoàn thành |
+| D5 | Phụ xe | 9 | 9 | 0 | 0 | Hoàn thành |
+| D6 | Hàng thất bại dỡ tại kho, giao lại, trả hàng bằng chuyến về, doanh thu | 11 | 11 | 0 | 0 | Hoàn thành |
+| D7 | Quyền Quản lý toàn quyền trừ bốn việc | 6 | 6 | 0 | 0 | Hoàn thành |
+| DEMO | Dữ liệu mẫu cho buổi demo | 7 | 7 | 0 | 0 | Hoàn thành |
 | E2E | Chạy trọn vòng từ tạo đơn đến quyết toán | 6 | 6 | 0 | 0 | Hoàn thành |
 | GD | Menu tài khoản, trang Tài khoản và Cài đặt | 5 | 5 | 0 | 0 | Hoàn thành |
 
@@ -66,4 +78,14 @@ Không còn tiêu chí nào chưa kiểm.
 
 ## Lỗi còn mở
 
-Không có tiêu chí nào ở trạng thái "không đạt".
+Không có tiêu chí nào ở trạng thái "không đạt". Các điểm dưới đây nằm ngoài tiêu chí, phát hiện khi kiểm thử khám phá 08/12 (#141) và khi review #142, #144, #146. Không điểm nào chặn lên `main`:
+
+| Nguồn | Điểm | Mức |
+|---|---|---|
+| 08/12 mục 5 | `npm audit`: react-router 2 lỗ hổng mức high (chủ yếu SSR, dự án là SPA) | Nên sửa, cần hỏi trước khi nâng package |
+| Review #144 | Bảng lãi lỗ theo chuyến chưa ghi chú phần doanh thu ghi sau | Có thì tốt |
+| 08/12 mục 9–10 | Dữ liệu demo thiếu tài xế rảnh buổi chiều (lúc demo dùng chuyến Đang lập có sẵn), script phá thử cũ hỏng vì API D2 | Có thì tốt |
+| Review #146 | Test đảo người liên hệ đơn trả mới kiểm số điện thoại, chưa kiểm tên | Có thì tốt |
+| 26/11 TR-09 | `X-Forwarded-For` giả né được giới hạn tra cứu | Chỉ khi triển khai (Render) |
+
+Đã sửa sau kiểm thử 08/12: mục 1 (giao lại khi hàng ở kho nhận, #142), mục 4 (hủy đơn đã lấy, #142), mục 2 (lương phụ xe trong lãi lỗ, #144); mục 3, 6, 7, 8, đơn trả giao không được ở kho gửi (chặn, BR-90), nút "Giao lại", 360 px số đè ô (#146, Kiệt thử lại 5 ca trên CSDL thử 10/12).

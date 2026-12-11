@@ -242,6 +242,7 @@ def _tinh(db: Session, c: Chuyen, luong_tay: int | None = None, luong_px_tay: in
         "ly_do_ket_thuc": c.ly_do_ket_thuc,
         "don_giao": don_giao,
         "don_that_bai": don_that_bai,
+        "don_tra": _don(db, c.id, "TRA_HANG"),  # D6 BR-50, 90: đơn trả chở về kho gửi, 0 đồng (kiểm thử 08/12 mục 7)
         "doanh_thu": doanh_thu,
         "chi_theo_loai": theo_loai,
         "dinh_muc": dinh_muc,

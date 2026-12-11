@@ -97,7 +97,10 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
 
     def ra_diem(i: int, p) -> dict:
         d = don[p.don.id]
-        lay = p.viec == "LAY"
+        # D6 BR-90: lần ghép chở đơn trả về kho gửi (không theo cờ hiện tại: chuyến đi của đơn đó giữ như cũ).
+        # Đơn trả nhận ở kho giữ (kho nhận cũ), giao cho người gửi: đảo người liên hệ (kiểm thử 08/12 mục 3)
+        tra = d.chieu_tra and p.don.nut_giao == d.nut_lay_id
+        lay = (p.viec == "LAY") != tra
         return {
             "thu_tu": i,
             "nut": nc.ten_nut[p.nut],
@@ -116,7 +119,9 @@ def chi_tiet(db: Session, nd: NguoiDung, chuyen_id: int) -> dict:
             "da_lay": d.id in da_lay,
             "nguoi_lien_he": d.nguoi_lien_he_lay if lay else d.nguoi_nhan,
             "sdt": d.sdt_lay if lay else d.sdt_nhan,
-            "han_giao": d.han_giao,
+            # Đơn đã thành đơn trả: hạn hiện tại là của chuyến về (BR-90), không phải hạn của chuyến đi này
+            "han_giao": None if d.chieu_tra and not tra else d.han_giao,
+            "tra_hang": tra,
         }
 
     goc = ra_chuyen(db.execute(truy_van_chuyen().where(Chuyen.id == chuyen_id)).one())
