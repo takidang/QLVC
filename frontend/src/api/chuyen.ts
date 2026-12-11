@@ -104,6 +104,7 @@ export type ChuyenChiTiet = Chuyen & {
   lai_du_kien: number
   canh_bao_lai_am: boolean
   chay_rong: boolean
+  cho_bat_dau_ngoai_khung?: boolean // BR-26: Điều phối đã cho bắt đầu ngoài khung giờ
   don: Don[]
   chua_ghi_kho_nhan?: string[] // BR-112: mã đơn chưa ghi kho đã nhận hàng (chốt vẫn được)
   // UC-32: chỉ có ở GET chi tiết (không có trong kết quả ghép / gỡ / chốt)
@@ -201,6 +202,10 @@ export const chotChuyen = (id: number, xn: XacNhanChot) =>
   guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/chot`, 'POST', xn)
 export const moChotChuyen = (id: number) =>
   goi<ChuyenChiTiet>(`/api/chuyen/${id}/mo-chot`, { method: 'POST' })
+
+// BR-26: cho tài xế bắt đầu chuyến đã chốt ngoài khung giờ, lý do bắt buộc
+export const choBatDau = (id: number, ly_do: string) =>
+  guiJson<ChuyenChiTiet>(`/api/chuyen/${id}/cho-bat-dau`, 'POST', { ly_do })
 
 // Hủy (UC-16): lý do bắt buộc; còn tạm ứng hoặc chuyến đã chạy → 409 BR-25
 export const huyChuyen = (id: number, ly_do: string) =>

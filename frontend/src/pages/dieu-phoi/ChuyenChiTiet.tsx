@@ -6,6 +6,7 @@ import {
   danhSachChuyen,
   chotChuyen,
   donPhuHop,
+  choBatDau,
   duDoanTre,
   ghepDon,
   goDon,
@@ -132,6 +133,7 @@ export default function ChuyenChiTiet() {
   const [chonGo, setChonGo] = useState<number[]>([])
   const [loi, setLoi] = useState('')
   const [lyDoHuy, setLyDoHuy] = useState<string | null>(null) // null: chưa mở ô nhập lý do
+  const [lyDoCho, setLyDoCho] = useState<string | null>(null) // BR-26: ô lý do cho bắt đầu ngoài khung
   const [viPham, setViPham] = useState<ViPhamGhep[]>([])
   const [dangGui, setDangGui] = useState(false)
   const [lanTai, setLanTai] = useState(0)
@@ -277,7 +279,10 @@ export default function ChuyenChiTiet() {
   }
 
   // `ids`: ghép / gỡ một đơn từ khối Xếp hàng lên xe; bỏ trống thì dùng các ô đã tích trong bảng
-  async function lam(viec: 'ghep' | 'go' | 'chot' | 'mo-chot' | 'huy', ids?: number[]) {
+  async function lam(
+    viec: 'ghep' | 'go' | 'chot' | 'mo-chot' | 'huy' | 'cho-bat-dau',
+    ids?: number[],
+  ) {
     setLoi('')
     setViPham([])
     setDangGui(true)
@@ -288,12 +293,14 @@ export default function ChuyenChiTiet() {
         chot,
         'mo-chot': () => moChotChuyen(id),
         huy: () => huyChuyen(id, lyDoHuy ?? ''),
+        'cho-bat-dau': () => choBatDau(id, lyDoCho ?? ''),
       }
       const moi = await goi[viec]()
       setC(moi)
       // Hiệu ứng Pixel: băng dính niêm phong kéo ngang thẻ chuyến sau khi API chốt chuyến thành công
       if (viec === 'chot' && dangHieuUngPixel()) setNiemPhong((n) => n + 1)
       setLyDoHuy(null)
+      setLyDoCho(null)
       setChonGhep([])
       setChonGo([])
       setLanTai((n) => n + 1) // tải lại đơn chờ ghép ở effect; lỗi tải lại không bị báo nhầm là lưu hỏng
@@ -485,6 +492,15 @@ export default function ChuyenChiTiet() {
                     Chốt chuyến
                   </button>
                 )}
+                {/* BR-26: tài xế trễ quá khung giờ thì Điều phối cho bắt đầu, ghi lý do */}
+                {c.trang_thai === 'DA_CHOT' &&
+                  lyDoHuy === null &&
+                  lyDoCho === null &&
+                  !c.cho_bat_dau_ngoai_khung && (
+                    <button className="phu" disabled={dangGui} onClick={() => setLyDoCho('')}>
+                      Cho bắt đầu ngoài giờ
+                    </button>
+                  )}
                 {c.trang_thai === 'DA_CHOT' && lyDoHuy === null && (
                   <button className="phu" disabled={dangGui} onClick={() => lam('mo-chot')}>
                     Mở chốt
@@ -527,6 +543,38 @@ export default function ChuyenChiTiet() {
                   className="phu"
                   disabled={dangGui}
                   onClick={() => setLyDoHuy(null)}
+                >
+                  Thôi
+                </button>
+              </form>
+            )}
+            {c.trang_thai === 'DA_CHOT' && c.cho_bat_dau_ngoai_khung && (
+              <p className="ghi-chu">Đã cho tài xế bắt đầu ngoài khung giờ</p>
+            )}
+            {lyDoCho !== null && (
+              <form
+                className="thanh-cong-cu"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  lam('cho-bat-dau')
+                }}
+              >
+                <label>
+                  Lý do cho bắt đầu ngoài khung giờ
+                  <input
+                    required
+                    autoFocus
+                    maxLength={300}
+                    value={lyDoCho}
+                    onChange={(e) => setLyDoCho(e.target.value)}
+                  />
+                </label>
+                <button disabled={dangGui || !lyDoCho.trim()}>Xác nhận cho bắt đầu</button>
+                <button
+                  type="button"
+                  className="phu"
+                  disabled={dangGui}
+                  onClick={() => setLyDoCho(null)}
                 >
                   Thôi
                 </button>
