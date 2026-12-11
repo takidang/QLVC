@@ -393,7 +393,10 @@ def test_d1_ac12_khung_gio_bat_dau(client, dang_nhap_voi, db, kb):
         khung_bat_dau(db, c, gio + timedelta(minutes=91))
     # Điều phối xác nhận thì ngoài khung vẫn bắt đầu được
     dang_nhap_voi("DIEU_PHOI")
-    assert client.post(f"/api/chuyen/{c.id}/cho-bat-dau", json={"ly_do": "Kẹt phà"}).status_code == 200
+    assert client.get(f"/api/chuyen/{c.id}").json()["cho_bat_dau_ngoai_khung"] is False
+    r = client.post(f"/api/chuyen/{c.id}/cho-bat-dau", json={"ly_do": "Kẹt phà"})
+    assert r.status_code == 200
+    assert r.json()["cho_bat_dau_ngoai_khung"] is True  # giao diện đổi nút thành "Đã cho bắt đầu"
     db.expire_all()
     khung_bat_dau(db, db.get(Chuyen, c.id), gio + timedelta(hours=5))
 

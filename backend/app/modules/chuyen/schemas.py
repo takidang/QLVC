@@ -223,6 +223,7 @@ class ChuyenChiTiet(ChuyenRa):
     lai_du_kien: int
     canh_bao_lai_am: bool
     chay_rong: bool
+    cho_bat_dau_ngoai_khung: bool = False  # BR-26: đã cho bắt đầu ngoài khung giờ
     chua_ghi_kho_nhan: list[str] = []  # BR-112: mã đơn chưa ghi kho đã nhận hàng (cảnh báo khi chốt)
     don: list[DonRa]
     # UC-32 (chỉ có ở GET /api/chuyen/{id})
