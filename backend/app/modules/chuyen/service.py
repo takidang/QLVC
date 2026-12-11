@@ -1248,6 +1248,8 @@ def mo_chot(db: Session, chuyen_id: int, nguoi: NguoiDung) -> dict:
     # Về LAP thì lãi dự kiến lấy lại từ tuyến; chốt lại lưu theo số mới (BR-52, 71; quyết định UC-15 số 4)
     c.dm_dau_chot = c.dm_cau_duong_chot = c.dm_boc_xep_chot = c.luong_tai_xe_chot = c.luong_phu_xe_chot = None
     c.chay_rong = False
+    # BR-26: cho bắt đầu ngoài khung là cho giờ cũ; chốt lại (có thể đổi giờ) thì Điều phối xác nhận lại (review #153)
+    c.cho_bat_dau_ngoai_khung = False
     db.execute(
         update(Ghep).where(Ghep.chuyen_id == c.id, Ghep.hieu_luc).values(eta_lay_ke_hoach=None, eta_giao_ke_hoach=None)
     )

@@ -48,8 +48,10 @@ def main(argv: list[str]) -> int:
         mat_khau = argv[0]
     elif get_settings().app_env == "dev":
         mat_khau = MAT_KHAU_DEV
+    elif get_settings().mat_khau_demo:
+        mat_khau = get_settings().mat_khau_demo
     else:
-        print("Bản demo phải truyền mật khẩu: python -m app.tai_khoan_demo <mật khẩu>", file=sys.stderr)
+        print("Bản demo: đặt MAT_KHAU_DEMO hoặc chạy python -m app.tai_khoan_demo <mật khẩu>", file=sys.stderr)
         return 1
     with sessionmaker(get_engine())() as db:
         try:
@@ -57,7 +59,7 @@ def main(argv: list[str]) -> int:
         except ValueError as e:
             print(e, file=sys.stderr)
             return 1
-    print(f"Đã tạo/đặt lại: {', '.join(ds)}" + (f" (mật khẩu {MAT_KHAU_DEV})" if not argv else ""))
+    print(f"Đã tạo/đặt lại: {', '.join(ds)}" + (f" (mật khẩu {MAT_KHAU_DEV})" if mat_khau == MAT_KHAU_DEV else ""))
     return 0
 
 

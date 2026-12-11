@@ -55,7 +55,7 @@ Cần: Docker Desktop (đang chạy), Python 3.12, Node.js 24. Từng bước c�
 
 5. Mở **http://127.0.0.1:5173**.
 
-**Tài khoản demo** (mật khẩu chung `demo12345`):
+**Tài khoản demo** (mật khẩu chung `demo12345`, chỉ dùng trên máy mình; bản public dùng mật khẩu khác, nhóm gửi riêng):
 
 | Tên đăng nhập | Vai trò | Thử gì |
 |---|---|---|
@@ -71,6 +71,52 @@ Bản demo chỉ mở được trên chính máy chạy nó (`127.0.0.1`): đi�
 **Lỗi hay gặp:** cổng 5432 đã bị PostgreSQL khác trên máy chiếm, Docker Desktop chưa mở, thiếu `.env`… Cách xử lý từng lỗi: `docs/cai-moi-truong.md` mục "Lỗi hay gặp".
 
 **Chạy test tự động** (backend, cần CSDL đang chạy): `cd backend; .venv\Scripts\python -m pytest`.
+
+## Bản public (Render + Supabase)
+
+Một web service trên Render chạy `Dockerfile` ở thư mục gốc: dựng giao diện React rồi để FastAPI phục vụ luôn (`docs/kien-truc.md` KT-02). Supabase giữ CSDL và ảnh (bucket private, KT-07). Render theo nhánh `main`: mỗi lần `main` có commit mới là tự dựng lại, chạy `alembic upgrade head` lúc khởi động.
+
+**1. Supabase**
+- Tạo project. Ở Storage tạo bucket **private** (tắt Public), ví dụ `anh`.
+- Lấy chuỗi kết nối ở **Connect → Session pooler** (cổng 5432). Không dùng Direct connection (chỉ IPv6, Render miễn phí không gọi được) và không dùng Transaction pooler cổng 6543 (lỗi prepared statement). Đổi đầu `postgresql://` thành `postgresql+psycopg://`, thêm `?sslmode=require` ở cuối.
+- Lấy Project URL và một khóa quyền máy chủ (Project Settings → API Keys): khóa bí mật `sb_secret_…`, hoặc khóa `service_role` ở thẻ Legacy; code nhận cả hai. Khóa này chỉ đặt trên Render, không đưa vào giao diện hay repo.
+
+**2. Render** (New → Web Service → repo này, nhánh `main`, Language: Docker, gói Free). Health check path: `/api/health`. Environment:
+
+| Biến | Giá trị |
+|---|---|
+| `APP_ENV` | `demo` (tắt `/docs`, bắt buộc mật khẩu demo riêng) |
+| `DATABASE_URL` | chuỗi Session pooler ở bước 1 |
+| `JWT_SECRET` | sinh mới, **không dùng lại khóa máy dev**: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `LUU_TRU` | `supabase` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | ở bước 1 |
+| `SO_PROXY` | `1` (Render có một proxy đứng trước; dùng để lấy đúng IP khách khi giới hạn tra cứu đơn) |
+
+**3. Nạp dữ liệu demo lên Supabase** (từ máy mình, PowerShell, thư mục `backend`, trong khoảng 7:00–18:00). Đặt biến cho riêng cửa sổ này, không ghi vào `.env`:
+
+```powershell
+$env:APP_ENV="demo"; $env:LUU_TRU="supabase"; $env:DATABASE_URL="<chuỗi Session pooler>"
+$env:SUPABASE_URL="<Project URL>"; $env:SUPABASE_SERVICE_ROLE_KEY="<khóa service_role>"; $env:SUPABASE_BUCKET="anh"
+$env:MAT_KHAU_DEMO="<mật khẩu riêng, ít nhất 8 ký tự>"
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\python -m seed.demo
+```
+
+Mọi tài khoản demo (`dieuphoi`, `ketoan`, `quanly`, `taixe`, `taixe01`…) dùng `MAT_KHAU_DEMO`. Mật khẩu này chỉ gửi riêng cho thầy. Seed nạp ảnh mẫu thẳng lên bucket. Đổi mật khẩu sau này: `.venv\Scripts\python -m app.tai_khoan_demo <mật khẩu mới>` với cùng các biến trên (chỉ đặt lại 4 tài khoản vai trò; tài xế `taixe01`… đổi trong trang Người dùng).
+
+**4. Kiểm lại trên link public:** đăng nhập đủ 4 vai trò; tài xế chụp ảnh chi phí, Kế toán mở xem được; vào Manual Deploy → Deploy latest commit, ảnh vẫn còn; `/docs` không còn trang Swagger (hiện trang của giao diện).
+
+**Trước hôm thầy xem**
+- **Sao lưu** (bản miễn phí của Supabase không cho tải bản sao lưu): dùng `pg_dump` cùng đời với Supabase (Settings → Infrastructure ghi phiên bản Postgres, ví dụ 17). Lưu file ra ngoài thư mục repo, vì có dữ liệu tài khoản:
+
+  ```powershell
+  docker run --rm -v "${PWD}:/out" postgres:17 pg_dump "<chuỗi Session pooler, bỏ +psycopg>" -Fc -f /out/qlvc-sao-luu.dump
+  ```
+
+  Khôi phục: `pg_restore --clean --if-exists -d "<chuỗi>" qlvc-sao-luu.dump` (cũng chạy qua `docker run` như trên). Ảnh trong bucket không nằm trong bản dump.
+- **Sáng hôm thầy xem** (7:00–18:00): seed tính ngày theo lúc chạy lệnh, nên "Chuyến hôm nay" của lần nạp cũ sẽ trống. Sao lưu, rồi chạy lại bước 3 với `python -m seed.demo --ngay-moi` (thêm chuyến hôm nay, kết thúc chuyến cũ còn treo).
+- **Mở trang trước một lần:** Render miễn phí ngủ sau 15 phút không ai vào, lần đầu chờ khoảng 1 phút.
+- **Supabase tạm dừng** project miễn phí sau 7 ngày không dùng; bị dừng thì phải vào dashboard bật lại bằng tay. Workflow `.github/workflows/giu-thuc.yml` gọi `/api/health` (có chạm CSDL) 3 ngày một lần: đặt biến `URL_PUBLIC` ở Settings → Secrets and variables → Actions → **Variables** (ví dụ `https://<tên>.onrender.com`). Chấm xong thì tắt workflow (Actions → giu-thuc → Disable).
 
 ## Chạy lúc dev
 

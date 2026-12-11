@@ -1,0 +1,19 @@
+# Chỉ đưa mã nguồn vào ảnh: không bí mật, không thư viện máy dev, không ảnh upload
+.env
+.env.*
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+backend/uploads
+backend/tests
+ml
+docs
+baocao
+.git
+.github
+.claude
+.codex
+.agents

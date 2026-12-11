@@ -7,10 +7,11 @@ Link ký HMAC bằng JWT_SECRET (khóa riêng theo mục đích), nên mở ản
 import hashlib
 import hmac
 import time
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app import luu_tru
@@ -43,15 +44,19 @@ def link(tep_id: int, db: Db) -> dict:
 
 
 @router.get("/{tep_id}/anh")
-def anh(tep_id: int, het: int, ky: str, db: Db) -> FileResponse:
+def anh(tep_id: int, het: int, ky: str, db: Db) -> Response:
     if het < time.time() or not hmac.compare_digest(ky.encode(), _ky(tep_id, het).encode()):
         raise LoiNghiepVu("KHONG_DU_QUYEN", "Link xem ảnh đã hết hạn hoặc không hợp lệ", 403)
     tep = db.get(Tep, tep_id)
-    duong_dan = luu_tru.THU_MUC / tep.duong_dan if tep else None
-    if duong_dan is None or not duong_dan.is_file():
+    try:
+        # Đọc qua luu_tru (thư mục local hoặc bucket private Supabase): trình duyệt không thấy nơi lưu thật
+        noi_dung = luu_tru.doc(tep.duong_dan) if tep else None
+    except (FileNotFoundError, ValueError):
+        noi_dung = None
+    if noi_dung is None:
         raise LoiNghiepVu("KHONG_TIM_THAY", "Không tìm thấy tệp", 404)
-    return FileResponse(
-        duong_dan,
-        media_type=LOAI.get(duong_dan.suffix, "application/octet-stream"),
+    return Response(
+        noi_dung,
+        media_type=LOAI.get(Path(tep.duong_dan).suffix, "application/octet-stream"),
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"},
     )
