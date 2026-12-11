@@ -668,6 +668,8 @@ function DonThatBaiCanXuLy({
   const [loi, setLoi] = useState('')
   const [dangGhep, setDangGhep] = useState<DonThatBai | null>(null)
   const [nhanLai, setNhanLai] = useState<DonThatBai | null>(null)
+  // BR-37: đơn đang ghi "kho vẫn từ chối" và lý do (ô nhập trong trang, không dùng hộp của trình duyệt)
+  const [tuChoi, setTuChoi] = useState<{ d: DonThatBai; lyDo: string } | null>(null)
   const [canTuyenVe, setCanTuyenVe] = useState(false)
   const [dangGui, setDangGui] = useState(false)
   const hoi = useXacNhan()
@@ -702,15 +704,14 @@ function DonThatBaiCanXuLy({
     }
   }
 
-  async function vanTuChoi(d: DonThatBai) {
-    const lyDo = window.prompt(
-      `Kho ${d.ten_kho_giao} vẫn từ chối đơn ${d.ma_don}: ghi lý do (đếm 1 lần, BR-37)`,
-    )
-    if (!lyDo?.trim()) return
+  async function vanTuChoi() {
+    if (!tuChoi?.lyDo.trim()) return
+    const { d, lyDo } = tuChoi
     setLoi('')
     setDangGui(true)
     try {
       await khoVanTuChoi(d.id, lyDo.trim())
+      setTuChoi(null)
       onXong(`Đã ghi kho vẫn từ chối đơn ${d.ma_don}.`)
     } catch (e) {
       setLoi(e instanceof LoiApi ? e.message : 'Không lưu được, vui lòng thử lại')
@@ -807,7 +808,7 @@ function DonThatBaiCanXuLy({
                                 title={
                                   datNguong ? `Đạt ${d.nguong} lần giao không được (BR-37)` : ''
                                 }
-                                onClick={() => vanTuChoi(d)}
+                                onClick={() => setTuChoi({ d, lyDo: '' })}
                               >
                                 Kho vẫn từ chối
                               </button>
@@ -851,6 +852,36 @@ function DonThatBaiCanXuLy({
               })}
             </tbody>
           </table>
+          {tuChoi && (
+            <form
+              className="thanh-cong-cu canh-bao"
+              onSubmit={(e) => {
+                e.preventDefault()
+                vanTuChoi()
+              }}
+            >
+              <label>
+                Kho {tuChoi.d.ten_kho_giao} vẫn từ chối đơn {tuChoi.d.ma_don}: lý do (đếm 1 lần,
+                BR-37)
+                <input
+                  required
+                  autoFocus
+                  maxLength={300}
+                  value={tuChoi.lyDo}
+                  onChange={(e) => setTuChoi({ ...tuChoi, lyDo: e.target.value })}
+                />
+              </label>
+              <button disabled={dangGui || !tuChoi.lyDo.trim()}>Xác nhận</button>
+              <button
+                type="button"
+                className="phu"
+                disabled={dangGui}
+                onClick={() => setTuChoi(null)}
+              >
+                Thôi
+              </button>
+            </form>
+          )}
         </div>
       </NoteCanhBao>
       {nhanLai && (
