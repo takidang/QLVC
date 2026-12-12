@@ -26,3 +26,20 @@ def test_chay_lai_thi_dat_lai_mat_khau_va_mo_khoa(db):
     assert dung_mat_khau(ql.mat_khau_bam, "matkhaumoi1")
     assert db.scalar(select(TaiXe.id).where(TaiXe.so_gplx == "DEMO000001")) is not None
     assert len(db.scalars(select(TaiXe)).all()) == 1  # không tạo trùng hồ sơ tài xế
+
+
+def test_ban_public_lay_mat_khau_tu_bien_moi_truong(client, db, monkeypatch):
+    """APP_ENV=demo: không truyền mật khẩu thì lấy MAT_KHAU_DEMO; thiếu cả hai thì không tạo (không dùng demo12345)."""
+    from app.config import get_settings
+    from app.tai_khoan_demo import main
+
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "app_env", "demo")
+    monkeypatch.setattr(cfg, "mat_khau_demo", "")
+    assert main([]) == 1
+    assert db.query(NguoiDung).count() == 0
+    monkeypatch.setattr(cfg, "mat_khau_demo", "Rieng-2026!")
+    assert main([]) == 0
+    dang_nhap = {"ten_dang_nhap": "ketoan"}
+    assert client.post("/api/auth/dang-nhap", json=dang_nhap | {"mat_khau": "Rieng-2026!"}).status_code == 200
+    assert client.post("/api/auth/dang-nhap", json=dang_nhap | {"mat_khau": MAT_KHAU_DEV}).status_code == 401
