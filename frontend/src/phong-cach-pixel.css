@@ -3091,7 +3091,7 @@
   }
   :root[data-phong-cach='pixel'] .dang-nhap .dn-phieu .dn-quen::before,
   :root[data-phong-cach='pixel'] .dang-nhap .dn-phieu .dn-quen::after {
-    content: ' * ';
+    content: ' * ' / ''; /* trình đọc màn hình bỏ qua dấu * */
   }
   :root[data-phong-cach='pixel'] .dn-phieu hr {
     margin: 0;
