@@ -53,6 +53,10 @@ def main(argv: list[str]) -> int:
     else:
         print("Bản demo: đặt MAT_KHAU_DEMO hoặc chạy python -m app.tai_khoan_demo <mật khẩu>", file=sys.stderr)
         return 1
+    if get_settings().app_env != "dev" and mat_khau == MAT_KHAU_DEV:
+        # Như seed (mat_khau_nap): mật khẩu dev có trong repo công khai, bản public không được dùng
+        print("Bản demo: không dùng mật khẩu dev, đặt mật khẩu riêng", file=sys.stderr)
+        return 1
     with sessionmaker(get_engine())() as db:
         try:
             ds = tao_tai_khoan_demo(db, mat_khau)

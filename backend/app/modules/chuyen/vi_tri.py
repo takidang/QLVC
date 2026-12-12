@@ -97,7 +97,7 @@ def vi_tri(db: Session, doi_tuong: str, id_: int, t: datetime, bo: int | None = 
 
 def ten_noi(db: Session, v: ViTri) -> str:
     if v.loai == TREN_DUONG:
-        return "đang trên đường (chuyến khác)"
+        return "trên đường (chuyến khác)"  # câu ghép luôn có "đang ở …" phía trước
     if v.loai == BAI:
         return "bãi xe"
     n = db.get(Nut, v.nut_id)
