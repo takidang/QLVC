@@ -358,10 +358,10 @@ export default function DangNhap({ onXong }: { onXong: (nd: NguoiDung) => void }
                         <button disabled={dangGui}>
                           {dangGui ? 'Đang đăng nhập…' : 'Đăng nhập'}
                         </button>
-                        <p className="dn-quen">Quên mật khẩu? Liên hệ Quản lý để được đặt lại.</p>
                         <button type="button" className="dn-xe" onClick={() => doiPhieu('khach')}>
                           Khách hàng? Xé phiếu
                         </button>
+                        <p className="dn-quen">Quên mật khẩu? Liên hệ Quản lý để được đặt lại.</p>
                       </form>
                     ) : (
                       <form
