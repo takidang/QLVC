@@ -1,12 +1,19 @@
 """Lưu ảnh, chữ ký (kien-truc.md KT-07, mục 9). Dùng chung cho UC-18…21, 33, 39.
 
-shortcut: chỉ ghi thư mục local (dev); Supabase Storage làm khi triển khai demo (`LUU_TRU=supabase`).
+`LUU_TRU=local` (dev): thư mục `backend/uploads/`. `LUU_TRU=supabase` (bản public trên Render, ổ đĩa không giữ file):
+bucket private của Supabase Storage, gọi REST bằng khóa service chỉ máy chủ có. Trình duyệt không bao giờ thấy URL
+Supabase: ảnh luôn đi qua backend (kiểm quyền, link ký HMAC ở `modules/tep`).
 """
 
+import logging
 import re
+import urllib.error
+import urllib.request
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
+from app.config import get_settings
 from app.loi import LoiNghiepVu
 
 KICH_THUOC_TOI_DA = 500 * 1024  # NFR-PER-03: trình duyệt nén trước, máy chủ vẫn chặn
@@ -36,21 +43,68 @@ def kiem_anh(du_lieu: bytes) -> str:
     raise LoiNghiepVu("ANH_SAI_LOAI", "Ảnh phải là JPEG hoặc PNG", 400)
 
 
+HAN_GOI = 20  # giây chờ Supabase mỗi lần gọi
+
+
+def _supabase(phuong_thuc: str, ten: str, du_lieu: bytes | None = None) -> bytes:
+    """Gọi Storage REST. Thiếu đối tượng → FileNotFoundError; lỗi khác → 503 (không lộ chi tiết Supabase ra ngoài)."""
+    cfg = get_settings()
+    goc = f"{cfg.supabase_url.rstrip('/')}/storage/v1/object"
+    # Bucket private: đọc qua /authenticated/ bằng khóa service; ghi, xóa ở /object/<bucket>/<tên>
+    duong = f"{'/authenticated' if phuong_thuc == 'GET' else ''}/{quote(cfg.supabase_bucket)}/{ten}"
+    khoa = cfg.supabase_service_role_key
+    tieu_de = {"apikey": khoa}
+    if not khoa.startswith("sb_"):  # khóa service_role kiểu cũ là JWT: gửi thêm Bearer; khóa mới sb_secret_ chỉ apikey
+        tieu_de["Authorization"] = f"Bearer {khoa}"
+    if du_lieu is not None:
+        tieu_de |= {"Content-Type": LOAI_ANH[Path(ten).suffix], "x-upsert": "false"}
+    yc = urllib.request.Request(goc + duong, data=du_lieu, method=phuong_thuc, headers=tieu_de)
+    try:
+        with urllib.request.urlopen(yc, timeout=HAN_GOI) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        # Storage trả 400 hoặc 404 (kèm "not_found") khi đối tượng không có
+        if e.code in (400, 404) and phuong_thuc != "POST":
+            raise FileNotFoundError(ten) from None
+        logging.getLogger(__name__).warning("SUPABASE %s %s → %s", phuong_thuc, ten, e.code)
+    except (urllib.error.URLError, TimeoutError) as e:
+        logging.getLogger(__name__).warning("SUPABASE %s %s → %s", phuong_thuc, ten, type(e).__name__)
+    raise LoiNghiepVu("LUU_TRU_LOI", "Kho ảnh đang bận, vui lòng thử lại", 503)
+
+
+def _dung_supabase() -> bool:
+    return get_settings().luu_tru == "supabase"
+
+
 def luu(du_lieu: bytes, duoi: str) -> str:
     """Ghi file với tên do máy chủ sinh; trả tên để lưu vào CSDL."""
-    THU_MUC.mkdir(parents=True, exist_ok=True)
     ten = f"{uuid.uuid4().hex}{duoi}"
+    if _dung_supabase():
+        _supabase("POST", _duong_dan(ten).name, du_lieu)
+        return ten
+    THU_MUC.mkdir(parents=True, exist_ok=True)
     (THU_MUC / ten).write_bytes(du_lieu)
     return ten
 
 
 def doc(ten: str) -> bytes:
     """Đọc nội dung ảnh đã lưu; tên sai dạng → ValueError, thiếu file → FileNotFoundError."""
-    duong_dan = _duong_dan(ten)
+    duong_dan = _duong_dan(ten)  # kiểm tên trước mọi nơi lưu: chặn .., /, ký tự lạ
+    if _dung_supabase():
+        return _supabase("GET", duong_dan.name)
     if not duong_dan.is_file():
         raise FileNotFoundError(ten)
     return duong_dan.read_bytes()
 
 
 def xoa(ten: str) -> None:
-    _duong_dan(ten).unlink(missing_ok=True)
+    duong_dan = _duong_dan(ten)
+    if not _dung_supabase():
+        duong_dan.unlink(missing_ok=True)
+        return
+    try:
+        _supabase("DELETE", duong_dan.name)
+    except (FileNotFoundError, LoiNghiepVu):
+        # Như missing_ok: xóa chỉ để dọn (lưu hỏng giữa chừng, đổi ảnh đại diện); hỏng thì để rác trong bucket,
+        # không che lỗi gốc đang xử lý (lỗi đã ghi log ở _supabase)
+        pass

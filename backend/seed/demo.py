@@ -1,5 +1,7 @@
 """Nạp dữ liệu demo tính theo ngày chạy lệnh (story DEMO): python -m seed.demo [--ngay-moi]
 
+Máy dev (APP_ENV=dev): mật khẩu chung của tài khoản dev. Bản public (APP_ENV=demo): mật khẩu lấy từ MAT_KHAU_DEMO.
+
 Mọi thao tác đi qua API thật (đăng nhập đúng vai trò, đúng kiểm tra quy tắc); chỉ "bây giờ" được đặt lùi
 bằng đồng hồ giả (`seed/dong_ho.py`) để có chuyến đã chạy, đã quyết toán. Không xóa dữ liệu nào.
 
@@ -133,9 +135,24 @@ def _kiem(r, *ma):
     return r.json() if r.content else None
 
 
+_MAT_KHAU = MAT_KHAU_DEV  # nap() đặt lại theo môi trường (mat_khau_nap)
+
+
+def mat_khau_nap() -> str:
+    """Máy dev: mật khẩu chung demo12345. Bản public (APP_ENV=demo): bắt buộc MAT_KHAU_DEMO riêng, vì mật khẩu dev
+    ai cũng biết (góp ý review #46, triển khai Render)."""
+    cfg = get_settings()
+    if cfg.app_env == "dev":
+        return MAT_KHAU_DEV
+    mk = getattr(cfg, "mat_khau_demo", "")
+    if len(mk) < 8 or mk == MAT_KHAU_DEV:
+        raise LoiNap("APP_ENV=demo: đặt MAT_KHAU_DEMO riêng (ít nhất 8 ký tự, khác mật khẩu dev) rồi mới nạp")
+    return mk
+
+
 def _may(ten: str) -> TestClient:
     c = TestClient(app, base_url="https://testserver")
-    _kiem(c.post("/api/auth/dang-nhap", json={"ten_dang_nhap": ten, "mat_khau": MAT_KHAU_DEV}))
+    _kiem(c.post("/api/auth/dang-nhap", json={"ten_dang_nhap": ten, "mat_khau": _MAT_KHAU}))
     return c
 
 
@@ -220,7 +237,7 @@ def tao_danh_muc(dp: TestClient, ql: TestClient, hom_nay: date) -> None:
                     json={
                         "ten_dang_nhap": ten,
                         "ho_ten": ho_ten,
-                        "mat_khau": MAT_KHAU_DEV,
+                        "mat_khau": _MAT_KHAU,
                         "so_gplx": f"79{i:010d}",
                         "hang_gplx": "C",
                         "han_gplx": han,
@@ -692,10 +709,8 @@ def ket_thuc_chuyen_treo(dp: TestClient, nay: date) -> int:
 
 
 def nap(ngay_moi: bool = False, bay_gio: datetime | None = None) -> str:
-    # Mật khẩu chung demo12345 ai cũng biết: chỉ nạp trên máy dev / máy demo local, không bao giờ trên Render
-    # (APP_ENV=demo phải đặt mật khẩu riêng qua app.tai_khoan_demo – góp ý Kiệt review #46)
-    if get_settings().app_env != "dev":
-        raise LoiNap(f"Chỉ chạy khi APP_ENV=dev (đang là {get_settings().app_env}): dữ liệu demo dùng mật khẩu chung")
+    global _MAT_KHAU
+    _MAT_KHAU = mat_khau_nap()  # mọi tài khoản seed (4 vai trò, tài xế) dùng mật khẩu này
     bay_gio = (bay_gio or datetime.now(GIO_VN)).astimezone(GIO_VN)
     nay = bay_gio.date()
     t = bay_gio.hour * 60 + bay_gio.minute // 10 * 10
@@ -713,7 +728,7 @@ def nap(ngay_moi: bool = False, bay_gio: datetime | None = None) -> str:
             raise LoiNap("CSDL đã có chuyến, không nạp chồng. Sáng ngày demo dùng: python -m seed.demo --ngay-moi")
         if ngay_moi and hom_nay_co:
             raise LoiNap(f"Hôm nay ({nay:%d/%m}) đã có {hom_nay_co} chuyến, không thêm nữa")
-        tao_tai_khoan_demo(db, MAT_KHAU_DEV)
+        tao_tai_khoan_demo(db, _MAT_KHAU)
 
     so = [int(bay_gio.timestamp()) % 9000 * 10]  # số trong SĐT mẫu, khác nhau giữa các lần chạy
     with dong_ho.gia():

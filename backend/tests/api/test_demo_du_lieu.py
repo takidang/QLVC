@@ -184,12 +184,19 @@ def test_demo_ngay_moi_ket_thuc_chuyen_treo(da_nap):
     assert len(dang_chay.json()["du_lieu"]) == 2  # chỉ còn 2 chuyến đang chạy của hôm nay mới
 
 
-def test_demo_chi_chay_o_dev(db, monkeypatch):
-    """Không nạp trên bản demo (Render): mật khẩu demo12345 ai cũng biết (góp ý review #46)."""
-    monkeypatch.setattr(demo, "get_settings", lambda: type("S", (), {"app_env": "demo"})())
-    with pytest.raises(demo.LoiNap, match="APP_ENV=dev"):
+@pytest.mark.parametrize("mk", ["", "ngan", demo.MAT_KHAU_DEV])
+def test_demo_ban_public_can_mat_khau_rieng(db, monkeypatch, mk):
+    """Bản public (APP_ENV=demo, Render): không nạp bằng mật khẩu demo12345 ai cũng biết (góp ý review #46)."""
+    monkeypatch.setattr(demo, "get_settings", lambda: type("S", (), {"app_env": "demo", "mat_khau_demo": mk})())
+    with pytest.raises(demo.LoiNap, match="MAT_KHAU_DEMO"):
         demo.nap(bay_gio=LUC)
     assert dem(db, Chuyen) == 0 and dem(db, NguoiDung) == 0
+
+
+def test_demo_ban_public_dung_mat_khau_rieng(monkeypatch):
+    cfg = type("S", (), {"app_env": "demo", "mat_khau_demo": "Rieng-2026!"})()
+    monkeypatch.setattr(demo, "get_settings", lambda: cfg)
+    assert demo.mat_khau_nap() == "Rieng-2026!"
 
 
 def test_demo_ngoai_khung_gio(db):

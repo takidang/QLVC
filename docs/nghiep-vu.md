@@ -284,7 +284,7 @@ Kiểm khi: G = ghép/gỡ đơn trước khi chạy, C = chốt, X = lập chuy
 | BR-23 | Chốt: kiểm lại nhóm A, B, J, L; chuyến 0 đơn phải xác nhận "chạy rỗng" và chọn kho cuối; chốt định mức **của chuyến** (theo đoạn xe chạy, mục 2.1), lương, kho cuối (BR-71) | Chặn |
 | BR-24 | Mở chốt chỉ khi không còn tạm ứng `HIEU_LUC` | Chặn |
 | BR-25 | Hủy chuyến chỉ khi `LAP`, `DA_CHOT`, bắt buộc lý do; đơn về `CHO_GHEP`; tạm ứng phải thu hồi trước. ✅ Thêm: chuyến sau bị lệch vị trí thì gắn cờ (BR-78) | Chặn |
-| BR-26 | ✅ *Sửa.* Bắt đầu chỉ do tài xế của chuyến, trong khung [giờ dự kiến − `CFG-33`, giờ dự kiến + `CFG-34`]; giờ dự kiến đã lùi theo BR-73. **Đi từ bãi: giờ dự kiến là giờ rời bãi**, vì tài xế bấm bắt đầu ở bãi. Ngoài khung: Điều phối xác nhận, ghi lý do. (0.5: trong ngày khởi hành.) Kiểm lại BR-11…15, vị trí (74, 75), khoảng cách theo giờ **thật** (76), đợt làm việc (84); nhập km (70); xe, người không có chuyến khác đang chạy | Chặn |
+| BR-26 | ✅ *Sửa.* Bắt đầu chỉ do tài xế của chuyến, trong khung [giờ dự kiến − `CFG-33`, giờ dự kiến + `CFG-34`]; giờ dự kiến đã lùi theo BR-73. **Đi từ bãi: giờ dự kiến là giờ rời bãi**, vì tài xế bấm bắt đầu ở bãi. Ngoài khung: Điều phối xác nhận, ghi lý do; mở chốt thì xác nhận này mất, chốt lại phải xác nhận lại. (0.5: trong ngày khởi hành.) Kiểm lại BR-11…15, vị trí (74, 75), khoảng cách theo giờ **thật** (76), đợt làm việc (84); nhập km (70); xe, người không có chuyến khác đang chạy | Chặn |
 | BR-27 | ~~Xuất phát~~ | Bỏ ở 0.5 |
 | BR-28 | Tài xế kết thúc chỉ khi mọi đơn hiệu lực đã `DA_GIAO`, `TRA_HANG` hoặc `THAT_BAI`; nhập km cuối. ✅ Phải ở kho cuối chuyến; không còn đơn `DA_LAY` nên xe luôn trống (BR-88) | Chặn |
 | BR-29 | Sau `DA_QUYET_TOAN`, chuyến và chi phí chỉ đọc, kể cả Quản lý | Chặn |
@@ -871,8 +871,8 @@ Hai điều kèm theo (Kiệt thêm, Tài đồng ý):
 Mỗi đợt kèm test, dữ liệu demo, sửa tài liệu. Làm trên nhánh từ `dev`; đụng `models/`, migration thì báo nhau trước.
 
 ### 13.5 Còn chờ
-- 🟡 Ba văn bản chưa đọc ở 13.2, và chế độ riêng theo Điều 116: đọc xong mới quyết có **chặn** giờ làm hay vẫn cảnh báo.
-- Hạn nộp hoặc demo lại: chưa có.
+- ✅ Giờ làm việc (BR-111): chốt theo code là **cảnh báo, vẫn xếp được**. Ba văn bản ở 13.2 và chế độ riêng theo Điều 116 chưa đọc: ghi vào phần hạn chế của báo cáo (Kiệt chốt 11/12).
+- ✅ Hạn nộp: 21–27/12/2026 trên LMS (báo cáo, link bản public, mã nguồn).
 
 ---
 
