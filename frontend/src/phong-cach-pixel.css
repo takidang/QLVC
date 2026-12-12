@@ -3077,6 +3077,9 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
+  :root[data-phong-cach='pixel'] .dn-quen {
+    font-size: 0.72rem;
+  }
   :root[data-phong-cach='pixel'] .dn-phieu hr {
     margin: 0;
     border: 0;
