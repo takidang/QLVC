@@ -4811,11 +4811,12 @@
     background: color-mix(in srgb, var(--n-butter) 24%, var(--noi));
   }
   /* Bảng khoản chi: dòng nhập hộ đi chung khoản phía trên, nên sọc tính theo khoản (lớp chan), không theo nth-child.
-     Dùng tr:not(.chan) / tr.chan để thắng quy tắc sọc chung main.trang … tr:nth-child(even). */
-  :root[data-phong-cach='pixel'] .qt-khoi table.qt-khoan tbody tr:not(.chan) td {
+     Dùng tr:not(.chan) / tr.chan để thắng quy tắc sọc chung main.trang … tr:nth-child(even).
+     Bỏ qua td.trong (dòng "không có khoản chi") để giữ nền xám chung. */
+  :root[data-phong-cach='pixel'] .qt-khoi table.qt-khoan tbody tr:not(.chan) td:not(.trong) {
     background: var(--noi);
   }
-  :root[data-phong-cach='pixel'] .qt-khoi table.qt-khoan tbody tr.chan td {
+  :root[data-phong-cach='pixel'] .qt-khoi table.qt-khoan tbody tr.chan td:not(.trong) {
     background: color-mix(in srgb, var(--n-cream) 32%, var(--noi));
   }
   :root[data-phong-cach='pixel'] .qt-khoi table.qt-khoan tbody tr.qt-nhap-ho td {
@@ -4826,7 +4827,7 @@
     table.qt-khoan
     tbody
     :is(tr:hover, tr.co-nhap-ho:hover + tr.qt-nhap-ho, tr:has(+ tr.qt-nhap-ho:hover))
-    td {
+    td:not(.trong) {
     background: color-mix(in srgb, var(--n-butter) 24%, var(--noi));
   }
   :root[data-phong-cach='pixel'] .qt-khoi tbody th {
