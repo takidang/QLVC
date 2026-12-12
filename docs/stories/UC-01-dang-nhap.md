@@ -14,7 +14,7 @@ Người dùng nội bộ nhập tên đăng nhập và mật khẩu; đúng th�
 - **Đăng xuất:** `POST /api/auth/dang-xuat` xóa cookie, về trang đăng nhập.
 - **Ngoại lệ:** sai tên hoặc sai mật khẩu → một thông báo chung, không lộ tên đăng nhập có tồn tại hay không; tài khoản `NGUNG` → không đăng nhập được; sai liên tiếp quá ngưỡng → khóa tạm (NFR-SEC-05).
 - **Mỗi request sau đó:** đọc cookie, kiểm chữ ký (chỉ `HS256`), hạn, và tài khoản còn `HOAT_DONG` (khóa tài khoản có hiệu lực ngay, không đợi token hết hạn).
-- **Ngoài phạm vi:** tạo/sửa/khóa người dùng (UC-02), đổi mật khẩu, quên mật khẩu (hướng phát triển).
+- **Ngoài phạm vi:** tạo/sửa/khóa người dùng (UC-02), đổi mật khẩu, quên mật khẩu tự phục vụ (hướng phát triển; dưới nút Đăng nhập có dòng "Quên mật khẩu? Liên hệ Quản lý để được đặt lại.", Quản lý đặt lại ở UC-02).
 
 ## Tiêu chí chấp nhận
 

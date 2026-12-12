@@ -294,6 +294,12 @@ body {
   color: var(--do-chu);
   background: color-mix(in srgb, var(--do) 9%, transparent);
 }
+.dang-nhap .dn-quen {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--phu);
+  text-align: center;
+}
 .dang-nhap button {
   display: flex;
   align-items: center;
