@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 from app.auth.bao_mat import dung_mat_khau
@@ -43,3 +44,16 @@ def test_ban_public_lay_mat_khau_tu_bien_moi_truong(client, db, monkeypatch):
     dang_nhap = {"ten_dang_nhap": "ketoan"}
     assert client.post("/api/auth/dang-nhap", json=dang_nhap | {"mat_khau": "Rieng-2026!"}).status_code == 200
     assert client.post("/api/auth/dang-nhap", json=dang_nhap | {"mat_khau": MAT_KHAU_DEV}).status_code == 401
+
+
+@pytest.mark.parametrize("cach", ["bien", "tham_so"])
+def test_ban_public_khong_nhan_mat_khau_dev(db, monkeypatch, cach):
+    """APP_ENV=demo: mật khẩu dev (có trong repo) bị từ chối dù đặt qua MAT_KHAU_DEMO hay truyền tham số."""
+    from app.config import get_settings
+    from app.tai_khoan_demo import main
+
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "app_env", "demo")
+    monkeypatch.setattr(cfg, "mat_khau_demo", MAT_KHAU_DEV if cach == "bien" else "")
+    assert main([] if cach == "bien" else [MAT_KHAU_DEV]) == 1
+    assert db.query(NguoiDung).count() == 0

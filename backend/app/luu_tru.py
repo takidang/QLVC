@@ -63,10 +63,13 @@ def _supabase(phuong_thuc: str, ten: str, du_lieu: bytes | None = None) -> bytes
         with urllib.request.urlopen(yc, timeout=HAN_GOI) as r:
             return r.read()
     except urllib.error.HTTPError as e:
-        # Storage trả 400 hoặc 404 (kèm "not_found") khi đối tượng không có
-        if e.code in (400, 404) and phuong_thuc != "POST":
+        # Storage báo thiếu đối tượng bằng 404, hoặc 400 kèm "statusCode":"404". Sai khóa cũng có thể là 400
+        # (kèm "statusCode":"403"): không coi là thiếu tệp, để log chỉ ra đúng nguyên nhân (góp ý review #157)
+        than = e.read(300).decode(errors="replace")
+        thieu = e.code == 404 or (e.code == 400 and '"statusCode":"404"' in than.replace(" ", ""))
+        if thieu and phuong_thuc != "POST":
             raise FileNotFoundError(ten) from None
-        logging.getLogger(__name__).warning("SUPABASE %s %s → %s", phuong_thuc, ten, e.code)
+        logging.getLogger(__name__).warning("SUPABASE %s %s → %s %s", phuong_thuc, ten, e.code, than)
     except (urllib.error.URLError, TimeoutError) as e:
         logging.getLogger(__name__).warning("SUPABASE %s %s → %s", phuong_thuc, ten, type(e).__name__)
     raise LoiNghiepVu("LUU_TRU_LOI", "Kho ảnh đang bận, vui lòng thử lại", 503)

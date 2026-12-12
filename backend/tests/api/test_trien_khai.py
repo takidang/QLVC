@@ -64,8 +64,8 @@ class _Kho(BaseHTTPRequestHandler):
     def do_GET(self):
         self.goi.append(("GET", self.path))
         ten = self._ten("/authenticated")
-        if ten is None:
-            return self._tra(403)
+        if ten is None:  # Storage thật trả sai khóa ở đây bằng 400, statusCode 403
+            return self._tra(400, b'{"statusCode":"403","error":"Unauthorized","message":"Invalid Compact JWS"}')
         if ten not in self.tep:
             return self._tra(400, b'{"statusCode":"404","error":"not_found"}')  # Storage báo thiếu bằng 400
         self._tra(200, self.tep[ten], "image/jpeg")
@@ -136,6 +136,9 @@ def test_supabase_sai_khoa_hoac_mat_ket_noi_tra_503(supabase, monkeypatch):
         luu_tru.luu(JPG, ".jpg")
     assert (e.value.status_code, e.value.ma) == (503, "LUU_TRU_LOI")
     assert KHOA not in e.value.thong_diep and "supabase" not in e.value.thong_diep.lower()
+    with pytest.raises(LoiNghiepVu) as e:  # sai khóa lúc đọc (400, statusCode 403): 503, không báo nhầm thiếu tệp
+        luu_tru.doc(f"{'a' * 32}.jpg")
+    assert e.value.status_code == 503
     monkeypatch.setattr(get_settings(), "supabase_url", "http://127.0.0.1:9")  # cổng không ai nghe
     with pytest.raises(LoiNghiepVu) as e:
         luu_tru.doc(f"{'a' * 32}.jpg")

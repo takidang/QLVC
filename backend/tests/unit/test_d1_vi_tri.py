@@ -144,3 +144,10 @@ def test_d1_ac13_dinh_muc_di_tu_bai_va_chay_het_tuyen():
     assert (tu_bai.dau, tu_bai.cau_duong) == (583_000, 212_000)
     het = dinh_muc_chuyen(550_000, 200_000, 250_000, 170, 170, 0, co_don=True, buoc=1000)
     assert het.tong == 1_000_000  # chia hết: không làm tròn thêm
+
+
+def test_ten_noi_tren_duong_khong_lap_chu_dang():
+    """Câu ghép "đang ở {nơi}" không thành "đang ở đang trên đường" (góp ý review D4)."""
+    from app.modules.chuyen.vi_tri import ten_noi
+
+    assert ten_noi(None, ViTri(TREN_DUONG)) == "trên đường (chuyến khác)"

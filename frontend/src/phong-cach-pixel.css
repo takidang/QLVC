@@ -3091,6 +3091,7 @@
   }
   :root[data-phong-cach='pixel'] .dang-nhap .dn-phieu .dn-quen::before,
   :root[data-phong-cach='pixel'] .dang-nhap .dn-phieu .dn-quen::after {
+    content: ' * '; /* trình duyệt cũ không hiểu dạng có / thì vẫn hiện dấu * */
     content: ' * ' / ''; /* trình đọc màn hình bỏ qua dấu * */
   }
   :root[data-phong-cach='pixel'] .dn-phieu hr {
