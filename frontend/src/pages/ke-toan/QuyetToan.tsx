@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import type { NguoiDung } from '../../api/auth'
 import { TEN_LOAI_CHI, TEN_TRANG_THAI_CHI, type LoaiChi } from '../../api/chiPhi'
@@ -387,48 +387,55 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                           onThoi={() => setDangXet(null)}
                         />
                       ) : (
-                        <tr key={k.id}>
-                          <td>
-                            {TEN_LOAI_CHI[k.loai]}
-                            {k.so_lit !== null && ` · ${lit(k.so_lit)}`}
-                          </td>
-                          <td>
-                            {k.ghi_chu}
-                            {k.nhap_ho_boi && (
-                              <small className="nhap-ho">
-                                Nhập hộ bởi {k.nhap_ho_boi}: {k.ly_do_nhap_ho}
-                              </small>
-                            )}
-                          </td>
-                          <td>{dong(k.so_tien_khai)}</td>
-                          <td>{k.so_tien_duyet === null ? '–' : dong(k.so_tien_duyet)}</td>
-                          <td>
-                            <Nhan loai={`CHI_${k.trang_thai}`}>
-                              {TEN_TRANG_THAI_CHI[k.trang_thai]}
-                            </Nhan>
-                          </td>
-                          <td className="hanh-dong">
-                            {k.anh.map((t, i) => (
-                              <button key={t} className="phu" onClick={() => void xemAnh(t)}>
-                                Ảnh {i + 1}
-                              </button>
-                            ))}
-                          </td>
-                          <td className="hanh-dong">
-                            {ghiDuoc && k.nguoi_tao === toi?.id && (
-                              <span className="ghi-chu">Bạn nhập hộ, người khác duyệt</span>
-                            )}
-                            {ghiDuoc && k.nguoi_tao !== toi?.id && (
-                              <button
-                                className={k.trang_thai === 'CHO_DUYET' ? '' : 'phu'}
-                                disabled={dangGui}
-                                onClick={() => setDangXet(k.id)}
-                              >
-                                {k.trang_thai === 'CHO_DUYET' ? 'Xét' : 'Đổi'}
-                              </button>
-                            )}
-                          </td>
-                        </tr>
+                        <Fragment key={k.id}>
+                          <tr className={k.nhap_ho_boi ? 'co-nhap-ho' : undefined}>
+                            <td>
+                              {TEN_LOAI_CHI[k.loai]}
+                              {k.so_lit !== null && ` · ${lit(k.so_lit)}`}
+                            </td>
+                            <td>{k.ghi_chu}</td>
+                            <td className="qt-so">{dong(k.so_tien_khai)}</td>
+                            <td className="qt-so">
+                              {k.so_tien_duyet === null ? '–' : dong(k.so_tien_duyet)}
+                            </td>
+                            <td>
+                              <Nhan loai={`CHI_${k.trang_thai}`}>
+                                {TEN_TRANG_THAI_CHI[k.trang_thai]}
+                              </Nhan>
+                            </td>
+                            <td className="hanh-dong">
+                              {k.anh.map((t, i) => (
+                                <button key={t} className="phu" onClick={() => void xemAnh(t)}>
+                                  Ảnh {i + 1}
+                                </button>
+                              ))}
+                            </td>
+                            <td className="hanh-dong">
+                              {ghiDuoc && k.nguoi_tao === toi?.id && (
+                                <span className="ghi-chu">Bạn nhập hộ, người khác duyệt</span>
+                              )}
+                              {ghiDuoc && k.nguoi_tao !== toi?.id && (
+                                <button
+                                  className={k.trang_thai === 'CHO_DUYET' ? '' : 'phu'}
+                                  disabled={dangGui}
+                                  onClick={() => setDangXet(k.id)}
+                                >
+                                  {k.trang_thai === 'CHO_DUYET' ? 'Xét' : 'Đổi'}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                          {/* Review D7: dòng nhập hộ trải hết bề ngang, ô Ghi chú không bị chật */}
+                          {k.nhap_ho_boi && (
+                            <tr className="qt-nhap-ho">
+                              <td colSpan={7}>
+                                <small className="nhap-ho">
+                                  Nhập hộ bởi {k.nhap_ho_boi}: {k.ly_do_nhap_ho}
+                                </small>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
                       ),
                     )}
                     {bang.khoan.length === 0 && (

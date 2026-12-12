@@ -2840,6 +2840,16 @@ rect.chon {
 .qt-khoi .ghi-chu {
   margin: 8px 0 0;
 }
+/* Review D7: dòng "Nhập hộ bởi … : lý do" nằm riêng dưới khoản chi, liền khối với dòng trên */
+.qt-khoi tr.co-nhap-ho > td {
+  border-bottom: 0;
+}
+.qt-khoi tr.qt-nhap-ho > td {
+  padding-top: 0;
+}
+.qt-khoi td.qt-so {
+  white-space: nowrap;
+}
 /* Dòng tổng, dòng lãi trong thân bảng: đậm như số, không mờ như tiêu đề cột */
 .qt-khoi tbody th {
   padding-block: 11px;
