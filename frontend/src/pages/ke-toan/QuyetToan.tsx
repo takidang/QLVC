@@ -359,7 +359,7 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                 {bang.so_cho_duyet > 0 && (
                   <p className="canh-bao">Còn {bang.so_cho_duyet} khoản chờ duyệt.</p>
                 )}
-                <table>
+                <table className="qt-khoan">
                   <thead>
                     <tr>
                       <th>Loại</th>
@@ -372,7 +372,7 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {bang.khoan.map((k) =>
+                    {bang.khoan.map((k, i) =>
                       dangXet === k.id ? (
                         <XetKhoan
                           key={k.id}
@@ -388,7 +388,13 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                         />
                       ) : (
                         <Fragment key={k.id}>
-                          <tr className={k.nhap_ho_boi ? 'co-nhap-ho' : undefined}>
+                          <tr
+                            className={
+                              [k.nhap_ho_boi && 'co-nhap-ho', i % 2 === 1 && 'chan']
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                            }
+                          >
                             <td>
                               {TEN_LOAI_CHI[k.loai]}
                               {k.so_lit !== null && ` · ${lit(k.so_lit)}`}
@@ -427,7 +433,7 @@ export default function QuyetToan({ chiXem = false }: { chiXem?: boolean }) {
                           </tr>
                           {/* Review D7: dòng nhập hộ trải hết bề ngang, ô Ghi chú không bị chật */}
                           {k.nhap_ho_boi && (
-                            <tr className="qt-nhap-ho">
+                            <tr className={i % 2 === 1 ? 'qt-nhap-ho chan' : 'qt-nhap-ho'}>
                               <td colSpan={7}>
                                 <small className="nhap-ho">
                                   Nhập hộ bởi {k.nhap_ho_boi}: {k.ly_do_nhap_ho}
