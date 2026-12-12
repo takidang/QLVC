@@ -78,14 +78,13 @@ Không còn tiêu chí nào chưa kiểm.
 
 ## Lỗi còn mở
 
-Không có tiêu chí nào ở trạng thái "không đạt". Các điểm dưới đây nằm ngoài tiêu chí, phát hiện khi kiểm thử khám phá 08/12 (#141) và khi review #142, #144, #146. Không điểm nào chặn lên `main`:
+Không có tiêu chí nào ở trạng thái "không đạt". Các điểm dưới đây nằm ngoài tiêu chí, phát hiện khi kiểm thử khám phá 08/12 (#141), thử tay #150 (10–11/12) và khi review #142, #144, #146, #153. Không điểm nào chặn lên `main`:
 
 | Nguồn | Điểm | Mức |
 |---|---|---|
-| 08/12 mục 5 | `npm audit`: react-router 2 lỗ hổng mức high (chủ yếu SSR, dự án là SPA) | Nên sửa, cần hỏi trước khi nâng package |
 | Review #144 | Bảng lãi lỗ theo chuyến chưa ghi chú phần doanh thu ghi sau | Có thì tốt |
 | 08/12 mục 9–10 | Dữ liệu demo thiếu tài xế rảnh buổi chiều (lúc demo dùng chuyến Đang lập có sẵn), script phá thử cũ hỏng vì API D2 | Có thì tốt |
-| Review #146 | Test đảo người liên hệ đơn trả mới kiểm số điện thoại, chưa kiểm tên | Có thì tốt |
-| 26/11 TR-09 | `X-Forwarded-For` giả né được giới hạn tra cứu | Chỉ khi triển khai (Render) |
+| Review #153 | Cờ "đã cho bắt đầu ngoài giờ" không xóa khi mở chốt rồi chốt lại | Có thì tốt |
+| 26/11 TR-09 | `X-Forwarded-For` giả né được giới hạn tra cứu | Đã sửa 11/12 khi chuẩn bị triển khai: lấy IP proxy thêm vào (`SO_PROXY`), test `test_ip_sau_proxy_khach_gia_header_van_bi_chan` |
 
-Đã sửa sau kiểm thử 08/12: mục 1 (giao lại khi hàng ở kho nhận, #142), mục 4 (hủy đơn đã lấy, #142), mục 2 (lương phụ xe trong lãi lỗ, #144); mục 3, 6, 7, 8, đơn trả giao không được ở kho gửi (chặn, BR-90), nút "Giao lại", 360 px số đè ô (#146, Kiệt thử lại 5 ca trên CSDL thử 10/12).
+Đã sửa sau kiểm thử 08/12: mục 1 (giao lại khi hàng ở kho nhận, #142), mục 4 (hủy đơn đã lấy, #142), mục 2 (lương phụ xe trong lãi lỗ, #144); mục 3, 6, 7, 8, đơn trả giao không được ở kho gửi (chặn, BR-90), nút "Giao lại", 360 px số đè ô (#146, Kiệt thử lại 5 ca trên CSDL thử 10/12). Sau đó: mục 5 (react-router-dom 7.18.7, #151), test kiểm tên người liên hệ đơn trả (#148); sau thử tay #150: nút "Cho bắt đầu ngoài giờ" (#153), ô lý do "Kho vẫn từ chối" thay hộp trình duyệt (#154).

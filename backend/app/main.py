@@ -1,13 +1,20 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from sqlalchemy import text
 from sqlalchemy.exc import DataError
+from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth.router import router as auth_router
 from app.config import get_settings
+from app.db import get_db
 from app.loi import LoiNghiepVu
 from app.modules.bao_cao.router import router as bao_cao_router
 from app.modules.canh_bao.router import router as canh_bao_router
@@ -48,7 +55,15 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="QLVC", lifespan=lifespan)
+# Bản public (APP_ENV=demo) tắt Swagger: không bày sẵn danh sách API cho người lạ (góp ý Kiệt, triển khai Render)
+_MO_DOCS = get_settings().app_env == "dev"
+app = FastAPI(
+    title="QLVC",
+    lifespan=lifespan,
+    docs_url="/docs" if _MO_DOCS else None,
+    redoc_url="/redoc" if _MO_DOCS else None,
+    openapi_url="/openapi.json" if _MO_DOCS else None,
+)
 # Xếp theo chữ cái: thêm router mới chèn đúng chỗ, hai người thêm cùng lúc ít khi đụng nhau (docs/nhanh-git.md mục 4)
 app.include_router(auth_router)
 app.include_router(bang_gia_router)
@@ -118,5 +133,34 @@ async def loi_vuot_gioi_han(request: Request, exc: Exception) -> JSONResponse:
 
 
 @app.get("/api/health")
-def health() -> dict:
+def health(db: Annotated[Session, Depends(get_db)]) -> dict:
+    # Chạm CSDL: cron GitHub Actions gọi định kỳ để project Supabase miễn phí không bị tạm dừng (README, triển khai)
+    db.execute(text("select 1"))
     return {"trang_thai": "ok"}
+
+
+# KT-02: một service trên Render phục vụ luôn bản build React (frontend/dist, Dockerfile chép vào). Máy dev không có
+# thư mục này thì như cũ: Vite chạy riêng ở cổng 5173. Chỉ xử lý khi router đã trả 404 cho GET/HEAD ngoài /api, nên
+# mọi route API (kể cả 405 sai phương thức, 404 API không có) giữ nguyên.
+THU_MUC_WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+@app.exception_handler(StarletteHTTPException)
+async def giao_dien(request: Request, exc: StarletteHTTPException) -> Response:
+    goc = THU_MUC_WEB.resolve()
+    duong = request.url.path.lstrip("/")
+    if (
+        exc.status_code != 404
+        or request.method not in ("GET", "HEAD")
+        or duong == "api"
+        or duong.startswith("api/")
+        or not (goc / "index.html").is_file()
+    ):
+        return await http_exception_handler(request, exc)
+    tep = (goc / duong).resolve()
+    if duong and tep.is_relative_to(goc) and tep.is_file():  # chặn ../ ra ngoài thư mục build
+        # Tên file trong assets/ có mã băm theo nội dung: lưu lâu được; file khác (logo, favicon) giữ ngắn
+        han = "public, max-age=31536000, immutable" if duong.startswith("assets/") else "public, max-age=3600"
+        return FileResponse(tep, headers={"Cache-Control": han, "X-Content-Type-Options": "nosniff"})
+    # Đường dẫn của React Router (/dieu-phoi/chuyen/5, F5 giữa chừng): trả index.html, không lưu đệm để bản mới về ngay
+    return FileResponse(goc / "index.html", headers={"Cache-Control": "no-cache"})

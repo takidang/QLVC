@@ -6,7 +6,7 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_health():
+def test_health(db):  # chạm CSDL (cron giữ Supabase thức)
     r = client.get("/api/health")
     assert r.status_code == 200
     assert r.json() == {"trang_thai": "ok"}
