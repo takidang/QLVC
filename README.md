@@ -90,7 +90,7 @@ Một web service trên Render chạy `Dockerfile` ở thư mục gốc: dựng 
 | `JWT_SECRET` | sinh mới, **không dùng lại khóa máy dev**: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `LUU_TRU` | `supabase` |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | ở bước 1 |
-| `SO_PROXY` | `1` (Render có một proxy đứng trước; dùng để lấy đúng IP khách khi giới hạn tra cứu đơn) |
+| `SO_PROXY` | `3` (đo trên Render 20/12: để `1` thì lấy nhầm IP proxy, người mạng khác bị chặn lây; dùng để lấy đúng IP khách khi giới hạn tra cứu đơn). Đổi số thì thử lại như `docs/test-evidence/UC-28/du-lieu.md` |
 
 **3. Nạp dữ liệu demo lên Supabase** (từ máy mình, PowerShell, thư mục `backend`, trong khoảng 7:00–18:00). Đặt biến cho riêng cửa sổ này, không ghi vào `.env`:
 
@@ -115,8 +115,9 @@ Mọi tài khoản demo (`dieuphoi`, `ketoan`, `quanly`, `taixe`, `taixe01`…) 
 
   Khôi phục: `pg_restore --clean --if-exists -d "<chuỗi>" qlvc-sao-luu.dump` (cũng chạy qua `docker run` như trên). Ảnh trong bucket không nằm trong bản dump.
 - **Sáng hôm thầy xem** (7:00–18:00): seed tính ngày theo lúc chạy lệnh, nên "Chuyến hôm nay" của lần nạp cũ sẽ trống. Sao lưu, rồi chạy lại bước 3 với `python -m seed.demo --ngay-moi` (thêm chuyến hôm nay, kết thúc chuyến cũ còn treo).
-- **Mở trang trước một lần:** Render miễn phí ngủ sau 15 phút không ai vào, lần đầu chờ khoảng 1 phút, có lúc tới 3 phút (trong lúc đó trả 502). Mở trước ít nhất 5 phút.
-- **Supabase tạm dừng** project miễn phí sau 7 ngày không dùng; bị dừng thì phải vào dashboard bật lại bằng tay. Workflow `.github/workflows/giu-thuc.yml` gọi `/api/health` (có chạm CSDL) 3 ngày một lần: đặt biến `URL_PUBLIC` ở Settings → Secrets and variables → Actions → **Variables** (ví dụ `https://<tên>.onrender.com`). Chấm xong thì tắt workflow (Actions → giu-thuc → Disable).
+- **Mở trang trước một lần:** Render miễn phí ngủ sau 15 phút không ai vào, lần đầu chờ khoảng 1 phút, có lúc tới 3 phút (trong lúc đó trả 502). Mở trước ít nhất 5 phút; gặp 502 thì đợi 2–3 phút rồi tải lại.
+- **Giữ app thức từ lúc nộp tới khi bảo vệ xong:** UptimeRobot (gói Free), loại **Keyword**, URL `https://<tên>.onrender.com/api/health`, từ khóa `trang_thai`, báo khi từ khóa không có, 5 phút một lần. `/api/health` chỉ nhận `GET`, gọi `HEAD` trả 405. Render Free cho khoảng 750 giờ mỗi tháng, đủ một app chạy liên tục. Bảo vệ xong thì tắt.
+- **Supabase tạm dừng** project miễn phí sau 7 ngày không dùng; bị dừng thì phải vào dashboard bật lại bằng tay. Workflow `.github/workflows/giu-thuc.yml` gọi `/api/health` (có chạm CSDL) 3 ngày một lần: đặt biến `URL_PUBLIC` ở Settings → Secrets and variables → Actions → **Variables** (ví dụ `https://<tên>.onrender.com`). Khi app đang ngủ, workflow có thể không đánh thức được (20/12: 502 suốt 10 phút, Render trả `x-render-routing: no-deploy`), nên đừng chỉ dựa vào nó. Chấm xong thì tắt workflow (Actions → giu-thuc → Disable).
 
 ## Chạy lúc dev
 
