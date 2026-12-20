@@ -15,9 +15,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app/backend
 COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
+# Biên dịch sẵn .pyc (ảnh slim không kèm .pyc của thư viện chuẩn, user qlvc không ghi được): Render 0,1 CPU thức dậy
+# khỏi phải biên dịch lại mỗi lần
+RUN python -m compileall -q /usr/local/lib/python3.12
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic
 COPY backend/app ./app
+RUN python -m compileall -q app alembic
 COPY --from=web /src/frontend/dist /app/frontend/dist
 # uploads/ chỉ dùng khi LUU_TRU=local (thử ảnh trên máy); Render dùng Supabase
 RUN useradd --create-home --uid 10001 qlvc && mkdir uploads && chown qlvc uploads
