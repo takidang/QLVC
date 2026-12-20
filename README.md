@@ -115,7 +115,7 @@ Mọi tài khoản demo (`dieuphoi`, `ketoan`, `quanly`, `taixe`, `taixe01`…) 
 
   Khôi phục: `pg_restore --clean --if-exists -d "<chuỗi>" qlvc-sao-luu.dump` (cũng chạy qua `docker run` như trên). Ảnh trong bucket không nằm trong bản dump.
 - **Sáng hôm thầy xem** (7:00–18:00): seed tính ngày theo lúc chạy lệnh, nên "Chuyến hôm nay" của lần nạp cũ sẽ trống. Sao lưu, rồi chạy lại bước 3 với `python -m seed.demo --ngay-moi` (thêm chuyến hôm nay, kết thúc chuyến cũ còn treo).
-- **Mở trang trước một lần:** Render miễn phí ngủ sau 15 phút không ai vào, lần đầu chờ khoảng 1 phút.
+- **Mở trang trước một lần:** Render miễn phí ngủ sau 15 phút không ai vào, lần đầu chờ khoảng 1 phút, có lúc tới 3 phút (trong lúc đó trả 502). Mở trước ít nhất 5 phút.
 - **Supabase tạm dừng** project miễn phí sau 7 ngày không dùng; bị dừng thì phải vào dashboard bật lại bằng tay. Workflow `.github/workflows/giu-thuc.yml` gọi `/api/health` (có chạm CSDL) 3 ngày một lần: đặt biến `URL_PUBLIC` ở Settings → Secrets and variables → Actions → **Variables** (ví dụ `https://<tên>.onrender.com`). Chấm xong thì tắt workflow (Actions → giu-thuc → Disable).
 
 ## Chạy lúc dev
