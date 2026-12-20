@@ -10,12 +10,12 @@ permissions: {}
 jobs:
   goi:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
       URL_PUBLIC: ${{ vars.URL_PUBLIC }}
     steps:
-      - name: Gọi /api/health (Render ngủ thì lần đầu chờ khoảng 1 phút)
+      - name: Gọi /api/health (19/12 trả 502 suốt gần 2 phút, nên thử lại tới khoảng 10 phút)
         run: |
           if [ -z "$URL_PUBLIC" ]; then echo "Chưa đặt biến URL_PUBLIC, bỏ qua"; exit 0; fi
-          curl --fail --silent --show-error --retry 5 --retry-delay 20 --retry-all-errors --max-time 90 \
+          curl --fail --silent --show-error --retry 20 --retry-delay 30 --retry-max-time 600 --retry-all-errors --max-time 90 \
             "${URL_PUBLIC%/}/api/health"
