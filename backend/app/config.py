@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     supabase_bucket: str = ""
-    # Số proxy tin được đứng trước app (Render: 1). 0 = không đọc X-Forwarded-For (máy dev, chạy thẳng)
+    # Số proxy tin được đứng trước app (Render: 3). 0 = không đọc X-Forwarded-For (máy dev, chạy thẳng)
     so_proxy: int = Field(default=0, ge=0, le=5)
     # Mật khẩu tài khoản demo khi APP_ENV=demo (seed, tai_khoan_demo); không có mặc định
     mat_khau_demo: str = ""

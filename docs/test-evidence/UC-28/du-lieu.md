@@ -20,3 +20,17 @@ Góp ý nhỏ (không chặn AC): sau khi tra được, tiêu đề kết quả 
 
 ### Thử lại góp ý viền tiêu đề (18/11/2026, v3 `0cef9cd`)
 - Gõ mã, 4 số rồi **bấm chuột** nút Tra cứu: tiêu đề kết quả không còn viền đen (`b-ket-qua-sdt-lay.png` đã thay bằng ảnh mới). Dùng bàn phím (Tab, Enter) thì vẫn có viền focus, đúng cho người dùng bàn phím.
+
+### Thử trên Render từ hai mạng (20/12/2026, Kiệt và Tài)
+
+Kiểm UC-28-AC5 trên bản public: IP khách lấy đúng sau proxy, IP khác không bị ảnh hưởng. Mã `DH-CG8AE2`, 4 số `0000` (tra sai, trả 404).
+
+| `SO_PROXY` | Cách thử | Mong đợi | Thấy | Kết quả |
+|---|---|---|---|---|
+| 1 | Máy Tài gọi sai 13 lần trong 20 giây | Lần 11 bị 429 | 13 lần đều 404 | **Không đạt** |
+| 1 | Máy Kiệt (wifi) sai tới khi bị chặn, điện thoại 4G tra 1 lần (21:02–21:03) | 4G báo không tìm thấy | 4G bị chặn lây (`g-4g-bi-chan-lay-so-proxy-1.jpg`) | **Không đạt** |
+| 3 | Máy Tài gọi sai 13 lần | Lần 11 bị 429 | 10 lần 404, lần 11–13 bị 429 | Đạt |
+| 3 | Đang bị chặn, gửi kèm `X-Forwarded-For` giả (3 lần 1 địa chỉ, 2 lần 4 địa chỉ) | Vẫn 429 | 5/5 lần 429 | Đạt |
+| 3 | Máy Kiệt (wifi) bị chặn lúc 21:19, điện thoại 4G tra 1 lần lúc 21:20 | 4G báo không tìm thấy | Đúng (`h-wifi-bi-chan.jpg`, `h-4g-khong-bi-chan.jpg`) | Đạt |
+
+Nguyên nhân: trên Render, IP khách là phần tử thứ 3 tính từ phải của `X-Forwarded-For`. Để 1 thì app đếm theo IP proxy, thay đổi theo từng kết nối và nhiều khách dùng chung. Chỉ đổi biến môi trường trên Render, không đổi code.

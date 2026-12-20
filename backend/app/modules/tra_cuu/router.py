@@ -18,7 +18,7 @@ def tra_cuu(vao: TraCuuVao, request: Request, db: Annotated[Session, Depends(get
 
 
 def ip_khach(request: Request) -> str:
-    """IP thật của khách. Máy dev (`SO_PROXY=0`): IP kết nối. Sau `SO_PROXY` proxy tin được (Render: 1): mỗi proxy nối
+    """IP thật của khách. Máy dev (`SO_PROXY=0`): IP kết nối. Sau `SO_PROXY` proxy tin được (Render: 3): mỗi proxy nối
     IP nó thấy vào CUỐI X-Forwarded-For, nên lấy phần tử thứ SO_PROXY tính từ phải. Phần đầu khách tự gửi được
     (TR-09): uvicorn `--forwarded-allow-ips="*"` lấy phần tử đầu nên bị lách, vì vậy chạy `--no-proxy-headers`."""
     n = get_settings().so_proxy
