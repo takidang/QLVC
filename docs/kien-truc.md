@@ -214,7 +214,7 @@ Chỉ khai tên trong `.env.example`; giá trị thật đặt ở `.env` (máy 
 | `JWT_SECRET` | Ký token; chuỗi ngẫu nhiên dài, khác nhau giữa dev và demo |
 | `LUU_TRU` | `local` hoặc `supabase` (thiếu một trong ba biến `SUPABASE_*` thì không khởi động) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET` | Lưu file ở demo; bucket private, khóa chỉ backend dùng, trình duyệt không thấy URL Supabase |
-| `SO_PROXY` | Số proxy tin được trước app: máy dev `0` (mặc định), Render `1` |
+| `SO_PROXY` | Số proxy tin được trước app: máy dev `0` (mặc định), Render `3` (đo 20/12, `docs/test-evidence/UC-28/du-lieu.md`) |
 | `MAT_KHAU_DEMO` | Mật khẩu tài khoản demo khi `APP_ENV=demo` (`seed.demo`, `app.tai_khoan_demo`); không có mặc định |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL trong `docker-compose.yml` lúc dev |
 
