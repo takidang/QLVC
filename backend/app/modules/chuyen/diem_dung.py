@@ -189,6 +189,15 @@ def tai_hien_tai(db: Session, c: Chuyen) -> dict:
     }
 
 
+def tre_lon_nhat(db: Session, chuyen_id: int) -> int | None:
+    """Số phút trễ lớn nhất trong các kho đã tới: kho làm bật cờ trễ (BR-73), None khi chưa tới kho nào."""
+    return db.scalar(
+        select(func.max(DiemDungKho.tre_phut)).where(
+            DiemDungKho.chuyen_id == chuyen_id, DiemDungKho.toi_luc.is_not(None)
+        )
+    )
+
+
 def tre_qua_nguong(db: Session, chuyen_id: int, nguong: int) -> bool:
     return bool(
         db.scalar(

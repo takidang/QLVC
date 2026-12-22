@@ -3250,6 +3250,9 @@ rect.chon {
 .ct2-ds button[aria-current='page'] .doan i.f {
   background: var(--tren-dam-loi);
 }
+.ct2-chinh[inert] {
+  opacity: 0.5;
+}
 .ct2-chinh {
   display: grid;
   /* bảng rộng trong cột không đẩy tràn trang (kiểm thử 08/12 mục 6) */
@@ -3331,9 +3334,13 @@ rect.chon {
   stroke-width: 3;
 }
 /* Khối Xe & tài xế */
+.khoi-xe {
+  container-type: inline-size;
+}
 .kx-so {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* cột biển số rộng theo chữ: chia đều thì ở 1440 px (Pixel) biển số đè lên "8.000 kg" (góp ý #119) */
+  grid-template-columns: max-content repeat(3, minmax(0, 1fr));
   gap: 10px 16px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--vien);
@@ -3347,6 +3354,12 @@ rect.chon {
 .kx-so strong {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+/* khối hẹp (cột phải ở màn 1280–1440 px): 2 cột, để nhãn không xuống 3 dòng và số không chạm mép */
+@container (max-width: 480px) {
+  .kx-so {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
 }
 .kx-han {
   list-style: none;
