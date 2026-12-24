@@ -388,3 +388,18 @@ def bao_giao_khong_duoc(client, ma):
     data = {"ma_don": ma, "loai": "GIAO_THAT_BAI", "ly_do_id": LY_DO_GIAO}
     data |= {"tinh_trang_hang": "Thùng móp, hàng bể", "ten_nguoi_ky_giu": "Thủ kho Cần Thơ"}  # D6 BR-88
     return client.post("/api/toi/quet", data=data, files=files)
+
+
+# AC9 ở bảng cảnh báo (review Kiệt 22/12): trễ 30′ ở TP.HCM, tới Long An sớm 5′. Cờ trễ vẫn bật vì TP.HCM, nên khung
+# "Cần chú ý" phải ghi số của kho trễ nhiều nhất (30′), không phải kho tới gần nhất (-5′)
+def test_d3_ac9_canh_bao_lay_kho_tre_nhat(client, db, dc, dang_nhap_voi):
+    cid = dc["cid"]
+    dung_o(db, cid, "Long An")
+    db.commit()
+    d = diem(db, cid)
+    d["TP.HCM"].tre_phut, d["Long An"].tre_phut = 30, -5
+    db.commit()
+    dang_nhap_voi("DIEU_PHOI")
+    assert client.get(f"/api/chuyen/{cid}").json()["co"].count("TRE") == 1
+    [t] = client.get("/api/canh-bao").json()["chuyen_tre"]
+    assert (t["chuyen_id"], t["tre_phut"]) == (cid, 30)

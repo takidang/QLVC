@@ -69,7 +69,9 @@ def _chuyen_tre(db: Session, nguong: int) -> list[dict]:
                 "ma_chuyen": c.ma_chuyen,
                 "bien_so": bien_so,
                 "ten_tai_xe": ten,
-                "tre_phut": td["tre_phut"],  # như bảng chuyến trong ngày (BR-73)
+                # Có cờ TRE: số phút của kho trễ nhiều nhất (kho làm bật cờ). Kho tới gần nhất có thể tới sớm nên
+                # số của nó âm, "Trễ -5′" sai. Chỉ chồng lịch: như bảng chuyến trong ngày (BR-73)
+                "tre_phut": td["tre_lon_nhat"] if "TRE" in td["co"] else td["tre_phut"],
                 "ket_thuc_dang_chay": td["ket_thuc_dang_chay"],
                 "chong": td["chong"],
             }

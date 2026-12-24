@@ -155,6 +155,7 @@ export default function ChuyenChiTiet() {
     setChonGo([])
     setLoi('')
     setLyDoHuy(null)
+    setLyDoCho(null)
     setViPham([])
   }
 
@@ -183,7 +184,11 @@ export default function ChuyenChiTiet() {
             .then((d) => !bo && setPhuHop(d))
             .catch(() => !bo && setLoi('Không tải được danh sách đơn chờ ghép'))
       })
-      .catch((e) => !bo && setLoi(e instanceof LoiApi ? e.message : 'Không tải được chuyến'))
+      .catch((e) => {
+        if (bo) return
+        setC((cu) => (cu?.id === id ? cu : null)) // tải chuyến khác hỏng: bỏ chuyến cũ để hiện màn lỗi
+        setLoi(e instanceof LoiApi ? e.message : 'Không tải được chuyến')
+      })
     return () => {
       bo = true
     }
@@ -352,6 +357,9 @@ export default function ChuyenChiTiet() {
   const dangToi =
     c.trang_thai === 'DANG_CHAY' ? c.lich_trinh.find((d) => !d.ket_qua)?.thu_tu : undefined
   const khoDung = theoKho(c.lich_trinh)
+  // Đã bấm sang chuyến khác, chưa tải xong: cột phải còn là chuyến cũ nên khóa lại (inert: không bấm, không Tab tới),
+  // để Chốt / Hủy / Cho bắt đầu không gửi vào chuyến mới với giao diện chuyến cũ (review Kiệt 22/12). Cột trái giữ nguyên
+  const dangDoi = c.id !== id
 
   // Cột trái: các chuyến cùng ngày; bấm để chuyển chuyến, không phải quay lại danh sách
   const sangChuyen = (x: number) => dieuHuong(pathname.replace(/\/\d+$/, `/${x}`))
@@ -415,7 +423,7 @@ export default function ChuyenChiTiet() {
           </ul>
         </aside>
 
-        <div className="ct2-chinh">
+        <div className="ct2-chinh" inert={dangDoi} aria-busy={dangDoi}>
           {/* Đầu chi tiết gọn một dòng: tên, mã, nhãn, số chính; hành động bên phải */}
           {/* Khối đầu có viền như ảnh mẫu 01: tên, mã, nhãn, số liệu, nút; cảnh báo và form hủy nằm trong khối */}
           <section className="kinh ct2-dau-khung">
