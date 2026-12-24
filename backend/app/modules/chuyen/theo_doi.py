@@ -77,9 +77,11 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
     # không trễ); chuyến cũ chưa có điểm dừng thì theo giờ quét
     if diem_dung.cac_diem(db, c.id):
         tre_moi = diem_dung.tre_gan_nhat(db, c.id)
+        tre_max = diem_dung.tre_lon_nhat(db, c.id)
         co_tre = diem_dung.tre_qua_nguong(db, c.id, nguong)
     else:
         tre_moi = gan_nhat["tre_phut"] if gan_nhat else None
+        tre_max = max((p["tre_phut"] for p in tre), default=None)
         co_tre = any(p["tre_phut"] > nguong for p in tre)
     co = ["TRE"] if co_tre else []
     if db.scalar(select(func.count()).select_from(SuCo).where(SuCo.chuyen_id == c.id, SuCo.trang_thai == "MO")):
@@ -113,6 +115,7 @@ def _theo_doi(db: Session, c: Chuyen, nguong: int) -> dict:
     return {
         "diem": diem,
         "tre_phut": tre_moi,  # kho tới gần nhất (chuyến cũ: lượt quét gần nhất), âm là sớm (BR-73)
+        "tre_lon_nhat": tre_max,  # kho trễ nhiều nhất: kho làm bật cờ TRE
         "xong": xong,
         "tong": len(diem),
         "co": co,

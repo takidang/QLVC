@@ -11,7 +11,7 @@ from app.modules.canh_bao import service
 from app.thoi_gian import GIO_VN, hom_nay_vn
 from tests.api.test_uc13_ghep_don import kb, luc  # noqa: F401 (kb là fixture)
 from tests.api.test_uc15_chot_chuyen import sua
-from tests.api.test_uc32_theo_doi_chuyen import chuyen_ke_tiep, dang_chay, ghep_cua, quet  # noqa: F401
+from tests.api.test_uc32_theo_doi_chuyen import bang, chuyen_ke_tiep, dang_chay, ghep_cua, quet  # noqa: F401
 
 URL = "/api/canh-bao"
 NHOM = ("giay_to", "chuyen_tre", "su_co_mo", "don_sap_qua_han", "thieu_gps")
@@ -105,6 +105,17 @@ def test_uc27_ac2_chuyen_tre_chong_lich(client, db, kb, dang_chay):
 def test_uc27_ac2_bien_nguong_tre(client, db, kb, dang_chay, tre, co):
     quet(db, kb, dang_chay["c01"], "d4", "LAY", tre_phut=tre)  # không có chuyến kế tiếp: chỉ xét cờ trễ
     assert (len(xem(client)["chuyen_tre"]) == 1) is co
+
+
+# Có cờ trễ: hiện số phút của lượt trễ nhiều nhất (lượt làm bật cờ), không phải lượt gần nhất. Lượt gần nhất tới sớm 5′
+# thì số âm, trước đây khung "Cần chú ý" hiện "Trễ -5′" (review Kiệt 22/12, BR-73)
+def test_uc27_ac2_co_tre_lay_luot_tre_nhat(client, db, kb, dang_chay):
+    c01 = dang_chay["c01"]
+    quet(db, kb, c01, "d2", "LAY", tre_phut=30)
+    quet(db, kb, c01, "d2", "GIAO", tre_phut=-5)
+    assert bang(client, c01)["tre_phut"] == -5  # bảng chuyến vẫn theo lượt gần nhất
+    [t] = xem(client)["chuyen_tre"]
+    assert (t["chuyen_id"], t["tre_phut"]) == (c01, 30)
 
 
 def test_uc27_ac2_chuyen_khong_dang_chay_khong_vao(client, db, kb, dang_chay):

@@ -13,7 +13,7 @@
 - **`GET /api/canh-bao`** (DP, QL), không tham số (tham số lạ → 400). Trả:
   - `cau_hinh`: `{ngay_bao_truoc (CFG-02), nguong_tre_phut (CFG-09), gio_cho_ghep (CFG-10)}` để giao diện ghi đúng câu chữ, không đoán số.
   - `giay_to`: `[{doi_tuong: XE|TAI_XE, id, ten, loai: DANG_KIEM|BAO_HIEM|GPLX, han, con_ngay, het_han}]` – xe, tài xế **đang hoạt động** có hạn ≤ hôm nay + CFG-02 (giờ VN); `con_ngay` âm là đã quá; hết hạn trước, rồi hạn gần trước.
-  - `chuyen_tre`: `[{chuyen_id, ma_chuyen, bien_so, ten_tai_xe, tre_phut, ket_thuc_dang_chay, chong: [ma_chuyen]}]` – chuyến `DANG_CHAY` có cờ `TRE` hoặc `CHONG_LICH`; dùng lại cách tính của UC-32 (`chuyen/theo_doi.py`, không sửa file của Tài) để hai màn luôn khớp.
+  - `chuyen_tre`: `[{chuyen_id, ma_chuyen, bien_so, ten_tai_xe, tre_phut, ket_thuc_dang_chay, chong: [ma_chuyen]}]` – chuyến `DANG_CHAY` có cờ `TRE` hoặc `CHONG_LICH`; dùng lại cách tính của UC-32 (`chuyen/theo_doi.py`, không sửa file của Tài) để hai màn luôn khớp. `tre_phut`: có cờ `TRE` thì là số phút của kho trễ nhiều nhất (kho làm bật cờ); chỉ chồng lịch thì như bảng chuyến (kho tới gần nhất). Trước 22/12 luôn lấy kho tới gần nhất, nên chuyến trễ 30′ rồi tới sớm 5′ hiện "Trễ -5′" (Kiệt rà 22/12).
   - `su_co_mo`: `[{su_co_id, chuyen_id, ma_chuyen, bien_so, ten_tai_xe, loai, ghi_chu, luc}]` – sự cố `MO`, cũ trước.
   - `don_sap_qua_han`: `[{don_id, ma_don, ten_khach, tinh_lay, tinh_giao, han_giao, con_phut, qua_han}]` – đơn `CHO_GHEP` còn **dưới** CFG-10 giờ tới hạn giao (gồm cả đơn đã quá hạn); hạn gần trước.
   - `thieu_gps`: `[{chuyen_id, ma_chuyen, ten_tai_xe, so_luot, luc_gan_nhat}]` – lượt quét `thieu_gps` của chuyến `DANG_CHAY` và chuyến kết thúc trong 24 giờ qua, gom theo chuyến.
@@ -56,7 +56,7 @@
 | AC | Loại | Test / Bằng chứng | Kết quả | Ngày |
 |---|---|---|---|---|
 | UC-27-AC1 | API | `test_uc27_ac1_giay_to` | Đạt | 11/11/2026 |
-| UC-27-AC2 | API | `test_uc27_ac2_chuyen_tre_chong_lich`, `test_uc27_ac2_bien_nguong_tre` (15 / 16 phút), `test_uc27_ac2_chuyen_khong_dang_chay_khong_vao` | Đạt | 11/11/2026 |
+| UC-27-AC2 | API | `test_uc27_ac2_chuyen_tre_chong_lich`, `test_uc27_ac2_bien_nguong_tre` (15 / 16 phút), `test_uc27_ac2_chuyen_khong_dang_chay_khong_vao`; `test_uc27_ac2_co_tre_lay_luot_tre_nhat` (trễ 30′ rồi sớm 5′ → bảng cảnh báo ghi 30, bảng chuyến vẫn -5; sửa 22/12) | Đạt | 11/11/2026, 22/12/2026 |
 | UC-27-AC3 | API | `test_uc27_ac3_su_co_mo` | Đạt | 11/11/2026 |
 | UC-27-AC4 | API | `test_uc27_ac4_don_sap_qua_han` | Đạt | 11/11/2026 |
 | UC-27-AC5 | API | `test_uc27_ac5_thieu_gps` | Đạt | 11/11/2026 |

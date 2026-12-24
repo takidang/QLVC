@@ -80,7 +80,7 @@ async function viecHomNay(): Promise<Viec[]> {
       ma: x.ma_chuyen,
       den: String(x.chuyen_id),
       nang: x.chong.length > 0,
-      chinh: `${x.ma_chuyen} · ${x.tre_phut ? `Trễ ${phutDoc(x.tre_phut)}` : 'Chồng lịch'}`,
+      chinh: `${x.ma_chuyen} · ${(x.tre_phut ?? 0) > 0 ? `Trễ ${phutDoc(x.tre_phut!)}` : 'Chồng lịch'}`,
       phu: `${x.bien_so}, ${x.ten_tai_xe}${x.chong.length ? ` · trùng ${x.chong.join(', ')}` : ''}`,
     })),
     ...(don.length
